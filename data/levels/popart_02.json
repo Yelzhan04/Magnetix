@@ -1,0 +1,17 @@
+{
+  "version": 2,
+  "level_id": "popart_02",
+  "title": "Комикс-хаос",
+  "style": "popart",
+  "player": {"start": [360, 0], "forward": [0, -1], "speed": 350, "starting_polarity": "N"},
+  "blocks": [
+    {"block": "start_runway"},
+    {"block": "moving_platforms"},
+    {"block": "event_zone", "events": [{"type": "magnetic_chaos", "from": 150, "to": 1850}]},
+    {"block": "trap_spikes", "mirror": true},
+    {"block": "coin_arc_bonus", "params": {"bonus": "pulse"}},
+    {"block": "crusher_alley", "mirror": true},
+    {"block": "laser_gate", "swap": true},
+    {"block": "spike_wall_squeeze", "mirror": true}
+  ]
+}

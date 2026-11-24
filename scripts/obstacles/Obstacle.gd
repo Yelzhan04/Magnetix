@@ -1,0 +1,173 @@
+class_name Obstacle
+extends Node2D
+## База активных препятствий (лазеры, электростены, прессы, лезвия, ловушки, ворота...).
+## Геометрия опасности считается аналитически (расстояние до отрезков/прямоугольников),
+## без физических тел: это дёшево и позволяет предсказывать опасность (danger_at) —
+## на этом работает автопилот-тестировщик и счёт «точных переключений».
+## Каждое препятствие настраивается словарём из JSON (configure) и само строит 3D-вид.
+
+## Общее замедление движущихся препятствий (бонус Slow Motion).
+static var speed_scale := 1.0
+
+@export var reason: String = "Препятствие"
+## Мгновенное поражение вместо 1 HP.
+@export var lethal: bool = false
+
+## Локальное время препятствия (с учётом замедления и оглушения).
+var t := 0.0
+## > 0 — препятствие «оглушено» энергоимпульсом.
+var stunned := 0.0
+var theme: Theme3D
+var view: Node3D
+var near := NearMiss.new()
+var cfg: Dictionary = {}
+var _was_visible := true
+
+
+func configure(d: Dictionary) -> void:
+	cfg = d
+	t = float(d.get("phase", 0.0))
+	lethal = bool(d.get("lethal", lethal))
+	if d.has("reason"):
+		reason = str(d["reason"])
+	_configure(d)
+
+
+## Переопределяется: чтение своих параметров.
+func _configure(_d: Dictionary) -> void:
+	pass
+
+
+func _ready() -> void:
+	add_to_group(&"hazards")
+	add_to_group(&"obstacles")
+	if Stage3D.current:
+		theme = Stage3D.current.theme
+		view = Node3D.new()
+		view.position = Theme3D.to3d(global_position)
+		Stage3D.current.add_view(view)
+		_build_view(view)
+
+
+func _exit_tree() -> void:
+	if view and is_instance_valid(view):
+		view.queue_free()
+
+
+func _physics_process(delta: float) -> void:
+	var dt := delta * speed_scale
+	if stunned > 0.0:
+		stunned = maxf(0.0, stunned - delta)
+	t += dt
+	_tick(dt)
+	var pl := near.player(self)
+	if pl == null or not pl.alive:
+		return
+	if absf(pl.global_position.y - global_position.y) > reach() + 60.0:
+		return
+	var c := clearance(pl.global_position, pl.radius)
+	if c <= 0.0:
+		near.touched()
+		if pl.take_hit(reason, _lethal_now(pl.global_position), hit_origin(pl.global_position)):
+			_on_hit_player(pl)
+	near.track(self, c, pl)
+
+
+func _process(delta: float) -> void:
+	if view == null:
+		return
+	var vis := Stage3D.current.is_near_view(global_position.y, reach())
+	if vis != _was_visible:
+		view.visible = vis
+		_was_visible = vis
+	if vis:
+		_update_view(delta)
+
+
+# --- Переопределяемое -------------------------------------------------------------
+
+## Шаг логики (dt уже с учётом замедления).
+func _tick(_dt: float) -> void:
+	pass
+
+
+## Половина протяжённости по Y, px (для отсечения далёких объектов).
+func reach() -> float:
+	return 300.0
+
+
+## Расстояние от поверхности шара до опасной зоны (<= 0 — касание, INF — неактивно).
+func clearance(_p: Vector2, _r: float) -> float:
+	return INF
+
+
+## Опасна ли точка p через dt секунд (предсказание).
+func danger_at(p: Vector2, _dt: float, r: float = 24.0) -> bool:
+	return clearance(p, r) < 8.0
+
+
+func _lethal_now(_p: Vector2) -> bool:
+	return lethal
+
+
+func hit_origin(_p: Vector2) -> Vector2:
+	return global_position
+
+
+func _on_hit_player(_pl: MagnetBall) -> void:
+	pass
+
+
+## Энергоимпульс: по умолчанию препятствие на 2.5 с выключается.
+func on_pulse(_origin: Vector2) -> void:
+	stunned = 2.5
+
+
+func _build_view(_root: Node3D) -> void:
+	pass
+
+
+func _update_view(_delta: float) -> void:
+	pass
+
+
+# --- Геометрия ----------------------------------------------------------------------
+
+static func seg_dist(p: Vector2, a: Vector2, b: Vector2) -> float:
+	var ab := b - a
+	var l2 := ab.length_squared()
+	if l2 < 0.0001:
+		return p.distance_to(a)
+	var k := clampf((p - a).dot(ab) / l2, 0.0, 1.0)
+	return p.distance_to(a + ab * k)
+
+
+static func rect_dist(p: Vector2, r: Rect2) -> float:
+	var dx := maxf(maxf(r.position.x - p.x, 0.0), p.x - r.end.x)
+	var dy := maxf(maxf(r.position.y - p.y, 0.0), p.y - r.end.y)
+	return Vector2(dx, dy).length()
+
+
+## Позиция точки «впереди на экране» для звука/тряски: шар рядом?
+func is_near_player(dist: float = 700.0) -> bool:
+	var pl := near.player(self)
+	return pl != null and absf(pl.global_position.y - global_position.y) < dist
+
+
+static func vec(v: Variant, def: Vector2 = Vector2.ZERO) -> Vector2:
+	if typeof(v) == TYPE_ARRAY and v.size() == 2:
+		return Vector2(float(v[0]), float(v[1]))
+	return def
+
+
+## Цикл «выключено → предупреждение → включено». Возвращает 0/1/2 в момент времени tt.
+static func cycle_state(tt: float, off_t: float, warn_t: float, on_t: float) -> int:
+	var period := off_t + warn_t + on_t
+	if period <= 0.0:
+		return 2
+	var k := fposmod(tt, period)
+	if k < off_t:
+		return 0
+	if k < off_t + warn_t:
+		return 1
+	return 2

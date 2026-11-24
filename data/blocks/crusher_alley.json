@@ -1,0 +1,17 @@
+{
+  "_comment": "C) Прессы выезжают то слева, то справа. Держись стены напротив пресса или проскочи, пока он открыт.",
+  "length": 1600,
+  "params": {"period": 2.4},
+  "walls": [
+    {"side": "L", "type": "blue", "from": 0, "to": 1600},
+    {"side": "R", "type": "red", "from": 0, "to": 1600}
+  ],
+  "objects": [
+    {"type": "crusher", "pos": [360, 420], "sides": "left", "height": 110, "period": "$period", "close_gap": 200, "open_gap": 640},
+    {"type": "coins", "shape": "line", "from": [656, 340], "to": [656, 500], "count": 3},
+    {"type": "crusher", "pos": [360, 900], "sides": "right", "height": 110, "period": "$period", "close_gap": 200, "open_gap": 640, "phase": 1.0},
+    {"type": "coins", "shape": "line", "from": [64, 820], "to": [64, 980], "count": 3},
+    {"type": "crusher", "pos": [360, 1350], "sides": "right", "height": 150, "period": 2.0, "close_gap": 230, "open_gap": 640, "phase": 0.4},
+    {"type": "crystal", "pos": [64, 1350]}
+  ]
+}

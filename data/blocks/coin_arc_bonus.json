@@ -1,0 +1,15 @@
+{
+  "_comment": "Передышка: дуги монет, кристалл в центре и бонус (вид задаёт уровень: params.bonus).",
+  "length": 1100,
+  "params": {"bonus": "shield"},
+  "walls": [
+    {"side": "L", "type": "blue", "from": 0, "to": 1100},
+    {"side": "R", "type": "red", "from": 0, "to": 1100}
+  ],
+  "objects": [
+    {"type": "coins", "shape": "arc", "center": [360, 350], "radius": 250, "from_deg": 180, "to_deg": 360, "count": 9},
+    {"type": "powerup", "pos": [64, 520], "kind": "$bonus"},
+    {"type": "coins", "shape": "zigzag", "from": [90, 600], "to": [630, 1000], "count": 8, "waves": 1.0},
+    {"type": "crystal", "pos": [360, 800]}
+  ]
+}

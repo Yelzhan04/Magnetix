@@ -1,0 +1,12 @@
+{
+  "_comment": "Разгон: ровный коридор, монеты вдоль обеих стен — привыкнуть к переключению.",
+  "length": 1000,
+  "walls": [
+    {"side": "L", "type": "blue", "from": 0, "to": 1000},
+    {"side": "R", "type": "red", "from": 0, "to": 1000}
+  ],
+  "objects": [
+    {"type": "coins", "shape": "line", "from": [64, 260], "to": [64, 520], "count": 5},
+    {"type": "coins", "shape": "zigzag", "from": [80, 600], "to": [640, 940], "count": 9, "waves": 0.5}
+  ]
+}

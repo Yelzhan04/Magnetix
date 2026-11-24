@@ -1,0 +1,17 @@
+{
+  "_comment": "B) Две электростены от левой и правой стены, между ними проход только у противоположной стороны.",
+  "length": 1400,
+  "params": {"on": 1.5},
+  "walls": [
+    {"side": "L", "type": "blue", "from": 0, "to": 1400},
+    {"side": "R", "type": "red", "from": 0, "to": 1400}
+  ],
+  "objects": [
+    {"type": "electric", "pos": [195, 450], "width": 310, "angle": 0, "off": 1.0, "warn": 0.6, "on": "$on"},
+    {"type": "coins", "shape": "line", "from": [656, 380], "to": [656, 520], "count": 3},
+    {"type": "electric", "pos": [525, 950], "width": 310, "angle": 0, "off": 1.0, "warn": 0.6, "on": "$on", "phase": 1.2},
+    {"type": "coins", "shape": "line", "from": [64, 880], "to": [64, 1020], "count": 3},
+    {"type": "electric", "pos": [360, 1250], "width": 300, "angle": 25, "off": 1.2, "warn": 0.6, "on": 1.2},
+    {"type": "orb", "pos": [64, 1250]}
+  ]
+}

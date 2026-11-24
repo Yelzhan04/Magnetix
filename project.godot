@@ -1,0 +1,42 @@
+; Engine configuration file.
+; MAGNET RUSH — Sprint 01 Core Prototype
+
+config_version=5
+
+[application]
+
+config/name="MAGNET RUSH"
+config/description="Sprint 01: core magnetic prototype"
+run/main_scene="res://scenes/main/Main.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+
+[autoload]
+
+SaveManager="*res://scripts/core/SaveManager.gd"
+GameManager="*res://scripts/core/GameManager.gd"
+AudioManager="*res://scripts/audio/AudioManager.gd"
+
+[display]
+
+window/size/viewport_width=720
+window/size/viewport_height=1280
+window/size/window_width_override=450
+window/size/window_height_override=800
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep_width"
+window/handheld/orientation=1
+
+[gui]
+
+theme/custom_font="res://assets/fonts/Exo2.ttf"
+
+[physics]
+
+common/physics_ticks_per_second=60
+common/physics_interpolation=true
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.039, 0.051, 0.09, 1)

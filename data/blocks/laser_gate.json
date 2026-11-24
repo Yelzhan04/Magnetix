@@ -1,0 +1,17 @@
+{
+  "_comment": "A) Вращающийся лазер в центре: перелетать можно, пока он выключен. Шипы дальше заставляют пересечь центр.",
+  "length": 1400,
+  "params": {"speed": 60, "on": 2.0},
+  "walls": [
+    {"side": "L", "type": "blue", "from": 0, "to": 1400},
+    {"side": "R", "type": "red", "from": 0, "to": 1400}
+  ],
+  "objects": [
+    {"type": "laser", "pos": [360, 620], "length": 250, "arms": 2, "speed": "$speed", "accel": 40, "max_speed": 150,
+     "off": 1.1, "warn": 0.8, "on": "$on", "angle": 20, "dir": 1},
+    {"type": "coins", "shape": "arc", "center": [360, 620], "radius": 300, "from_deg": 200, "to_deg": 340, "count": 7},
+    {"type": "spikes", "pos": [40, 1020], "size": [260, 34], "rotation": 90},
+    {"type": "spikes", "pos": [680, 300], "size": [200, 34], "rotation": -90},
+    {"type": "orb", "pos": [656, 1020]}
+  ]
+}

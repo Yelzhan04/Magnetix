@@ -1,0 +1,13 @@
+{
+  "_comment": "Длинный открытый отрезок для события уровня (energy_storm, laser_rush, coin_rush...). Событие задаётся в уровне: \"events\" у этого блока.",
+  "length": 2000,
+  "walls": [
+    {"side": "L", "type": "blue", "from": 0, "to": 2000},
+    {"side": "R", "type": "red", "from": 0, "to": 2000}
+  ],
+  "objects": [
+    {"type": "coins", "shape": "line", "from": [64, 200], "to": [64, 500], "count": 4},
+    {"type": "coins", "shape": "line", "from": [656, 900], "to": [656, 1200], "count": 4},
+    {"type": "orb", "pos": [64, 1600]}
+  ]
+}

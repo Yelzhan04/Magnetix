@@ -1,0 +1,65 @@
+{
+  "_comment": "Уровни каждой из пяти трасс по порядку. id — ключ прогресса в сохранении.",
+  "styles": {
+    "classic": [
+      {
+        "id": "classic_01",
+        "file": "classic_01.json",
+        "title": "Неоновый старт"
+      },
+      {
+        "id": "classic_02",
+        "file": "classic_02.json",
+        "title": "Перегрузка"
+      }
+    ],
+    "scifi": [
+      {
+        "id": "scifi_01",
+        "file": "scifi_01.json",
+        "title": "Туманность"
+      },
+      {
+        "id": "scifi_02",
+        "file": "scifi_02.json",
+        "title": "Гравитационный разлом"
+      }
+    ],
+    "popart": [
+      {
+        "id": "popart_01",
+        "file": "popart_01.json",
+        "title": "Бум! Бах!"
+      },
+      {
+        "id": "popart_02",
+        "file": "popart_02.json",
+        "title": "Комикс-хаос"
+      }
+    ],
+    "artdeco": [
+      {
+        "id": "artdeco_01",
+        "file": "artdeco_01.json",
+        "title": "Золотой век"
+      },
+      {
+        "id": "artdeco_02",
+        "file": "artdeco_02.json",
+        "title": "Полночный экспресс"
+      }
+    ],
+    "brick": [
+      {
+        "id": "brick_01",
+        "file": "brick_01.json",
+        "title": "Первые кубики"
+      },
+      {
+        "id": "brick_02",
+        "file": "brick_02.json",
+        "title": "Большая стройка"
+      }
+    ]
+  }
+}

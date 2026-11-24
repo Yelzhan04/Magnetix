@@ -1,0 +1,298 @@
+class_name UIKit
+extends RefCounted
+## Общие элементы интерфейса в оформлении текущего стиля трассы:
+## панели, кнопки, подписи, значки (сердце, монета, сфера, звезда, бонусы, пауза).
+
+static func st() -> TrackStyle:
+	return TrackStyles.current()
+
+
+static func panel_style(border: Color = Color(0, 0, 0, 0), radius: int = -1, bg_alpha: float = -1.0) -> StyleBoxFlat:
+	var s := st()
+	if border.a == 0.0:
+		border = s.ui_border
+	if radius < 0 or s.ui_radius < 14:
+		radius = s.ui_radius
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = s.ui_bg if bg_alpha < 0.0 else Color(s.ui_bg, bg_alpha)
+	sb.set_corner_radius_all(radius)
+	sb.border_color = border
+	sb.set_border_width_all(s.ui_border_width)
+	sb.content_margin_left = 18
+	sb.content_margin_right = 18
+	sb.content_margin_top = 12
+	sb.content_margin_bottom = 12
+	sb.anti_aliasing = true
+	return sb
+
+
+static func label(text: String, size: int, weight: int = 700, color: Color = Color(0, 0, 0, 0)) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	style_label(l, size, weight, color)
+	return l
+
+
+static func style_label(l: Label, size: int, weight: int = 700, color: Color = Color(0, 0, 0, 0)) -> void:
+	var s := st()
+	l.add_theme_font_override("font", s.font(weight))
+	l.add_theme_font_size_override("font_size", int(size * s.font_size_scale))
+	l.add_theme_color_override("font_color", s.ui_text if color.a == 0.0 else color)
+	if s.ui_outline.a > 0.0:
+		l.add_theme_constant_override("outline_size", 6)
+		l.add_theme_color_override("font_outline_color", s.ui_outline)
+
+
+static func button(text: String, size: int = 30, accent: bool = false) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	style_button(b, size, accent)
+	return b
+
+
+static func style_button(b: Button, size: int = 30, accent: bool = false) -> void:
+	var s := st()
+	b.add_theme_font_override("font", s.font(800))
+	b.add_theme_font_size_override("font_size", int(size * s.font_size_scale))
+	var normal := panel_style(s.ui_accent if accent else s.ui_border, 30)
+	if accent:
+		normal.bg_color = s.ui_bg.lerp(s.ui_accent, 0.35)
+	var hover := panel_style(s.ui_accent, 30)
+	hover.bg_color = normal.bg_color
+	var pressed := panel_style(s.ui_accent, 30)
+	pressed.bg_color = s.ui_bg.lerp(s.ui_accent, 0.55)
+	var disabled := panel_style(Color(s.ui_border, 0.3), 30)
+	disabled.bg_color = Color(s.ui_bg, s.ui_bg.a * 0.6)
+	var txt := s.ui_text
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(k, txt)
+	b.add_theme_color_override("font_disabled_color", Color(txt, 0.4))
+	b.add_theme_stylebox_override("normal", normal)
+	b.add_theme_stylebox_override("hover", hover)
+	b.add_theme_stylebox_override("pressed", pressed)
+	b.add_theme_stylebox_override("disabled", disabled)
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	b.button_down.connect(func() -> void:
+		b.pivot_offset = b.size * 0.5
+		b.create_tween().tween_property(b, "scale", Vector2(0.95, 0.95), 0.07))
+	b.button_up.connect(func() -> void:
+		b.create_tween().tween_property(b, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK))
+	b.pressed.connect(func() -> void: AudioManager.play("ui_tap", -4.0))
+
+
+## Значок, нарисованный кодом. kind: heart, heart_empty, coin, orb, crystal, star, star_empty,
+## pause, shield и виды бонусов (health, magnet, speed, slowmo, double, phase, pulse).
+class Icon extends Control:
+	var kind := "coin"
+	var color := Color.WHITE
+	var fill := 1.0          # для радиального таймера бонуса
+	var glow := 0.0
+
+	func _init(k: String = "coin", c: Color = Color.WHITE, sz: float = 40.0) -> void:
+		kind = k
+		color = c
+		custom_minimum_size = Vector2(sz, sz)
+		size = Vector2(sz, sz)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		UIKit.draw_icon(self, kind, Rect2(Vector2.ZERO, size), color, fill, glow)
+
+
+static func draw_icon(ci: CanvasItem, kind: String, r: Rect2, c: Color, fill: float = 1.0, glow: float = 0.0) -> void:
+	var ctr := r.get_center()
+	var s := minf(r.size.x, r.size.y)
+	var ink := Color(0.04, 0.04, 0.08, 0.85)
+	if glow > 0.0:
+		ci.draw_texture_rect(Magnetism.glow_texture(), Rect2(ctr - Vector2(s, s), Vector2(s, s) * 2.0), false, Color(c, glow))
+	match kind:
+		"heart", "heart_empty":
+			var pts := PackedVector2Array()
+			for i in 40:
+				var t := TAU * i / 40.0
+				var x := 16.0 * pow(sin(t), 3)
+				var y := -(13.0 * cos(t) - 5.0 * cos(2 * t) - 2.0 * cos(3 * t) - cos(4 * t))
+				pts.append(ctr + Vector2(x, y + 1.5) * s / 36.0)
+			if kind == "heart":
+				ci.draw_colored_polygon(pts, c)
+				ci.draw_circle(ctr + Vector2(-s * 0.17, -s * 0.12), s * 0.08, Color(1, 1, 1, 0.6))
+			else:
+				ci.draw_colored_polygon(pts, Color(c, 0.18))
+			pts.append(pts[0])
+			ci.draw_polyline(pts, ink if kind == "heart" else Color(c, 0.6), maxf(2.0, s * 0.06), true)
+		"coin":
+			ci.draw_circle(ctr, s * 0.46, Color("a8740f"))
+			ci.draw_circle(ctr, s * 0.40, c)
+			ci.draw_circle(ctr, s * 0.27, c.darkened(0.15))
+			ci.draw_arc(ctr, s * 0.34, PI * 1.1, PI * 1.6, 10, Color(1, 1, 1, 0.7), s * 0.06, true)
+		"orb":
+			ci.draw_circle(ctr, s * 0.44, Color(c, 0.35))
+			ci.draw_circle(ctr, s * 0.30, c)
+			ci.draw_circle(ctr, s * 0.14, Color(1, 1, 1, 0.85))
+		"crystal":
+			var p := PackedVector2Array([ctr + Vector2(0, -s * 0.46), ctr + Vector2(s * 0.32, -s * 0.1), ctr + Vector2(0, s * 0.46), ctr + Vector2(-s * 0.32, -s * 0.1)])
+			ci.draw_colored_polygon(p, c)
+			ci.draw_colored_polygon(PackedVector2Array([p[0], p[1], ctr + Vector2(0, -s * 0.05)]), Color(1, 1, 1, 0.45))
+		"star", "star_empty":
+			var p2 := PackedVector2Array()
+			for i in 10:
+				var a := -PI * 0.5 + PI * i / 5.0
+				var rr := s * (0.48 if i % 2 == 0 else 0.2)
+				p2.append(ctr + Vector2(cos(a), sin(a)) * rr)
+			ci.draw_colored_polygon(p2, c if kind == "star" else Color(c, 0.15))
+			p2.append(p2[0])
+			ci.draw_polyline(p2, ink if kind == "star" else Color(c, 0.5), maxf(2.0, s * 0.05), true)
+		"pause":
+			ci.draw_rect(Rect2(ctr + Vector2(-s * 0.24, -s * 0.28), Vector2(s * 0.16, s * 0.56)), c)
+			ci.draw_rect(Rect2(ctr + Vector2(s * 0.08, -s * 0.28), Vector2(s * 0.16, s * 0.56)), c)
+		"back":
+			ci.draw_polyline(PackedVector2Array([ctr + Vector2(s * 0.12, -s * 0.3), ctr + Vector2(-s * 0.18, 0), ctr + Vector2(s * 0.12, s * 0.3)]),
+					c, maxf(3.0, s * 0.11), true)
+		"lock":
+			ci.draw_arc(ctr + Vector2(0, -s * 0.1), s * 0.18, PI, TAU, 16, c, maxf(2.5, s * 0.08), true)
+			ci.draw_rect(Rect2(ctr + Vector2(-s * 0.28, -s * 0.1), Vector2(s * 0.56, s * 0.42)), c)
+			ci.draw_circle(ctr + Vector2(0, s * 0.08), s * 0.06, ink)
+		"check":
+			ci.draw_circle(ctr, s * 0.46, c)
+			ci.draw_polyline(PackedVector2Array([ctr + Vector2(-s * 0.22, 0), ctr + Vector2(-s * 0.06, s * 0.17), ctr + Vector2(s * 0.24, -s * 0.16)]),
+					ink, maxf(3.0, s * 0.1), true)
+		"gear":
+			for i in 8:
+				var a := TAU * i / 8.0
+				ci.draw_line(ctr + Vector2(cos(a), sin(a)) * s * 0.26, ctr + Vector2(cos(a), sin(a)) * s * 0.44, c, maxf(3.0, s * 0.14))
+			ci.draw_circle(ctr, s * 0.3, c)
+			ci.draw_circle(ctr, s * 0.12, ink)
+		"ball":
+			ci.draw_circle(ctr, s * 0.44, Color(c, 0.3))
+			ci.draw_circle(ctr, s * 0.32, c)
+			ci.draw_circle(ctr + Vector2(-s * 0.1, -s * 0.1), s * 0.1, Color(1, 1, 1, 0.8))
+			ci.draw_arc(ctr, s * 0.44, -0.6, 1.6, 16, Color.WHITE, maxf(2.0, s * 0.05), true)
+		"shield":
+			var sp := PackedVector2Array([ctr + Vector2(-s * 0.36, -s * 0.34), ctr + Vector2(0, -s * 0.44), ctr + Vector2(s * 0.36, -s * 0.34),
+				ctr + Vector2(s * 0.3, s * 0.12), ctr + Vector2(0, s * 0.44), ctr + Vector2(-s * 0.3, s * 0.12)])
+			ci.draw_colored_polygon(sp, Color(c, 0.85))
+			sp.append(sp[0])
+			ci.draw_polyline(sp, Color(1, 1, 1, 0.8), maxf(2.0, s * 0.05), true)
+		_:
+			_bonus_icon(ci, kind, ctr, s, c)
+	if fill < 1.0:
+		# Радиальный таймер бонуса
+		ci.draw_arc(ctr, s * 0.52, -PI * 0.5, -PI * 0.5 + TAU * fill, 32, Color(c, 0.95), maxf(3.0, s * 0.08), true)
+
+
+static func _bonus_icon(ci: CanvasItem, kind: String, ctr: Vector2, s: float, c: Color) -> void:
+	ci.draw_circle(ctr, s * 0.46, Color(c.darkened(0.6), 0.85))
+	ci.draw_arc(ctr, s * 0.46, 0, TAU, 32, c, maxf(2.0, s * 0.05), true)
+	var w := maxf(2.5, s * 0.09)
+	match kind:
+		"health":
+			ci.draw_rect(Rect2(ctr - Vector2(s * 0.24, s * 0.07), Vector2(s * 0.48, s * 0.14)), c)
+			ci.draw_rect(Rect2(ctr - Vector2(s * 0.07, s * 0.24), Vector2(s * 0.14, s * 0.48)), c)
+		"magnet":
+			ci.draw_arc(ctr + Vector2(0, s * 0.02), s * 0.2, 0.0, PI, 16, c, w * 1.4, true)
+			ci.draw_rect(Rect2(ctr + Vector2(-s * 0.27, -s * 0.22), Vector2(s * 0.14, s * 0.24)), c)
+			ci.draw_rect(Rect2(ctr + Vector2(s * 0.13, -s * 0.22), Vector2(s * 0.14, s * 0.24)), c)
+			ci.draw_rect(Rect2(ctr + Vector2(-s * 0.27, -s * 0.28), Vector2(s * 0.14, s * 0.07)), Color.WHITE)
+			ci.draw_rect(Rect2(ctr + Vector2(s * 0.13, -s * 0.28), Vector2(s * 0.14, s * 0.07)), Color.WHITE)
+		"speed":
+			for k in 2:
+				var o := Vector2(0, s * (0.08 - k * 0.18))
+				ci.draw_polyline(PackedVector2Array([ctr + o + Vector2(-s * 0.2, s * 0.1), ctr + o + Vector2(0, -s * 0.08), ctr + o + Vector2(s * 0.2, s * 0.1)]), c, w, true)
+		"slowmo":
+			ci.draw_arc(ctr, s * 0.26, 0, TAU, 24, c, w * 0.8, true)
+			ci.draw_line(ctr, ctr + Vector2(0, -s * 0.18), c, w * 0.8)
+			ci.draw_line(ctr, ctr + Vector2(s * 0.13, s * 0.05), c, w * 0.8)
+		"double":
+			var f := Magnetism.font(900)
+			var fs := int(s * 0.42)
+			var ts := f.get_string_size("x2", HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+			ci.draw_string(f, ctr + Vector2(-ts.x * 0.5, fs * 0.36), "x2", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, c)
+		"phase":
+			ci.draw_circle(ctr + Vector2(-s * 0.06, 0), s * 0.2, Color(c, 0.45))
+			ci.draw_circle(ctr + Vector2(s * 0.06, 0), s * 0.2, Color(c, 0.85))
+		"pulse":
+			for k in 3:
+				ci.draw_arc(ctr, s * (0.1 + k * 0.1), 0, TAU, 24, Color(c, 1.0 - k * 0.25), w * 0.6, true)
+
+
+## Карточка-панель по центру экрана.
+static func center_panel(parent: Control, width: float) -> VBoxContainer:
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", panel_style(st().ui_accent, 34, maxf(st().ui_bg.a, 0.92)))
+	pc.set_anchors_preset(Control.PRESET_CENTER)
+	pc.custom_minimum_size = Vector2(width, 0)
+	pc.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	pc.grow_vertical = Control.GROW_DIRECTION_BOTH
+	parent.add_child(pc)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 14)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	pc.add_child(v)
+	return v
+
+
+## Кнопка-значок (назад, настройки, скины).
+static func icon_button(kind: String, sz: float = 84.0, accent: bool = false) -> Button:
+	var b := button("", 24, accent)
+	b.custom_minimum_size = Vector2(sz, sz)
+	var ic := Icon.new(kind, st().ui_text, sz * 0.62)
+	ic.position = Vector2(sz, sz) * 0.19
+	b.add_child(ic)
+	return b
+
+
+## Счётчик монет игрока: сам обновляется, когда меняется баланс.
+class CoinCounter extends HBoxContainer:
+	var _label: Label
+
+	func _init(font_size: int = 32) -> void:
+		alignment = BoxContainer.ALIGNMENT_END
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_theme_constant_override("separation", 6)
+		_label = UIKit.label(str(SaveManager.coins()), font_size, 900, Color("ffd34d"))
+		add_child(_label)
+		add_child(UIKit.Icon.new("coin", Color("ffc535"), font_size + 8))
+
+	func _ready() -> void:
+		SaveManager.coins_changed.connect(_on_coins)
+
+	func _on_coins(n: int) -> void:
+		_label.text = str(n)
+		pivot_offset = size * 0.5
+		scale = Vector2(1.15, 1.15)
+		create_tween().tween_property(self, "scale", Vector2.ONE, 0.2)
+
+
+## Верхняя строка экрана меню: «назад», заголовок, монеты.
+static func top_bar(parent: Control, title: String, on_back: Callable) -> HBoxContainer:
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 14)
+	bar.custom_minimum_size = Vector2(0, 84)
+	parent.add_child(bar)
+	var back := icon_button("back")
+	back.pressed.connect(on_back)
+	bar.add_child(back)
+	var t := label(title, 40, 900, st().ui_title)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	bar.add_child(t)
+	var cc := CoinCounter.new(32)
+	cc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.add_child(cc)
+	return bar
+
+
+## Фон меню: небо стиля (тот же шейдер, что в игре).
+static func menu_background(parent: Control) -> ColorRect:
+	var sky := ColorRect.new()
+	sky.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/background.gdshader")
+	sky.material = mat
+	Background.configure_sky(mat, st())
+	parent.add_child(sky)
+	return sky

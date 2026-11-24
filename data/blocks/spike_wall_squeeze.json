@@ -1,0 +1,15 @@
+{
+  "_comment": "G) Шипованные стены (смертельно): одна торчит из левой стены, другая ездит по центру. Щит или фаза спасают.",
+  "length": 1500,
+  "walls": [
+    {"side": "L", "type": "blue", "from": 0, "to": 1500},
+    {"side": "R", "type": "red", "from": 0, "to": 1500}
+  ],
+  "objects": [
+    {"type": "spike_wall", "pos": [70, 450], "size": [60, 260], "facing": "right"},
+    {"type": "coins", "shape": "line", "from": [656, 360], "to": [656, 540], "count": 4},
+    {"type": "spike_wall", "pos": [360, 950], "size": [160, 60], "facing": "down", "axis": "x", "amp": 180, "period": 3.0},
+    {"type": "spikes", "pos": [680, 1250], "size": [220, 34], "rotation": -90},
+    {"type": "orb", "pos": [64, 1250]}
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "_comment": "D) Лезвия у стен и одно ездящее поперёк трассы. Под каждым — подсвеченная зона опасности.",
+  "length": 1600,
+  "walls": [
+    {"side": "L", "type": "blue", "from": 0, "to": 1600},
+    {"side": "R", "type": "red", "from": 0, "to": 1600}
+  ],
+  "objects": [
+    {"type": "blades", "pos": [125, 400], "radius": 80, "blades": 3, "speed": 220, "dir": 1},
+    {"type": "coins", "shape": "line", "from": [656, 320], "to": [656, 480], "count": 3},
+    {"type": "blades", "pos": [595, 820], "radius": 80, "blades": 4, "speed": 260, "dir": -1},
+    {"type": "coins", "shape": "line", "from": [64, 740], "to": [64, 900], "count": 3},
+    {"type": "blades", "pos": [360, 1250], "radius": 100, "blades": 2, "speed": 180, "dir": 1, "move_amp": 210, "move_period": 3.2},
+    {"type": "coins", "shape": "arc", "center": [360, 1250], "radius": 160, "from_deg": 200, "to_deg": 340, "count": 5}
+  ]
+}

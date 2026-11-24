@@ -1,0 +1,377 @@
+class_name LevelLoader
+extends Node2D
+## LevelManager: загружает уровень из JSON и собирает сцену из библиотеки объектов.
+##  * version 1 — старый формат (surfaces / hazards / finish в абсолютных координатах);
+##  * version 2 — уровень собирается из переиспользуемых блоков data/blocks/*.json:
+##    блоки идут друг за другом, каждый можно отразить (mirror) и поменять цвета (swap).
+## Координаты в блоках: [x, d], где d — расстояние вперёд от начала блока (px).
+## Формат описан в data/levels/README.md.
+
+const SURFACE_TYPES := ["blue", "red", "neutral"]
+const HAZARD_TYPES := ["spikes"]
+const OBJECT_TYPES := ["blue", "red", "neutral", "crumble", "spikes", "spike_wall", "laser", "electric",
+	"crusher", "blades", "trap", "platform", "gate", "tunnel", "coin", "orb", "crystal", "coins", "powerup"]
+const BLOCK_DIR := "res://data/blocks/"
+const WALL_W := 40.0
+const RUNWAY := 1600.0
+
+const SURFACE_SCENE := preload("res://scenes/gameplay/MagneticSurface.tscn")
+const SPIKES_SCENE := preload("res://scenes/obstacles/Spikes.tscn")
+const FINISH_SCENE := preload("res://scenes/gameplay/Finish.tscn")
+const OBSTACLE_SCRIPTS := {
+	"laser": preload("res://scripts/obstacles/RotatingLaser.gd"),
+	"electric": preload("res://scripts/obstacles/ElectricWall.gd"),
+	"crusher": preload("res://scripts/obstacles/Crusher.gd"),
+	"blades": preload("res://scripts/obstacles/Blades.gd"),
+	"trap": preload("res://scripts/obstacles/MagneticTrap.gd"),
+	"spike_wall": preload("res://scripts/obstacles/SpikeWall.gd"),
+	"gate": preload("res://scripts/obstacles/EnergyGate.gd"),
+}
+
+var data: Dictionary = {}
+var finish: Finish
+var collectibles: CollectibleManager
+var events: Array = []
+var length := 0.0
+## Сколько объектов каждого типа построено (для тестов и отчёта).
+var census := {}
+var _block_cache := {}
+
+
+func load_level(path: String) -> bool:
+	for c in get_children():
+		c.queue_free()
+	census.clear()
+	events = []
+	if not FileAccess.file_exists(path):
+		push_error("[Level] файл не найден: %s" % path)
+		return false
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(parsed) != TYPE_DICTIONARY:
+		push_error("[Level] %s: не JSON-объект" % path)
+		return false
+	var errors := validate(parsed)
+	if not errors.is_empty():
+		for e in errors:
+			push_error("[Level] %s: %s" % [path, e])
+		return false
+	data = parsed
+	if int(data["version"]) == 1:
+		_build_v1()
+	else:
+		if not _build_v2():
+			return false
+	if collectibles:
+		collectibles.finalize()
+	return true
+
+
+static func validate(d: Dictionary) -> PackedStringArray:
+	var e := PackedStringArray()
+	var ver := int(d.get("version", 0))
+	if ver not in [1, 2]:
+		e.append("version должна быть 1 или 2")
+		return e
+	var need := ["level_id", "player", "surfaces", "hazards", "finish"] if ver == 1 else ["level_id", "player", "blocks"]
+	for k in need:
+		if not d.has(k):
+			e.append("нет поля '%s'" % k)
+	if not e.is_empty():
+		return e
+	var p: Variant = d["player"]
+	if typeof(p) != TYPE_DICTIONARY or not is_vec(p.get("start")):
+		e.append("player.start должен быть [x, y]")
+	elif p.has("forward") and not is_vec(p["forward"]):
+		e.append("player.forward должен быть [x, y]")
+	elif str(p.get("starting_polarity", "N")) not in ["N", "S"]:
+		e.append("player.starting_polarity: N или S")
+	if ver == 1:
+		_validate_objects(d["surfaces"], "surfaces", SURFACE_TYPES, e)
+		_validate_objects(d["hazards"], "hazards", HAZARD_TYPES, e)
+		var f: Variant = d["finish"]
+		if typeof(f) != TYPE_DICTIONARY or not is_vec(f.get("pos")) or not is_vec(f.get("size")):
+			e.append("finish: нужны pos и size")
+	else:
+		if typeof(d["blocks"]) != TYPE_ARRAY or d["blocks"].is_empty():
+			e.append("blocks должен быть непустым массивом")
+		else:
+			for i in d["blocks"].size():
+				var b: Variant = d["blocks"][i]
+				if typeof(b) != TYPE_DICTIONARY or str(b.get("block", "")).is_empty():
+					e.append("blocks[%d]: нужен 'block' (имя файла в data/blocks)" % i)
+				elif not FileAccess.file_exists(BLOCK_DIR + str(b["block"]) + ".json"):
+					e.append("blocks[%d]: нет блока '%s'" % [i, b["block"]])
+	return e
+
+
+static func _validate_objects(list: Variant, field: String, types: Array, e: PackedStringArray) -> void:
+	if typeof(list) != TYPE_ARRAY:
+		e.append("%s должен быть массивом" % field)
+		return
+	for i in list.size():
+		var o: Variant = list[i]
+		if typeof(o) != TYPE_DICTIONARY:
+			e.append("%s[%d]: не объект" % [field, i])
+			continue
+		if str(o.get("type", "")) not in types:
+			e.append("%s[%d]: неизвестный type '%s'" % [field, i, o.get("type", "")])
+		if not is_vec(o.get("pos")):
+			e.append("%s[%d]: pos должен быть [x, y]" % [field, i])
+		if not is_vec(o.get("size")) or vec(o["size"]).x <= 0 or vec(o["size"]).y <= 0:
+			e.append("%s[%d]: size должен быть [w, h] > 0" % [field, i])
+
+
+static func is_vec(v: Variant) -> bool:
+	return typeof(v) == TYPE_ARRAY and v.size() == 2 \
+			and typeof(v[0]) in [TYPE_INT, TYPE_FLOAT] and typeof(v[1]) in [TYPE_INT, TYPE_FLOAT]
+
+
+static func vec(v: Variant) -> Vector2:
+	return Vector2(float(v[0]), float(v[1]))
+
+
+# --- Формат 1 ----------------------------------------------------------------------
+
+func _build_v1() -> void:
+	for s in data["surfaces"]:
+		_add_surface(str(s["type"]), vec(s["pos"]), vec(s["size"]), float(s.get("rotation", 0.0)), float(s.get("strength", 1.0)))
+	for h in data["hazards"]:
+		_add_spikes(vec(h["pos"]), vec(h["size"]), float(h.get("rotation", 0.0)))
+	finish = FINISH_SCENE.instantiate()
+	finish.size = vec(data["finish"]["size"])
+	finish.position = vec(data["finish"]["pos"])
+	add_child(finish)
+	length = absf(finish.position.y - vec(data["player"]["start"]).y)
+
+
+# --- Формат 2: блоки ------------------------------------------------------------------
+
+func _load_block(id: String) -> Dictionary:
+	if _block_cache.has(id):
+		return _block_cache[id]
+	var path := BLOCK_DIR + id + ".json"
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(parsed) != TYPE_DICTIONARY or not parsed.has("length"):
+		push_error("[Level] блок %s повреждён или без length" % path)
+		return {}
+	_block_cache[id] = parsed
+	return parsed
+
+
+func _build_v2() -> bool:
+	var start := vec(data["player"]["start"])
+	var d0 := 0.0
+	for bi in data["blocks"].size():
+		var entry: Dictionary = data["blocks"][bi]
+		var block := _load_block(str(entry["block"]))
+		if block.is_empty():
+			return false
+		var ctx := {
+			"y0": start.y - d0,
+			"mirror": bool(entry.get("mirror", false)),
+			"swap": bool(entry.get("swap", false)),
+			"params": (block.get("params", {}) as Dictionary).merged(entry.get("params", {}), true),
+		}
+		for w in block.get("walls", []):
+			_build_wall(w, ctx)
+		for o in block.get("objects", []):
+			_build_object(o, ctx)
+		var blen := float(entry.get("length", block["length"]))
+		if entry.has("events"):
+			for ev in entry["events"]:
+				var e2: Dictionary = (ev as Dictionary).duplicate()
+				e2["from"] = d0 + float(ev.get("from", 0.0))
+				e2["to"] = d0 + float(ev.get("to", blen))
+				events.append(e2)
+		d0 += blen
+	length = d0
+	# Финишная прямая со стенами, чтобы шар не улетал после финиша
+	var fy := start.y - d0 - 200.0
+	_add_surface("blue", Vector2(20, fy - RUNWAY * 0.5 + 200.0), Vector2(WALL_W, RUNWAY), 0.0, 1.0)
+	_add_surface("red", Vector2(700, fy - RUNWAY * 0.5 + 200.0), Vector2(WALL_W, RUNWAY), 0.0, 1.0)
+	finish = FINISH_SCENE.instantiate()
+	finish.size = Vector2(640, 40)
+	finish.position = Vector2(360, fy)
+	add_child(finish)
+	length = start.y - fy
+	for ev in data.get("events", []):
+		events.append(ev)
+	return true
+
+
+## Подставить параметр блока: строка "$имя" → значение из params.
+func _p(v: Variant, ctx: Dictionary) -> Variant:
+	if typeof(v) == TYPE_STRING and (v as String).begins_with("$"):
+		return ctx["params"].get((v as String).substr(1), 0)
+	return v
+
+
+func _pos(v: Variant, ctx: Dictionary) -> Vector2:
+	var p := vec(v)
+	var x := 720.0 - p.x if ctx["mirror"] else p.x
+	return Vector2(x, ctx["y0"] - p.y)
+
+
+func _pole_name(t: String, ctx: Dictionary) -> String:
+	if ctx["swap"]:
+		if t == "blue":
+			return "red"
+		if t == "red":
+			return "blue"
+	return t
+
+
+## Стенa вдоль трассы: {"side":"L","type":"blue","from":0,"to":800}
+func _build_wall(w: Dictionary, ctx: Dictionary) -> void:
+	var side := str(w.get("side", "L"))
+	if ctx["mirror"]:
+		side = "R" if side == "L" else "L"
+	var from := float(_p(w.get("from", 0.0), ctx))
+	var to := float(_p(w.get("to", 0.0), ctx))
+	var x := 20.0 if side == "L" else 700.0
+	var t := _pole_name(str(_p(w.get("type", "neutral"), ctx)), ctx)
+	var size := Vector2(WALL_W, to - from)
+	var pos := Vector2(x, ctx["y0"] - (from + to) * 0.5)
+	if bool(w.get("crumble", false)):
+		var s := _add_surface(t, pos, size, 0.0, 1.0)
+		s.crumble_after = float(w.get("delay", 0.7))
+		s.respawn_after = float(w.get("respawn", 0.0))
+		_count("crumble")
+	else:
+		_add_surface(t, pos, size, 0.0, float(w.get("strength", 1.0)))
+
+
+func _build_object(o: Dictionary, ctx: Dictionary) -> void:
+	var raw := {}
+	for k in o:
+		raw[k] = _p(o[k], ctx)
+	var type := str(raw.get("type", ""))
+	if type not in OBJECT_TYPES:
+		push_warning("[Level] неизвестный объект '%s' — пропущен" % type)
+		return
+	var pos := _pos(raw.get("pos", [360, 0]), ctx)
+	var mir: bool = ctx["mirror"]
+	var rot := float(raw.get("rotation", 0.0)) * (-1.0 if mir else 1.0)
+	match type:
+		"blue", "red", "neutral":
+			_add_surface(_pole_name(type, ctx), pos, vec(raw.get("size", [40, 400])), rot, float(raw.get("strength", 1.0)))
+		"crumble":
+			var s := _add_surface(_pole_name(str(raw.get("pole", "blue")), ctx), pos, vec(raw.get("size", [40, 300])), rot, 1.0)
+			s.crumble_after = float(raw.get("delay", 0.7))
+			s.respawn_after = float(raw.get("respawn", 0.0))
+			_count("crumble")
+		"spikes":
+			_add_spikes(pos, vec(raw.get("size", [200, 34])), rot)
+		"platform":
+			var mp := MovingPlatform.new()
+			var cfg := raw.duplicate()
+			cfg["pole"] = _pole_name(str(raw.get("pole", "blue")), ctx)
+			if mir and str(raw.get("axis", "x")) == "x":
+				cfg["phase"] = float(raw.get("phase", 0.0)) + 0.5
+			mp.configure(cfg)
+			mp.position = pos
+			add_child(mp)
+			_count(type)
+		"tunnel":
+			var tn := GravityTunnel.new()
+			tn.configure(raw)
+			tn.position = pos
+			add_child(tn)
+			_count(type)
+		"coin", "orb", "crystal":
+			if collectibles:
+				collectibles.add_item(type, pos)
+		"coins":
+			_add_coin_shape(raw, ctx)
+		"powerup":
+			if collectibles:
+				collectibles.add_item("powerup", pos, str(raw.get("kind", "shield")))
+				_count("powerup")
+		_:
+			var ob: Obstacle = OBSTACLE_SCRIPTS[type].new()
+			var cfg2 := raw.duplicate()
+			if mir:
+				_mirror_cfg(type, cfg2)
+			ob.configure(cfg2)
+			ob.position = pos
+			add_child(ob)
+			_count(type)
+
+
+func _mirror_cfg(type: String, cfg: Dictionary) -> void:
+	match type:
+		"laser":
+			cfg["angle"] = 180.0 - float(cfg.get("angle", 0.0))
+			cfg["dir"] = -float(cfg.get("dir", 1.0))
+		"electric":
+			cfg["angle"] = -float(cfg.get("angle", 0.0))
+		"blades":
+			cfg["dir"] = -float(cfg.get("dir", 1.0))
+		"crusher":
+			var s := str(cfg.get("sides", "both"))
+			cfg["sides"] = "right" if s == "left" else ("left" if s == "right" else s)
+		"spike_wall":
+			var f := str(cfg.get("facing", "right"))
+			cfg["facing"] = "left" if f == "right" else ("right" if f == "left" else f)
+
+
+## Группы монет: line (from→to), arc (center, radius, from_deg→to_deg), zigzag (между полосами).
+func _add_coin_shape(o: Dictionary, ctx: Dictionary) -> void:
+	if collectibles == null:
+		return
+	var n := maxi(1, int(o.get("count", 6)))
+	var shape := str(o.get("shape", "line"))
+	for i in n:
+		var k := float(i) / maxf(1.0, n - 1)
+		var p := Vector2.ZERO
+		match shape:
+			"arc":
+				var c := vec(o.get("center", [360, 0]))
+				var r := float(o.get("radius", 150.0))
+				var a := deg_to_rad(lerpf(float(o.get("from_deg", 0.0)), float(o.get("to_deg", 180.0)), k))
+				p = c + Vector2(cos(a), sin(a)) * r
+			"zigzag":
+				var f := vec(o.get("from", [80, 0]))
+				var t := vec(o.get("to", [640, 600]))
+				var waves := float(o.get("waves", 1.0))
+				p = Vector2(lerpf(f.x, t.x, 0.5 - 0.5 * cos(k * PI * 2.0 * waves)), lerpf(f.y, t.y, k))
+			_:
+				p = vec(o.get("from", [360, 0])).lerp(vec(o.get("to", [360, 400])), k)
+		collectibles.add_item("coin", _pos([p.x, p.y], ctx))
+	census["coin"] = int(census.get("coin", 0)) + n
+
+
+func _add_surface(t: String, pos: Vector2, size: Vector2, rot_deg: float, strength: float) -> MagneticSurface:
+	var n: MagneticSurface = SURFACE_SCENE.instantiate()
+	n.pole = Magnetism.pole_from_string(t) as Magnetism.Pole
+	n.size = size
+	n.strength = strength
+	n.position = pos
+	n.rotation_degrees = rot_deg
+	add_child(n)
+	_count("surface_" + t)
+	return n
+
+
+func _add_spikes(pos: Vector2, size: Vector2, rot_deg: float) -> void:
+	var n: Spikes = SPIKES_SCENE.instantiate()
+	n.size = size
+	n.position = pos
+	n.rotation_degrees = rot_deg
+	add_child(n)
+	_count("spikes")
+
+
+func _count(k: String) -> void:
+	census[k] = int(census.get(k, 0)) + 1
+
+
+## Параметры шара из данных уровня.
+func player_config() -> Dictionary:
+	var p: Dictionary = data["player"]
+	return {
+		"start": vec(p["start"]),
+		"forward": vec(p["forward"]).normalized() if p.has("forward") else Vector2.UP,
+		"speed": float(p.get("speed", 320.0)),
+		"pole": Magnetism.Pole.BLUE if str(p.get("starting_polarity", "N")) == "N" else Magnetism.Pole.RED,
+	}

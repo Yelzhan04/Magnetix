@@ -1,0 +1,236 @@
+extends Node
+## Autoload: сохранение прогресса и настроек.
+##  * атомарная запись: сначала save.tmp, затем замена save.json (старая копия → save.bak);
+##  * контрольная сумма: повреждённый файл не загружается, берётся резервная копия;
+##  * награды за уровень начисляются один раз (по уникальному жетону забега).
+
+signal coins_changed(total: int)
+signal skin_changed(id: String)
+signal settings_changed
+
+const DIR := "user://"
+## Имена файлов. В режиме QA (`--autoplay`, `--test`) — отдельные файлы qa_*, чтобы тесты
+## не трогали прогресс игрока.
+var FILE := "save.json"
+var TMP := "save.tmp"
+var BAK := "save.bak"
+const VERSION := 1
+const SALT := "magnet-rush/save/v1"
+const MAX_RUN_TOKENS := 64
+
+var data: Dictionary = {}
+var loaded_from := ""   # "main" / "backup" / "new" — для тестов и отладки
+
+
+func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	if "--autoplay" in args or "--test" in args:
+		use_files("qa_save")
+	load_game()
+
+
+## Сменить набор файлов сохранения (имя без расширения).
+func use_files(base: String) -> void:
+	FILE = base + ".json"
+	TMP = base + ".tmp"
+	BAK = base + ".bak"
+
+
+static func defaults() -> Dictionary:
+	return {
+		"version": VERSION,
+		"coins": 0,
+		"orbs": 0,
+		"crystals": 0,
+		"total_score": 0,
+		"levels": {},
+		"skins_owned": ["default"],
+		"skin": "default",
+		"style": "classic",
+		"settings": {"music_volume": 0.8, "sfx_volume": 1.0, "vibration": true, "quality": "high"},
+		"committed_runs": [],
+		"stats": {"runs": 0, "wins": 0, "deaths": 0, "perfect_runs": 0, "best_combo": 0},
+	}
+
+
+func load_game() -> void:
+	var d := _read(DIR + FILE)
+	loaded_from = "main"
+	if d.is_empty():
+		d = _read(DIR + BAK)
+		loaded_from = "backup" if not d.is_empty() else "new"
+		if loaded_from == "backup":
+			push_warning("[Save] основной файл повреждён — загружена резервная копия")
+	if d.is_empty():
+		d = defaults()
+		_migrate_old_settings(d)
+	data = _merge(defaults(), d)
+
+
+## Прочитать и проверить файл. Пустой словарь — файла нет или он повреждён.
+func _read(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	# JSON.new().parse не пишет ошибок в консоль: испорченный файл — штатная ситуация
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(path)) != OK or typeof(json.data) != TYPE_DICTIONARY:
+		push_warning("[Save] файл повреждён: %s" % path)
+		return {}
+	var parsed: Dictionary = json.data
+	# Сумма считается по точному тексту данных, поэтому int/float после JSON не мешают
+	var text := str(parsed.get("payload", ""))
+	if text.is_empty() or str(parsed.get("checksum", "")) != _checksum(text):
+		push_warning("[Save] контрольная сумма не совпала: %s" % path)
+		return {}
+	if json.parse(text) != OK or typeof(json.data) != TYPE_DICTIONARY:
+		return {}
+	return _fix_ints(json.data)
+
+
+func _checksum(text: String) -> String:
+	return (SALT + text).sha256_text()
+
+
+## JSON превращает целые числа во float — возвращаем счётчикам тип int.
+func _fix_ints(d: Dictionary) -> Dictionary:
+	for k in ["coins", "orbs", "crystals", "total_score", "version"]:
+		if d.has(k):
+			d[k] = int(d[k])
+	return d
+
+
+## Недостающие ключи берём из значений по умолчанию (старые сохранения не ломаются).
+func _merge(base: Dictionary, over: Dictionary) -> Dictionary:
+	var out := base.duplicate(true)
+	for k in over:
+		if out.has(k) and typeof(out[k]) == TYPE_DICTIONARY and typeof(over[k]) == TYPE_DICTIONARY and k != "levels":
+			out[k] = _merge(out[k], over[k])
+		else:
+			out[k] = over[k]
+	return out
+
+
+func _migrate_old_settings(d: Dictionary) -> void:
+	# Прототип хранил выбранный стиль в settings.cfg
+	var cfg := ConfigFile.new()
+	if cfg.load("user://settings.cfg") == OK:
+		d["style"] = str(cfg.get_value("track", "style", "classic"))
+
+
+func save_game() -> bool:
+	data["version"] = VERSION
+	var payload_text := JSON.stringify(data)
+	var text := JSON.stringify({"payload": payload_text, "checksum": _checksum(payload_text)})
+	var f := FileAccess.open(DIR + TMP, FileAccess.WRITE)
+	if f == null:
+		push_error("[Save] не удалось открыть %s: %s" % [TMP, FileAccess.get_open_error()])
+		return false
+	f.store_string(text)
+	f.close()
+	var dir := DirAccess.open(DIR)
+	if dir == null:
+		return false
+	if dir.file_exists(FILE):
+		dir.copy(DIR + FILE, DIR + BAK)
+		dir.remove(FILE)
+	var err := dir.rename(TMP, FILE)
+	if err != OK:
+		push_error("[Save] не удалось заменить файл сохранения: %d" % err)
+		return false
+	return true
+
+
+# --- Настройки -----------------------------------------------------------------
+
+func get_setting(key: String, default: Variant = null) -> Variant:
+	return data.get("settings", {}).get(key, default)
+
+
+func set_setting(key: String, value: Variant) -> void:
+	data["settings"][key] = value
+	save_game()
+	settings_changed.emit()
+
+
+# --- Валюта и уровни ------------------------------------------------------------
+
+func coins() -> int:
+	return int(data.get("coins", 0))
+
+
+func level_record(level_id: String) -> Dictionary:
+	return data["levels"].get(level_id, {})
+
+
+func level_stars(level_id: String) -> int:
+	return int(level_record(level_id).get("stars", 0))
+
+
+## Начислить награды за пройденный уровень. Повторный вызов с тем же жетоном ничего не делает.
+func commit_run(token: String, level_id: String, result: Dictionary) -> bool:
+	var tokens: Array = data["committed_runs"]
+	if token.is_empty() or token in tokens:
+		return false
+	tokens.append(token)
+	while tokens.size() > MAX_RUN_TOKENS:
+		tokens.pop_front()
+	data["coins"] = coins() + int(result.get("coins", 0))
+	data["orbs"] = int(data["orbs"]) + int(result.get("orbs", 0))
+	data["crystals"] = int(data["crystals"]) + int(result.get("crystals", 0))
+	data["total_score"] = int(data["total_score"]) + int(result.get("score", 0))
+	var rec: Dictionary = data["levels"].get(level_id, {})
+	rec["completed"] = true
+	rec["stars"] = maxi(int(rec.get("stars", 0)), int(result.get("stars", 0)))
+	rec["best_score"] = maxi(int(rec.get("best_score", 0)), int(result.get("score", 0)))
+	var t := float(result.get("time", 0.0))
+	if t > 0.0 and (not rec.has("best_time") or t < float(rec["best_time"])):
+		rec["best_time"] = t
+	data["levels"][level_id] = rec
+	var st: Dictionary = data["stats"]
+	st["wins"] = int(st.get("wins", 0)) + 1
+	if result.get("perfect", false):
+		st["perfect_runs"] = int(st.get("perfect_runs", 0)) + 1
+	st["best_combo"] = maxi(int(st.get("best_combo", 0)), int(result.get("max_combo", 0)))
+	save_game()
+	coins_changed.emit(coins())
+	return true
+
+
+func record_attempt(died: bool) -> void:
+	var st: Dictionary = data["stats"]
+	st["runs"] = int(st.get("runs", 0)) + 1
+	if died:
+		st["deaths"] = int(st.get("deaths", 0)) + 1
+	save_game()
+
+
+# --- Скины -----------------------------------------------------------------------
+
+func owns_skin(id: String) -> bool:
+	return id in data["skins_owned"]
+
+
+func current_skin() -> String:
+	var id := str(data.get("skin", "default"))
+	return id if owns_skin(id) else "default"
+
+
+func buy_skin(id: String, price: int) -> bool:
+	if owns_skin(id):
+		return true
+	if coins() < price:
+		return false
+	data["coins"] = coins() - price
+	data["skins_owned"].append(id)
+	save_game()
+	coins_changed.emit(coins())
+	return true
+
+
+func select_skin(id: String) -> bool:
+	if not owns_skin(id):
+		return false
+	data["skin"] = id
+	save_game()
+	skin_changed.emit(id)
+	return true

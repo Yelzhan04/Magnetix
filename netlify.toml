@@ -1,0 +1,19 @@
+# Netlify: сборка веб-версии из Godot при каждом пуше в GitLab.
+[build]
+  command = "bash tools/build_web.sh"
+  publish = "build/web"
+
+# Экспорт без потоков (nothreads), поэтому заголовки COOP/COEP не нужны,
+# и игра работает в любом браузере, в том числе в Safari на iPhone.
+
+[[headers]]
+  for = "/*.wasm"
+  [headers.values]
+    Content-Type = "application/wasm"
+
+# Имена файлов не меняются между сборками, поэтому браузер должен
+# проверять свежесть, иначе игроки увидят старую версию.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"

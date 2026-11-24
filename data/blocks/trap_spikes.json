@@ -1,0 +1,15 @@
+{
+  "_comment": "E) Магнитная ловушка в центре тянет шар к шипованному сердечнику. Родная стена удерживает — не переключайся, пока она включена.",
+  "length": 1500,
+  "walls": [
+    {"side": "L", "type": "blue", "from": 0, "to": 1500},
+    {"side": "R", "type": "red", "from": 0, "to": 1500}
+  ],
+  "objects": [
+    {"type": "trap", "pos": [360, 600], "range": 330, "strength": 6000, "off": 1.4, "warn": 0.7, "on": 2.0},
+    {"type": "coins", "shape": "line", "from": [64, 450], "to": [64, 750], "count": 5},
+    {"type": "spikes", "pos": [40, 1050], "size": [220, 34], "rotation": 90},
+    {"type": "trap", "pos": [360, 1300], "range": 300, "strength": 5500, "off": 1.6, "warn": 0.7, "on": 1.6, "phase": 1.0},
+    {"type": "orb", "pos": [656, 1050]}
+  ]
+}

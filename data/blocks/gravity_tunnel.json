@@ -1,0 +1,16 @@
+{
+  "_comment": "J) Гравитационный тоннель: внутри шар тянет к стене ПРОТИВОПОЛОЖНОГО цвета. Шипы внутри проверяют, понял ли игрок.",
+  "length": 1600,
+  "walls": [
+    {"side": "L", "type": "blue", "from": 0, "to": 1600},
+    {"side": "R", "type": "red", "from": 0, "to": 1600}
+  ],
+  "objects": [
+    {"type": "tunnel", "pos": [360, 300], "length": 1000},
+    {"type": "spikes", "pos": [40, 650], "size": [220, 34], "rotation": 90},
+    {"type": "coins", "shape": "line", "from": [656, 560], "to": [656, 740], "count": 4},
+    {"type": "spikes", "pos": [680, 1050], "size": [220, 34], "rotation": -90},
+    {"type": "coins", "shape": "line", "from": [64, 960], "to": [64, 1140], "count": 4},
+    {"type": "crystal", "pos": [360, 1450]}
+  ]
+}

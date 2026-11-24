@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "level_id": "classic_02",
+  "title": "Перегрузка",
+  "style": "classic",
+  "player": {"start": [360, 0], "forward": [0, -1], "speed": 340, "starting_polarity": "N"},
+  "blocks": [
+    {"block": "start_runway"},
+    {"block": "laser_sweeper"},
+    {"block": "electric_fence"},
+    {"block": "coin_arc_bonus", "params": {"bonus": "shield"}},
+    {"block": "crusher_alley"},
+    {"block": "blade_garden"},
+    {"block": "event_zone", "events": [{"type": "laser_rush", "from": 150, "to": 1850}]},
+    {"block": "spike_wall_squeeze"},
+    {"block": "orb_gate", "swap": true}
+  ]
+}

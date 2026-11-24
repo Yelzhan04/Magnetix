@@ -1,0 +1,16 @@
+{
+  "_comment": "Стены меняются цветами: шар сам перелетает на другую сторону, а дальше шипы заставляют вернуться.",
+  "length": 1300,
+  "walls": [
+    {"side": "L", "type": "blue", "from": 0, "to": 500},
+    {"side": "L", "type": "red", "from": 500, "to": 1300},
+    {"side": "R", "type": "red", "from": 0, "to": 500},
+    {"side": "R", "type": "blue", "from": 500, "to": 1300}
+  ],
+  "objects": [
+    {"type": "coins", "shape": "zigzag", "from": [90, 420], "to": [630, 640], "count": 6, "waves": 0.5},
+    {"type": "spikes", "pos": [680, 980], "size": [240, 34], "rotation": -90},
+    {"type": "coins", "shape": "line", "from": [64, 900], "to": [64, 1100], "count": 5},
+    {"type": "crystal", "pos": [360, 1220]}
+  ]
+}

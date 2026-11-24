@@ -1,0 +1,17 @@
+{
+  "version": 2,
+  "level_id": "artdeco_02",
+  "title": "Полночный экспресс",
+  "style": "artdeco",
+  "player": {"start": [360, 0], "forward": [0, -1], "speed": 360, "starting_polarity": "N"},
+  "blocks": [
+    {"block": "start_runway"},
+    {"block": "spike_wall_squeeze"},
+    {"block": "crumble_run", "mirror": true},
+    {"block": "event_zone", "events": [{"type": "laser_rush", "from": 150, "to": 1850}]},
+    {"block": "blade_garden"},
+    {"block": "coin_arc_bonus", "params": {"bonus": "slowmo"}},
+    {"block": "crusher_alley"},
+    {"block": "gravity_tunnel"}
+  ]
+}

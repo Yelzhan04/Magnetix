@@ -1,0 +1,17 @@
+{
+  "_comment": "Шипы по очереди на левой и правой стене. Монеты — на безопасной стороне.",
+  "length": 1500,
+  "params": {"len": 220},
+  "walls": [
+    {"side": "L", "type": "blue", "from": 0, "to": 1500},
+    {"side": "R", "type": "red", "from": 0, "to": 1500}
+  ],
+  "objects": [
+    {"type": "spikes", "pos": [40, 420], "size": ["$len", 34], "rotation": 90},
+    {"type": "coins", "shape": "line", "from": [656, 330], "to": [656, 510], "count": 4},
+    {"type": "spikes", "pos": [680, 850], "size": ["$len", 34], "rotation": -90},
+    {"type": "coins", "shape": "line", "from": [64, 760], "to": [64, 940], "count": 4},
+    {"type": "spikes", "pos": [40, 1280], "size": ["$len", 34], "rotation": 90},
+    {"type": "orb", "pos": [656, 1280]}
+  ]
+}

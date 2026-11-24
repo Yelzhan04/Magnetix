@@ -1,0 +1,17 @@
+{
+  "_comment": "I) Энерговорота: открываются, если собрано 3 энергосферы. Сферы — на разных стенах. Иначе ворота ломаются ценой 1 HP.",
+  "length": 1500,
+  "params": {"need": 3},
+  "walls": [
+    {"side": "L", "type": "blue", "from": 0, "to": 1500},
+    {"side": "R", "type": "red", "from": 0, "to": 1500}
+  ],
+  "objects": [
+    {"type": "orb", "pos": [64, 260]},
+    {"type": "orb", "pos": [656, 560]},
+    {"type": "orb", "pos": [64, 860]},
+    {"type": "coins", "shape": "zigzag", "from": [90, 300], "to": [630, 840], "count": 8, "waves": 1.0},
+    {"type": "gate", "pos": [360, 1250], "need": "$need", "width": 640},
+    {"type": "coins", "shape": "line", "from": [360, 1330], "to": [360, 1450], "count": 3}
+  ]
+}

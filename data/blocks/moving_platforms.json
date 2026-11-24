@@ -1,0 +1,19 @@
+{
+  "_comment": "F) Стены коридора нейтральные (не магнитятся), держаться можно только за движущиеся платформы. Удар в торец платформы — минус 1 HP.",
+  "length": 1700,
+  "walls": [
+    {"side": "L", "type": "blue", "from": 0, "to": 300},
+    {"side": "R", "type": "red", "from": 0, "to": 300},
+    {"side": "L", "type": "neutral", "from": 300, "to": 1400},
+    {"side": "R", "type": "neutral", "from": 300, "to": 1400},
+    {"side": "L", "type": "blue", "from": 1400, "to": 1700},
+    {"side": "R", "type": "red", "from": 1400, "to": 1700}
+  ],
+  "objects": [
+    {"type": "platform", "pos": [230, 560], "size": [40, 400], "pole": "blue", "axis": "x", "amp": 80, "period": 3.0},
+    {"type": "coins", "shape": "line", "from": [180, 420], "to": [180, 700], "count": 4},
+    {"type": "platform", "pos": [490, 1080], "size": [40, 400], "pole": "red", "axis": "x", "amp": 80, "period": 3.0, "phase": 0.5},
+    {"type": "coins", "shape": "line", "from": [540, 940], "to": [540, 1220], "count": 4},
+    {"type": "orb", "pos": [360, 830]}
+  ]
+}

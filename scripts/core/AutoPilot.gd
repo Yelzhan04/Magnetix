@@ -1,0 +1,229 @@
+extends Node
+## Тестовый автопилот для QA (не для игроков).
+## Каждые пару кадров «проигрывает» вперёд два варианта — оставить полярность или сменить —
+## по упрощённой модели движения шара (те же параметры, что у MagnetBall) и предсказанию
+## опасностей (danger_at у препятствий). Меняет полярность, если впереди опасность, а другой
+## вариант безопаснее; если оба безопасны — когда другой соберёт заметно больше предметов.
+## Модель рассчитана на трассу «вверх» (forward = (0, -1)) — так устроены все уровни.
+## Запуск без окна:  godot --headless --path . -- --autoplay [--level=res://data/levels/x.json]
+## Печатает AUTOPLAY: FINISHED / DIED и выходит с кодом 0 / 1.
+
+var player: MagnetBall
+var obstacles: ObstacleManager
+## Насколько вперёд «смотрит» бот, с.
+@export var horizon: float = 1.05
+@export var step: float = 1.0 / 30.0
+@export var min_interval: float = 0.2
+@export var think_every: int = 2
+## Лимит времени, чтобы тест не висел вечно.
+@export var timeout: float = 300.0
+
+var _t := 0.0
+var _last_switch := -10.0
+var _frame := 0
+var _log := false
+var _hz: Array[Node] = []
+var _surfs: Array[MagneticSurface] = []
+var _items: Array[Dictionary] = []
+var _tunnels: Array[Node] = []
+var _collect: CollectibleManager
+var _gate_need := 0
+## QA-снимки экрана: `-- --autoplay --shots=1.5,4,8 --shot-dir=/tmp/x`
+var _shots: Array[float] = []
+var _shot_dir := ""
+## QA: поставить игру на паузу в момент T (`--pause-at=5`), чтобы снять экран паузы.
+var _pause_at := -1.0
+# Замер производительности: реальное время кадра (логика + физика, без отрисовки в headless)
+var _frames := 0
+var _frame_us := 0
+var _worst_us := 0
+var _last_us := 0
+var _bot_us := 0
+var _max_nodes := 0
+
+
+func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--shots="):
+			for v in a.trim_prefix("--shots=").split(","):
+				_shots.append(float(v))
+		elif a.begins_with("--shot-dir="):
+			_shot_dir = a.trim_prefix("--shot-dir=")
+		elif a.begins_with("--pause-at="):
+			_pause_at = float(a.trim_prefix("--pause-at="))
+	_log = "--bot-log" in OS.get_cmdline_user_args()
+	_collect = get_tree().get_first_node_in_group(&"collectibles") as CollectibleManager
+
+
+func _process(delta: float) -> void:
+	if get_tree().paused:
+		_t += delta
+	else:
+		var now := Time.get_ticks_usec()
+		if _last_us > 0:
+			var d := now - _last_us
+			_frames += 1
+			_frame_us += d
+			_worst_us = maxi(_worst_us, d)
+		_last_us = now
+		_max_nodes = maxi(_max_nodes, int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)))
+	if not _shots.is_empty() and _t >= _shots[0]:
+		var at: float = _shots.pop_front()
+		await RenderingServer.frame_post_draw
+		var img := get_viewport().get_texture().get_image()
+		img.save_png("%s/shot_%05.2f.png" % [_shot_dir, at])
+		if _shots.is_empty() and "--quit-after-shots" in OS.get_cmdline_user_args():
+			print("AUTOPLAY: SHOTS DONE")
+			GameManager.quit(0)
+
+
+func _physics_process(delta: float) -> void:
+	if get_tree().paused:
+		return
+	_t += delta
+	if _pause_at > 0.0 and _t >= _pause_at:
+		_pause_at = -1.0
+		get_parent().call("_pause")
+	if _t > timeout:
+		_t = -INF
+		print("AUTOPLAY: TIMEOUT pos=%s" % player.global_position)
+		GameManager.quit(2)
+		return
+	if player == null or not player.alive:
+		return
+	_frame += 1
+	if _frame % think_every != 0 or _t - _last_switch < min_interval:
+		return
+	var t0 := Time.get_ticks_usec()
+	_gather()
+	var stay := _simulate(false)
+	var sw := _simulate(true)
+	_bot_us += Time.get_ticks_usec() - t0
+	var do_switch := false
+	var why := ""
+	if stay["hit"] < INF:
+		do_switch = sw["hit"] > float(stay["hit"]) + 0.05
+		why = "опасность через %.2f с" % stay["hit"]
+	elif sw["hit"] == INF and float(sw["value"]) > float(stay["value"]) + 1.5:
+		do_switch = true
+		why = "предметы %.0f > %.0f" % [sw["value"], stay["value"]]
+	if do_switch and player.switch_polarity():
+		_last_switch = _t
+		if _log:
+			print("AUTOPLAY: switch #%d at %s -> %s (%s)" % [player.switch_count, player.global_position.round(),
+					Magnetism.pole_letter(player.pole), why])
+
+
+## Собрать всё, что может встретиться в горизонте прогноза.
+func _gather() -> void:
+	var p := player.global_position
+	var reach_y := p.y - player.forward_speed * player.speed_mult * horizon - 200.0
+	_hz.clear()
+	for h in get_tree().get_nodes_in_group(&"hazards"):
+		var n := h as Node2D
+		var r: float = h.reach() if h.has_method("reach") else 400.0
+		if n.global_position.y - r < p.y + 80.0 and n.global_position.y + r > reach_y:
+			_hz.append(h)
+	_surfs.clear()
+	for s in get_tree().get_nodes_in_group(Magnetism.GROUP):
+		var ms := s as MagneticSurface
+		if ms == null or not ms.is_solid():
+			continue
+		var ext := maxf(ms.size.x, ms.size.y) * 0.5
+		if ms.global_position.y - ext < p.y + 80.0 and ms.global_position.y + ext > reach_y - 400.0:
+			_surfs.append(ms)
+	_tunnels = get_tree().get_nodes_in_group(&"tunnels")
+	_items = _collect.items_between(reach_y, p.y + 60.0) if _collect else ([] as Array[Dictionary])
+	_gate_need = 0
+	for o in get_tree().get_nodes_in_group(&"obstacles"):
+		if o is EnergyGate and not o.is_open and o.global_position.y < p.y and o.global_position.y > p.y - 2400.0:
+			_gate_need = maxi(_gate_need, o.need - (_collect.orb_bank if _collect else 0))
+
+
+## Прогноз пути шара: {"hit": время первой опасности или INF, "value": ценность собранного}.
+func _simulate(switch: bool) -> Dictionary:
+	var pl := player
+	var pole := Magnetism.opposite(pl.pole) if switch else pl.pole
+	var pos := pl.global_position
+	var side := pl.side_velocity().x
+	var fwd := maxf(pl.forward_speed * pl.speed_mult * 0.6, -pl.velocity.y)
+	var r := pl.radius
+	var value := 0.0
+	var taken := {}
+	var t := 0.0
+	while t < horizon:
+		t += step
+		fwd = move_toward(fwd, pl.forward_speed * pl.speed_mult, pl.forward_accel * step)
+		var invert := false
+		for tn in _tunnels:
+			if tn.contains(pos):
+				invert = true
+		var attract := Magnetism.opposite(pole) if invert else pole
+		# Цель притяжения — по тем же правилам, что у шара
+		var best_d := INF
+		var best_cp := Vector2.ZERO
+		var best_k := 1.0
+		for s in _surfs:
+			if not s.is_magnetic() or s.pole != attract:
+				continue
+			var cp := s.closest_point(pos)
+			var to := cp - pos
+			var d := to.length()
+			var along := -to.y
+			if d > 0.001 and d < pl.attract_range and d < best_d and along > -pl.behind_cutoff and along < pl.ahead_cutoff:
+				best_d = d
+				best_cp = cp
+				best_k = s.strength
+		if best_d < INF:
+			var dx := best_cp.x - pos.x
+			var gap := maxf(0.0, absf(dx) - r)
+			var dir := signf(dx)
+			var want := minf(pl.max_side_speed, sqrt(2.0 * pl.arrive_decel * gap) + pl.touch_speed) * best_k
+			var acc := pl.attract_accel if side * dir < want else pl.arrive_decel
+			side = move_toward(side, dir * want, acc * step)
+		else:
+			side = move_toward(side, 0.0, pl.air_drag * step)
+		pos += Vector2(side, -fwd) * step
+		# Стены: лобовой удар — проигрыш, боковое касание — скольжение
+		for s in _surfs:
+			var cp2 := s.closest_point(pos)
+			var away := pos - cp2
+			var d2 := away.length()
+			if d2 >= r - 1.0:
+				continue
+			if d2 < 0.5:
+				return {"hit": t, "value": value}
+			var n := away / d2
+			if n.y > 0.85:
+				return {"hit": t, "value": value}
+			pos = cp2 + n * r
+			if side * n.x < 0.0:
+				side = 0.0
+		pos.x = clampf(pos.x, 40.0 + r, 680.0 - r)
+		for h in _hz:
+			if h.danger_at(pos, t, r + 6.0):
+				return {"hit": t, "value": value}
+		for i in _items.size():
+			var it := _items[i]
+			if taken.has(i):
+				continue
+			var kind: String = it["kind"]
+			if pos.distance_to(it["pos"]) < CollectibleManager.PICK_R[kind] + r * 0.5:
+				taken[i] = true
+				match kind:
+					"coin":
+						value += 1.0
+					"orb":
+						value += 8.0 if _gate_need > 0 else 2.0
+					"crystal":
+						value += 5.0
+					"powerup":
+						value += 4.0
+	return {"hit": INF, "value": value}
+
+
+## Средняя и худшая стоимость кадра (реальное время; бот вычтен из среднего), максимум узлов.
+func perf_line() -> String:
+	var n := maxf(1.0, float(_frames))
+	return "frame_avg=%.2fms frame_worst=%.2fms bot_avg=%.2fms nodes_max=%d" % [
+		(_frame_us - _bot_us) / n / 1000.0, _worst_us / 1000.0, _bot_us / n / 1000.0, _max_nodes]

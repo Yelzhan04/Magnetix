@@ -1,0 +1,15 @@
+{
+  "_comment": "A) Лазер на стене метёт коридор лучом длиной почти во всю ширину: мимо — только у дальней стены.",
+  "length": 1500,
+  "walls": [
+    {"side": "L", "type": "blue", "from": 0, "to": 1500},
+    {"side": "R", "type": "red", "from": 0, "to": 1500}
+  ],
+  "objects": [
+    {"type": "laser", "pos": [44, 700], "length": 540, "arms": 1, "speed": 70, "accel": 30, "max_speed": 140,
+     "off": 0.8, "warn": 0.8, "on": 3.0, "angle": -60, "dir": 1},
+    {"type": "coins", "shape": "line", "from": [656, 480], "to": [656, 920], "count": 8},
+    {"type": "spikes", "pos": [680, 1250], "size": [240, 34], "rotation": -90},
+    {"type": "coins", "shape": "line", "from": [64, 1150], "to": [64, 1350], "count": 4}
+  ]
+}

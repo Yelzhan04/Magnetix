@@ -1,0 +1,19 @@
+{
+  "_comment": "H) Исчезающие блоки: левая стена трескается и рассыпается после касания. Шипы справа заставляют вернуться.",
+  "length": 1500,
+  "walls": [
+    {"side": "L", "type": "blue", "from": 0, "to": 200},
+    {"side": "L", "type": "blue", "from": 200, "to": 480, "crumble": true, "delay": 0.5, "respawn": 3.0},
+    {"side": "L", "type": "blue", "from": 480, "to": 760, "crumble": true, "delay": 0.5, "respawn": 3.0},
+    {"side": "L", "type": "blue", "from": 760, "to": 1500},
+    {"side": "R", "type": "red", "from": 0, "to": 700},
+    {"side": "R", "type": "red", "from": 700, "to": 980, "crumble": true, "delay": 0.45, "respawn": 3.0},
+    {"side": "R", "type": "red", "from": 980, "to": 1500}
+  ],
+  "objects": [
+    {"type": "coins", "shape": "line", "from": [64, 230], "to": [64, 720], "count": 7},
+    {"type": "spikes", "pos": [680, 1180], "size": [220, 34], "rotation": -90},
+    {"type": "coins", "shape": "line", "from": [656, 720], "to": [656, 960], "count": 4},
+    {"type": "orb", "pos": [64, 1180]}
+  ]
+}
