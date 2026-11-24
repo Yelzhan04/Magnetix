@@ -47,7 +47,7 @@ static func defaults() -> Dictionary:
 		"skins_owned": ["default"],
 		"skin": "default",
 		"style": "classic",
-		"settings": {"music_volume": 0.8, "sfx_volume": 1.0, "vibration": true, "quality": "high"},
+		"settings": {"music_volume": 0.8, "sfx_volume": 1.0, "vibration": true, "quality": "low" if OS.has_feature("web") else "high"},
 		"committed_runs": [],
 		"stats": {"runs": 0, "wins": 0, "deaths": 0, "perfect_runs": 0, "best_combo": 0},
 	}
