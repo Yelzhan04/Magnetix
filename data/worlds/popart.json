@@ -1,0 +1,18 @@
+{
+  "id": "popart",
+  "name": "Поп-арт",
+  "theme": "Combo Chaos",
+  "tagline": "Взрывы, батуты и комбо",
+  "accent": "ff2e4d",
+  "mechanics": ["box", "tnt", "bounce", "pgate"],
+  "world_event": "combo_fever",
+  "combo_tiers": [[40, 10], [28, 7], [16, 5], [8, 3], [4, 2]],
+  "comic_words": true,
+  "hud_plate": 0.55,
+  "hints": {
+    "box": "Ящики можно бить — внутри монеты!",
+    "tnt": "TNT! Цепная реакция бежит по полосе",
+    "bounce": "Батут перебросит шар на другую сторону",
+    "pgate": "Ворота пропускают только свой цвет"
+  }
+}

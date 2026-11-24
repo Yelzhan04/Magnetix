@@ -10,15 +10,17 @@ var player: MagnetBall
 
 func _ready() -> void:
 	add_to_group(&"obstacle_manager")
-	Obstacle.speed_scale = 1.0
+	Obstacle.reset_scale()
+	TimeZone.reset_static()
 
 
 func _exit_tree() -> void:
-	Obstacle.speed_scale = 1.0
+	Obstacle.reset_scale()
 
 
 func set_slowmo(on: bool, scale: float = 0.4) -> void:
-	Obstacle.speed_scale = scale if on else 1.0
+	Obstacle.slow_scale = scale if on else 1.0
+	Obstacle.refresh_scale()
 
 
 ## Есть ли опасность в точке p через dt секунд.

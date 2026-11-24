@@ -1,0 +1,85 @@
+{
+ "_comment": "Фабрика. Ускорение пробивает кирпичные стены бесплатно (+монеты). Без него — облетай.",
+ "length": 1600,
+ "walls": [
+  {
+   "side": "L",
+   "type": "blue",
+   "from": 0,
+   "to": 1600
+  },
+  {
+   "side": "R",
+   "type": "red",
+   "from": 0,
+   "to": 1600
+  }
+ ],
+ "objects": [
+  {
+   "type": "powerup",
+   "pos": [
+    64,
+    250
+   ],
+   "kind": "speed"
+  },
+  {
+   "type": "dwall",
+   "pos": [
+    200,
+    600
+   ],
+   "width": 300
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    64,
+    680
+   ],
+   "to": [
+    64,
+    800
+   ],
+   "count": 3
+  },
+  {
+   "type": "dwall",
+   "pos": [
+    520,
+    950
+   ],
+   "width": 300
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    656,
+    1030
+   ],
+   "to": [
+    656,
+    1150
+   ],
+   "count": 3
+  },
+  {
+   "type": "dwall",
+   "pos": [
+    200,
+    1300
+   ],
+   "width": 300
+  },
+  {
+   "type": "crystal",
+   "pos": [
+    64,
+    1450
+   ]
+  }
+ ]
+}

@@ -53,12 +53,12 @@
       {
         "id": "brick_01",
         "file": "brick_01.json",
-        "title": "Первые кубики"
+        "title": "Ночная смена"
       },
       {
         "id": "brick_02",
         "file": "brick_02.json",
-        "title": "Большая стройка"
+        "title": "Перегрузка цеха"
       }
     ]
   }

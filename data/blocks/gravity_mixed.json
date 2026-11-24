@@ -1,0 +1,57 @@
+{
+ "_comment": "Sci-Fi. Нестабильная зона: влево → невесомость → вправо → инверсия поля. Каждая смена объявлена.",
+ "length": 2000,
+ "walls": [
+  {
+   "side": "L",
+   "type": "blue",
+   "from": 0,
+   "to": 2000
+  },
+  {
+   "side": "R",
+   "type": "red",
+   "from": 0,
+   "to": 2000
+  }
+ ],
+ "objects": [
+  {
+   "type": "gravity",
+   "pos": [
+    360,
+    100
+   ],
+   "length": 1800,
+   "modes": [
+    "left",
+    "zero",
+    "right",
+    "invert"
+   ],
+   "period": 2.4,
+   "warn": 1.0
+  },
+  {
+   "type": "coins",
+   "shape": "zigzag",
+   "from": [
+    90,
+    250
+   ],
+   "to": [
+    630,
+    1800
+   ],
+   "count": 16,
+   "waves": 2.5
+  },
+  {
+   "type": "crystal",
+   "pos": [
+    360,
+    1000
+   ]
+  }
+ ]
+}

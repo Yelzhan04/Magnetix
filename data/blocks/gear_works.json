@@ -1,0 +1,97 @@
+{
+ "_comment": "Ар-деко. Шестерни выезжают из стен по циклу; последняя стоит всегда.",
+ "length": 1600,
+ "walls": [
+  {
+   "side": "L",
+   "type": "blue",
+   "from": 0,
+   "to": 1600
+  },
+  {
+   "side": "R",
+   "type": "red",
+   "from": 0,
+   "to": 1600
+  }
+ ],
+ "objects": [
+  {
+   "type": "gear",
+   "side": "L",
+   "pos": [
+    0,
+    400
+   ],
+   "off": 1.2,
+   "warn": 0.6,
+   "on": 1.2
+  },
+  {
+   "type": "gear",
+   "side": "R",
+   "pos": [
+    0,
+    760
+   ],
+   "off": 1.2,
+   "warn": 0.6,
+   "on": 1.2,
+   "phase": 1.0
+  },
+  {
+   "type": "gear",
+   "side": "L",
+   "pos": [
+    0,
+    1120
+   ],
+   "off": 1.2,
+   "warn": 0.6,
+   "on": 1.2,
+   "phase": 0.4
+  },
+  {
+   "type": "gear",
+   "side": "R",
+   "pos": [
+    0,
+    1420
+   ],
+   "static": true
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    656,
+    320
+   ],
+   "to": [
+    656,
+    480
+   ],
+   "count": 3
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    64,
+    680
+   ],
+   "to": [
+    64,
+    840
+   ],
+   "count": 3
+  },
+  {
+   "type": "orb",
+   "pos": [
+    64,
+    1420
+   ]
+  }
+ ]
+}

@@ -6,8 +6,26 @@ extends Node2D
 ## на этом работает автопилот-тестировщик и счёт «точных переключений».
 ## Каждое препятствие настраивается словарём из JSON (configure) и само строит 3D-вид.
 
-## Общее замедление движущихся препятствий (бонус Slow Motion).
+## Итоговая скорость времени препятствий = slow_scale · zone_scale · event_scale.
+## Её читают все препятствия (t += dt · speed_scale, предсказание danger_at).
 static var speed_scale := 1.0
+## Бонус Slow Motion.
+static var slow_scale := 1.0
+## Зона «Контроль времени» (Ар-деко): пока шар внутри, механизмы замедлены, шар — нет.
+static var zone_scale := 1.0
+## Мировое событие «Искажение времени».
+static var event_scale := 1.0
+
+
+static func refresh_scale() -> void:
+	speed_scale = slow_scale * zone_scale * event_scale
+
+
+static func reset_scale() -> void:
+	slow_scale = 1.0
+	zone_scale = 1.0
+	event_scale = 1.0
+	speed_scale = 1.0
 
 @export var reason: String = "Препятствие"
 ## Мгновенное поражение вместо 1 HP.
@@ -21,7 +39,10 @@ var theme: Theme3D
 var view: Node3D
 var near := NearMiss.new()
 var cfg: Dictionary = {}
+## Тип механики для подсказки мира при первой встрече (WorldConfig.hints). "" — без подсказки.
+var hint_kind := ""
 var _was_visible := true
+var _hinted := false
 
 
 func configure(d: Dictionary) -> void:
@@ -63,6 +84,9 @@ func _physics_process(delta: float) -> void:
 	var pl := near.player(self)
 	if pl == null or not pl.alive:
 		return
+	if not _hinted and hint_kind != "" and pl.global_position.y - global_position.y < 1000.0 + reach():
+		_hinted = true
+		WorldManager.notice(hint_kind)
 	if absf(pl.global_position.y - global_position.y) > reach() + 60.0:
 		return
 	var c := clearance(pl.global_position, pl.radius)
@@ -140,6 +164,15 @@ static func seg_dist(p: Vector2, a: Vector2, b: Vector2) -> float:
 		return p.distance_to(a)
 	var k := clampf((p - a).dot(ab) / l2, 0.0, 1.0)
 	return p.distance_to(a + ab * k)
+
+
+## Стена коридора: x внутренней грани и направление «внутрь трассы» для стороны "L"/"R".
+static func wall_x(side: String) -> float:
+	return 40.0 if side == "L" else 680.0
+
+
+static func inward(side: String) -> float:
+	return 1.0 if side == "L" else -1.0
 
 
 static func rect_dist(p: Vector2, r: Rect2) -> float:

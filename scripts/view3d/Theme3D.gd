@@ -8,7 +8,7 @@ extends RefCounted
 ## особая энергия, золото — монеты, зелёный — здоровье/бонусы. Стиль меняет материалы:
 ##   neon (Классика) — тёмный металл и неон;   space (Sci-Fi) — хром, кристаллы, стекло;
 ##   toon (Поп-арт) — мульт-заливка с чёрным контуром;  deco (Ар-деко) — чёрный лак и золото;
-##   plastic (Конструктор) — глянцевые кубики с шипами.
+##   plastic (Конструктор) — индустриальная фабрика: крашеная сталь, заклёпки, жёлто-чёрные полосы.
 
 const U := 0.01               # 1 px геймплея = 0.01 ед. 3D
 const FLOOR_Z := -0.26        # пол чуть ниже шара (радиус шара 0.24)
@@ -59,7 +59,7 @@ func _init(st: TrackStyle) -> void:
 			c_trim = Color("e0b65a")
 			c_hazard = Color("f2f3f8")
 		"plastic":
-			c_metal = Color("a3a9ae")
+			c_metal = Color("5a5f66")
 			c_trim = Color("f7c613")
 			c_hazard = Color("f7c613")
 		_:
@@ -137,9 +137,9 @@ func setup_environment(env: Environment, light: DirectionalLight3D, high_quality
 			env.glow_intensity = 0.45
 			env.glow_hdr_threshold = 1.2
 			env.fog_enabled = false
-			env.adjustment_saturation = 1.2
+			env.adjustment_saturation = 1.05
 			light.light_color = Color(1, 0.98, 0.92)
-			light.light_energy = 1.1
+			light.light_energy = 0.95
 			light.shadow_opacity = 0.45
 		"deco":
 			env.ambient_light_color = Color(0.5, 0.42, 0.3)
@@ -150,17 +150,17 @@ func setup_environment(env: Environment, light: DirectionalLight3D, high_quality
 			light.light_color = Color(1.0, 0.9, 0.72)
 			light.light_energy = 1.0
 		"plastic":
-			env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-			env.ambient_light_color = Color(0.75, 0.85, 1.0)
-			env.ambient_light_energy = 0.45
-			env.glow_intensity = 0.35
-			env.glow_hdr_threshold = 1.3
-			env.fog_light_color = style.sky_top
-			env.fog_density = 0.008
-			env.adjustment_saturation = 1.15
-			light.light_color = Color(1.0, 0.97, 0.9)
-			light.light_energy = 1.15
-			light.shadow_opacity = 0.6
+			# Цех: тёплый верхний свет, лёгкая дымка, лампы светятся
+			env.ambient_light_color = Color(0.72, 0.68, 0.6)
+			env.ambient_light_energy = 0.5
+			env.glow_intensity = 0.6
+			env.glow_hdr_threshold = 1.1
+			env.fog_light_color = Color(0.16, 0.16, 0.18)
+			env.fog_density = 0.018
+			env.adjustment_saturation = 1.05
+			light.light_color = Color(1.0, 0.92, 0.78)
+			light.light_energy = 1.1
+			light.shadow_opacity = 0.55
 	if not high_quality:
 		env.glow_intensity *= 0.7
 
@@ -206,10 +206,10 @@ func mat_body(pole: int = Magnetism.Pole.NEUTRAL) -> StandardMaterial3D:
 				m.clearcoat_enabled = true
 				m.clearcoat = 1.0
 			"plastic":
-				m.albedo_color = pole_color(pole) if pole != Magnetism.Pole.NEUTRAL else c_neutral
-				m.metallic = 0.0
-				m.roughness = 0.3
-				m.metallic_specular = 0.6
+				# Крашеная сталь: цвет полюса чуть приглушён, лёгкий металлический блеск
+				m.albedo_color = pole_color(pole).darkened(0.12) if pole != Magnetism.Pole.NEUTRAL else c_metal
+				m.metallic = 0.45
+				m.roughness = 0.5
 		_mats[key] = _m175
 	return _m175
 
@@ -501,7 +501,7 @@ func make_floor(y0: float, y1: float) -> MeshInstance3D:
 			mat.set_shader_parameter("accent_color", c_n)
 			mat.set_shader_parameter("line_energy", 1.4)
 		"toon":
-			mat.set_shader_parameter("base_color", Color("f5c53a"))
+			mat.set_shader_parameter("base_color", Color("b8893f"))
 			mat.set_shader_parameter("line_color", Color("ff5fa2"))
 			mat.set_shader_parameter("accent_color", Color(0.06, 0.04, 0.1))
 		"deco":
@@ -509,42 +509,11 @@ func make_floor(y0: float, y1: float) -> MeshInstance3D:
 			mat.set_shader_parameter("line_color", c_trim)
 			mat.set_shader_parameter("line_energy", 0.8)
 		"plastic":
-			mat.set_shader_parameter("base_color", Color("3f9b4a"))
+			mat.set_shader_parameter("base_color", Color("3d4046"))
+			mat.set_shader_parameter("line_color", Color("f7c613"))
+			mat.set_shader_parameter("line_energy", 0.25)
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return m
-
-
-## Пупырки опорной пластины «Конструктора» (MultiMesh — один вызов отрисовки).
-func make_baseplate_studs(y0: float, y1: float) -> MultiMeshInstance3D:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = cyl_mesh(0.08, 0.08, 0.06, 12)
-	var step := 0.64
-	var xs: Array[float] = []
-	var x := -4.16
-	while x <= 4.2:
-		xs.append(x)
-		x += step
-	var rows := int((y1 - y0) / step) + 1
-	mm.instance_count = xs.size() * rows
-	var i := 0
-	var rot := Basis(Vector3.RIGHT, PI * 0.5)
-	for r in rows:
-		for xx in xs:
-			mm.set_instance_transform(i, Transform3D(rot, Vector3(xx, y0 + r * step, FLOOR_Z + 0.03)))
-			i += 1
-	var inst := MultiMeshInstance3D.new()
-	inst.multimesh = mm
-	var _m518: StandardMaterial3D = _mats.get("baseplate_stud")
-	if _m518 == null:
-		_m518 = StandardMaterial3D.new()
-		var m := _m518
-		m.albedo_color = Color("47a852")
-		m.roughness = 0.4
-		_mats["baseplate_stud"] = _m518
-	inst.material_override = _m518
-	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return inst
 
 
 ## Магнитная поверхность (стена/платформа). Возвращает вид с управляемым свечением.
@@ -563,14 +532,13 @@ func make_surface(size2: Vector2, pole: int) -> SurfaceView3D:
 	var pc := pole_color(pole)
 	match kind:
 		"plastic":
-			_plastic_bricks(root, W, L, H, pole)
-			v.accent = new_neon(pc, 0.0)
-			v.accent.emission_energy_multiplier = 0.0
-			v.accent_base = 0.0
-			v.accent_gain = 0.6
-			# Светящаяся «шина» по верху, видна, когда стена тянет шар
+			_factory_wall(root, W, L, H, pole)
+			v.accent = new_neon(pc, 0.4)
+			v.accent_base = 0.4
+			v.accent_gain = 1.6
+			# Сигнальная лампа-полоса по верху: горит, когда стена тянет шар
 			if magnetic:
-				mi(box_mesh(Vector3(W * 0.5, L - 0.1, 0.02)), v.accent, Vector3(0, 0, FLOOR_Z + H + 0.07), root)
+				mi(box_mesh(Vector3(W * 0.35, L - 0.1, 0.03)), v.accent, Vector3(0, 0, FLOOR_Z + H + 0.03), root)
 		"toon":
 			mi(box_mesh(Vector3(W, L, H)), mat_body(pole), Vector3(0, 0, zc), root)
 			v.accent = new_neon(Color.WHITE if magnetic else c_metal, 0.0)
@@ -615,25 +583,35 @@ func make_surface(size2: Vector2, pole: int) -> SurfaceView3D:
 	return v
 
 
-func _plastic_bricks(root: Node3D, W: float, L: float, H: float, pole: int) -> void:
-	var brick := 0.64
-	var n := maxi(1, int(roundf(L / brick)))
-	var bl := L / n
-	var mat := mat_body(pole)
-	var stud_mm := MultiMesh.new()
-	stud_mm.transform_format = MultiMesh.TRANSFORM_3D
-	stud_mm.mesh = cyl_mesh(0.085, 0.085, 0.08, 14)
-	stud_mm.instance_count = n * 2
-	var rot := Basis(Vector3.RIGHT, PI * 0.5)
+## Стена фабрики: стальной короб + жёлто-чёрная кромка + заклёпки (MultiMesh).
+## 4 вызова отрисовки на стену любой длины (раньше — по мешу на каждый кирпич).
+func _factory_wall(root: Node3D, W: float, L: float, H: float, pole: int) -> void:
+	mi(box_mesh(Vector3(W, L, H)), mat_body(pole), Vector3(0, 0, FLOOR_Z + H * 0.5), root)
+	var stripe: ShaderMaterial = _mats.get("factory_stripe")
+	if stripe == null:
+		stripe = new_glow(Color("f7c613"), 1, 0.55)
+		stripe.set_shader_parameter("freq", 1.0)
+		stripe.set_shader_parameter("speed", 0.0)
+		_mats["factory_stripe"] = stripe
+	# Наклонные полосы по низу стены с обеих сторон
+	for sx in [-1.0, 1.0]:
+		var q := mi(quad_mesh(Vector2(0.16, L - 0.04)), stripe, Vector3(sx * (W * 0.5 + 0.004), 0, FLOOR_Z + 0.1), root)
+		q.rotation.y = PI * 0.5
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var n := maxi(2, int(L / 0.4))
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = sphere_mesh(0.025, 6)
+	mm.instance_count = n * 2
 	for i in n:
-		var y := -L * 0.5 + (i + 0.5) * bl
-		mi(box_mesh(Vector3(W, bl - 0.025, H)), mat, Vector3(0, y, FLOOR_Z + H * 0.5), root)
+		var y := -L * 0.5 + (i + 0.5) * L / n
 		for k in 2:
-			stud_mm.set_instance_transform(i * 2 + k, Transform3D(rot, Vector3(0, y + (k - 0.5) * bl * 0.5, FLOOR_Z + H + 0.04)))
-	var studs := MultiMeshInstance3D.new()
-	studs.multimesh = stud_mm
-	studs.material_override = mat
-	root.add_child(studs)
+			mm.set_instance_transform(i * 2 + k, Transform3D(Basis.IDENTITY, Vector3((k - 0.5) * W * 0.7, y, FLOOR_Z + H + 0.005)))
+	var riv := MultiMeshInstance3D.new()
+	riv.multimesh = mm
+	riv.material_override = mat_metal(Color(0.75, 0.77, 0.8), 0.3)
+	riv.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(riv)
 
 
 ## Полоса шипов (2D: начало — середина основания, острия в локальный -Y).

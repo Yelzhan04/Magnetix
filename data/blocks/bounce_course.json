@@ -1,0 +1,112 @@
+{
+ "_comment": "Поп-арт. Батуты перебрасывают шар на другую сторону и сами меняют полярность. Иногда прямо к шипам — тогда тап!",
+ "length": 1700,
+ "walls": [
+  {
+   "side": "L",
+   "type": "blue",
+   "from": 0,
+   "to": 1700
+  },
+  {
+   "side": "R",
+   "type": "red",
+   "from": 0,
+   "to": 1700
+  }
+ ],
+ "objects": [
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    64,
+    150
+   ],
+   "to": [
+    64,
+    330
+   ],
+   "count": 3
+  },
+  {
+   "type": "bounce",
+   "side": "L",
+   "pos": [
+    0,
+    420
+   ],
+   "length": 180
+  },
+  {
+   "type": "box",
+   "pos": [
+    656,
+    600
+   ]
+  },
+  {
+   "type": "box",
+   "pos": [
+    656,
+    720
+   ]
+  },
+  {
+   "type": "bounce",
+   "side": "R",
+   "pos": [
+    0,
+    900
+   ],
+   "length": 180
+  },
+  {
+   "type": "spikes",
+   "pos": [
+    40,
+    1120
+   ],
+   "size": [
+    200,
+    34
+   ],
+   "rotation": 90
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    656,
+    1060
+   ],
+   "to": [
+    656,
+    1200
+   ],
+   "count": 3
+  },
+  {
+   "type": "bounce",
+   "side": "L",
+   "pos": [
+    0,
+    1450
+   ],
+   "length": 180
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    656,
+    1520
+   ],
+   "to": [
+    656,
+    1660
+   ],
+   "count": 3
+  }
+ ]
+}

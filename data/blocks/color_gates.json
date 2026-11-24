@@ -1,0 +1,92 @@
+{
+ "_comment": "Поп-арт. Ворота полярности: синие пропускают N (левая стена), красные — S (правая). Последние меняют цвет.",
+ "length": 1700,
+ "walls": [
+  {
+   "side": "L",
+   "type": "blue",
+   "from": 0,
+   "to": 1700
+  },
+  {
+   "side": "R",
+   "type": "red",
+   "from": 0,
+   "to": 1700
+  }
+ ],
+ "objects": [
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    64,
+    200
+   ],
+   "to": [
+    64,
+    360
+   ],
+   "count": 3
+  },
+  {
+   "type": "pgate",
+   "pos": [
+    360,
+    450
+   ],
+   "pole": "blue"
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    656,
+    600
+   ],
+   "to": [
+    656,
+    760
+   ],
+   "count": 3
+  },
+  {
+   "type": "pgate",
+   "pos": [
+    360,
+    850
+   ],
+   "pole": "red"
+  },
+  {
+   "type": "box",
+   "pos": [
+    64,
+    1000
+   ]
+  },
+  {
+   "type": "pgate",
+   "pos": [
+    360,
+    1350
+   ],
+   "pole": "blue",
+   "cycle": 2.2
+  },
+  {
+   "type": "coins",
+   "shape": "zigzag",
+   "from": [
+    90,
+    1420
+   ],
+   "to": [
+    630,
+    1650
+   ],
+   "count": 5,
+   "waves": 0.5
+  }
+ ]
+}

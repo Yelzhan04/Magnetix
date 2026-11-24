@@ -44,6 +44,14 @@ var _score_shown := 0.0
 var _score_target := 0
 var _combo_t := 0.0
 var _hint_tw: Tween
+## Окно комбо (мир/событие может его менять) — для полоски таймера.
+var combo_window := ComboManager.WINDOW
+var _plate := TextureRect.new()
+var _status_text := ""
+var _tip: PanelContainer
+var _tip_label: Label
+var _tip_tw: Tween
+var _title_tw: Tween
 
 
 ## Полоса прогресса.
@@ -119,6 +127,38 @@ class PolarityIndicator extends Control:
 				Color("d9b3ff") if inverted else Color(st.ui_text, 0.45))
 
 
+## Комикс-слово (поп-арт): звезда-взрыв с надписью, чёрная обводка, лёгкий наклон.
+class ComicBurst extends Control:
+	var text := "BOOM!"
+	var fill := Color("ffe14d")
+	var ink := Color(0.1, 0.06, 0.16)
+	var font_size := 46
+	var spikes := 14
+
+	func _draw() -> void:
+		var font := Magnetism.font(900)
+		var ts := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+		var rx := ts.x * 0.5 + 34.0
+		var ry := ts.y * 0.5 + 30.0
+		var c := size * 0.5
+		var pts := PackedVector2Array()
+		for i in spikes * 2:
+			var a := TAU * i / (spikes * 2.0)
+			var k := 1.0 if i % 2 == 0 else 0.72 + 0.08 * sin(i * 2.3)
+			pts.append(c + Vector2(cos(a) * rx, sin(a) * ry) * k)
+		var outline := pts.duplicate()
+		outline.append(pts[0])
+		draw_colored_polygon(pts, ink)
+		var inner := PackedVector2Array()
+		for p in pts:
+			inner.append(c + (p - c) * 0.9)
+		draw_colored_polygon(inner, fill)
+		draw_polyline(outline, ink, 5.0, true)
+		var pos := c + Vector2(-ts.x * 0.5, font.get_ascent(font_size) * 0.5 - 4.0)
+		draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 10, ink)
+		draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color.WHITE)
+
+
 func _ready() -> void:
 	add_to_group(&"hud")
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -132,17 +172,35 @@ func _ready() -> void:
 	_tint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.add_child(_tint)
 
+	# Затемнение под верхним HUD: на светлых трассах (поп-арт, фабрика) текст не теряется
+	var g := Gradient.new()
+	g.set_color(0, Color(0.02, 0.02, 0.06, 1.0))
+	g.set_color(1, Color(0.02, 0.02, 0.06, 0.0))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill_from = Vector2(0, 0)
+	gt.fill_to = Vector2(0, 1)
+	gt.width = 8
+	gt.height = 64
+	_plate.texture = gt
+	_plate.stretch_mode = TextureRect.STRETCH_SCALE
+	_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_plate.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_plate.offset_bottom = 250
+	_plate.modulate.a = 0.35
+	root.add_child(_plate)
+
 	# --- Левый верх: сердца и щит
 	var hearts := HBoxContainer.new()
 	hearts.position = Vector2(22, TOP)
-	hearts.add_theme_constant_override("separation", 4)
+	hearts.add_theme_constant_override("separation", 2)
 	hearts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(hearts)
 	for i in 3:
-		var h := UIKit.Icon.new("heart", Color("ff3b5c"), 46)
+		var h := UIKit.Icon.new("heart", Color("ff3b5c"), 34)
 		hearts.add_child(h)
 		_hearts.append(h)
-	_shield_icon = UIKit.Icon.new("shield", Color("5ad7ff"), 44)
+	_shield_icon = UIKit.Icon.new("shield", Color("5ad7ff"), 34)
 	_shield_icon.visible = false
 	hearts.add_child(_shield_icon)
 
@@ -182,39 +240,39 @@ func _ready() -> void:
 	coins.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	coins.offset_left = -260
 	coins.offset_right = -22
-	coins.offset_top = TOP + 70
-	coins.offset_bottom = TOP + 110
+	coins.offset_top = TOP + 68
+	coins.offset_bottom = TOP + 102
 	coins.alignment = BoxContainer.ALIGNMENT_END
 	coins.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(coins)
-	_coin_label = UIKit.label("0", 30, 900, Color("ffd34d"))
+	_coin_label = UIKit.label("0", 26, 900, Color("ffd34d"))
 	coins.add_child(_coin_label)
-	_coin_icon = UIKit.Icon.new("coin", Color("ffc535"), 38)
+	_coin_icon = UIKit.Icon.new("coin", Color("ffc535"), 30)
 	coins.add_child(_coin_icon)
 	var orbs := HBoxContainer.new()
 	orbs.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	orbs.offset_left = -260
 	orbs.offset_right = -22
-	orbs.offset_top = TOP + 112
-	orbs.offset_bottom = TOP + 148
+	orbs.offset_top = TOP + 104
+	orbs.offset_bottom = TOP + 134
 	orbs.alignment = BoxContainer.ALIGNMENT_END
 	orbs.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(orbs)
-	_orb_label = UIKit.label("0", 26, 800, Color("d9b3ff"))
+	_orb_label = UIKit.label("0", 22, 800, Color("d9b3ff"))
 	orbs.add_child(_orb_label)
-	orbs.add_child(UIKit.Icon.new("orb", Color("b45cff"), 32))
+	orbs.add_child(UIKit.Icon.new("orb", Color("b45cff"), 26))
 
 	# --- Очки и комбо
-	_score_label = UIKit.label("0", 34, 900)
-	_score_label.position = Vector2(24, TOP + 62)
+	_score_label = UIKit.label("0", 28, 900)
+	_score_label.position = Vector2(24, TOP + 44)
 	root.add_child(_score_label)
-	_combo_label = UIKit.label("", 30, 900, Color("ffe14d"))
-	_combo_label.position = Vector2(24, TOP + 104)
+	_combo_label = UIKit.label("", 24, 900, Color("ffe14d"))
+	_combo_label.position = Vector2(24, TOP + 80)
 	_combo_label.pivot_offset = Vector2(0, 20)
 	root.add_child(_combo_label)
 	_combo_bar = ProgressFill.new()
 	_combo_bar.color = Color("ffe14d")
-	_combo_bar.position = Vector2(26, TOP + 146)
+	_combo_bar.position = Vector2(26, TOP + 114)
 	_combo_bar.size = Vector2(120, 6)
 	_combo_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_combo_bar.visible = false
@@ -222,7 +280,7 @@ func _ready() -> void:
 
 	# --- Активные бонусы
 	_bonus_row = HBoxContainer.new()
-	_bonus_row.position = Vector2(22, TOP + 164)
+	_bonus_row.position = Vector2(22, TOP + 128)
 	_bonus_row.add_theme_constant_override("separation", 8)
 	_bonus_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_bonus_row)
@@ -241,6 +299,27 @@ func _ready() -> void:
 	root.add_child(_banner)
 	_invert_label = _side_label("ПОЛЕ ПЕРЕВЁРНУТО", Color("d9b3ff"), -230)
 	_gravity_label = _side_label("", Color("29ffd1"), -280)
+
+	# Подсказка мира при первой встрече с механикой: плашка над индикатором полярности
+	_tip = PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.02, 0.02, 0.06, 0.82)
+	sb.set_corner_radius_all(18)
+	sb.set_border_width_all(2)
+	sb.border_color = Color(1, 1, 1, 0.5)
+	sb.content_margin_left = 18
+	sb.content_margin_right = 18
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 10
+	_tip.add_theme_stylebox_override("panel", sb)
+	_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tip_label = UIKit.label("", 22, 700, Color.WHITE)
+	_tip_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_tip_label.custom_minimum_size = Vector2(520, 0)
+	_tip.add_child(_tip_label)
+	_tip.modulate.a = 0.0
+	root.add_child(_tip)
 
 	_hint = UIKit.label("Нажми, чтобы сменить полярность", 26, 600)
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -316,6 +395,82 @@ func set_level(num: int, title: String) -> void:
 		fs -= 1
 	_level_label.add_theme_font_size_override("font_size", int(fs * UIKit.st().font_size_scale))
 	_level_label.clip_text = true
+	# Название — только 2 с на старте, потом остаётся одна полоса прогресса
+	_level_label.modulate.a = 1.0
+	if _title_tw and _title_tw.is_valid():
+		_title_tw.kill()
+	_title_tw = create_tween()
+	_title_tw.tween_interval(2.0)
+	_title_tw.tween_property(_level_label, "modulate:a", 0.0, 0.4)
+
+
+## Затемнение под верхним HUD (0..1) — у каждого мира своё (WorldConfig.hud_plate).
+func set_plate(alpha: float) -> void:
+	_plate.modulate.a = alpha
+
+
+## Строка состояния над индикатором: зона гравитации, конвейер, время, объявления событий.
+func set_status(text: String, c: Color = Color("29ffd1")) -> void:
+	if text == _status_text:
+		return
+	_status_text = text
+	_gravity_label.visible = text != ""
+	_gravity_label.text = text
+	_gravity_label.add_theme_color_override("font_color", c)
+
+
+## Подсказка мира (первая встреча с механикой).
+func tip(text: String, c: Color) -> void:
+	_tip_label.text = text
+	(_tip.get_theme_stylebox("panel") as StyleBoxFlat).border_color = Color(c, 0.85)
+	_tip.reset_size()
+	var vs := get_viewport().get_visible_rect().size
+	_tip.position = Vector2((vs.x - _tip.size.x) * 0.5, vs.y - 380.0)
+	if _tip_tw and _tip_tw.is_valid():
+		_tip_tw.kill()
+	_tip.modulate.a = 0.0
+	_tip_tw = create_tween()
+	_tip_tw.tween_property(_tip, "modulate:a", 1.0, 0.2)
+	_tip_tw.tween_interval(2.6)
+	_tip_tw.tween_property(_tip, "modulate:a", 0.0, 0.4)
+
+
+## Комикс-слово в точке экрана (поп-арт).
+func comic(text: String, screen_at: Vector2, fill: Color = Color("ffe14d"), size: int = 44, hold: float = 0.35) -> void:
+	var b := ComicBurst.new()
+	b.text = text
+	b.fill = fill
+	b.font_size = size
+	var font := Magnetism.font(900)
+	var ts := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size)
+	b.size = Vector2(ts.x + 90.0, ts.y + 80.0)
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vw := get_viewport().get_visible_rect().size.x
+	var cx := clampf(screen_at.x, b.size.x * 0.5 + 8.0, vw - b.size.x * 0.5 - 8.0)
+	b.position = Vector2(cx, screen_at.y) - b.size * 0.5
+	b.pivot_offset = b.size * 0.5
+	b.rotation = randf_range(-0.18, 0.18)
+	b.scale = Vector2(0.2, 0.2)
+	root.add_child(b)
+	var tw := b.create_tween()
+	tw.tween_property(b, "scale", Vector2(1.15, 1.15), 0.1).set_trans(Tween.TRANS_BACK)
+	tw.tween_property(b, "scale", Vector2.ONE, 0.08)
+	tw.tween_interval(hold)
+	tw.tween_property(b, "modulate:a", 0.0, 0.2)
+	tw.tween_callback(b.queue_free)
+
+
+## Панель «CRASH!» на 0.2 с при уроне (поп-арт): комикс-кадр во весь экран.
+func crash_panel() -> void:
+	var vs := get_viewport().get_visible_rect().size
+	comic("CRASH!", Vector2(vs.x * 0.5, vs.y * 0.42), Color("ff2e4d"), 72, 0.12)
+
+
+## Растровая вспышка комикса (x7 / x10 в поп-арте).
+func halftone_flash(c: Color) -> void:
+	_flash.color = c
+	_flash.modulate.a = 0.28
+	create_tween().tween_property(_flash, "modulate:a", 0.0, 0.35)
 
 
 func set_progress(v: float) -> void:
@@ -437,7 +592,7 @@ func set_combo(count: int, mult: int) -> void:
 	_combo_label.scale = Vector2(1.18, 1.18)
 	create_tween().tween_property(_combo_label, "scale", Vector2.ONE, 0.12)
 	_combo_bar.visible = true
-	_combo_t = ComboManager.WINDOW
+	_combo_t = combo_window
 
 
 ## Монета/предмет летит из точки мира к счётчику.
@@ -482,6 +637,12 @@ func popup(text: String, c: Color, screen_at: Vector2, size: int = 30) -> void:
 func banner(text: String, c: Color, hold: float = 1.3) -> void:
 	_banner.text = text
 	_banner.add_theme_color_override("font_color", c)
+	# Длинный заголовок («ГРАВИТАЦИОННЫЙ КОЛЛАПС») уменьшаем, чтобы влез в экран с полями
+	var font := _banner.get_theme_font("font")
+	var fs := 46
+	while fs > 22 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(fs * UIKit.st().font_size_scale)).x > 640.0:
+		fs -= 2
+	_banner.add_theme_font_size_override("font_size", int(fs * UIKit.st().font_size_scale))
 	_banner.pivot_offset = Vector2(360, 35)
 	_banner.scale = Vector2(0.5, 0.5)
 	var tw := create_tween()
@@ -529,7 +690,7 @@ func _process(delta: float) -> void:
 		_score_label.text = str(int(_score_shown))
 	if _combo_bar.visible:
 		_combo_t = maxf(0.0, _combo_t - delta)
-		_combo_bar.value = _combo_t / ComboManager.WINDOW
+		_combo_bar.value = _combo_t / combo_window
 		_combo_bar.queue_redraw()
 
 

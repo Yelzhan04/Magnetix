@@ -1,6 +1,7 @@
 extends Node2D
 ## Игровая сцена: собирает уровень, ставит шар и связывает между собой менеджеры
-## (препятствия, предметы, бонусы, комбо, события), HUD, 2D-камеру и 3D-сцену.
+## (препятствия, предметы, бонусы, комбо, события), правила мира (WorldManager), HUD,
+## 2D-камеру и 3D-сцену.
 ## Победа — награды начисляются один раз (жетон забега), поражение — экран с причиной.
 
 ## Замедление времени в момент поражения.
@@ -37,6 +38,7 @@ var _precise_cd := 0.0
 var _result: Dictionary = {}
 var _qa_quit := false
 var _bot: Node
+var world: WorldManager
 
 
 func _ready() -> void:
@@ -59,8 +61,17 @@ func _ready() -> void:
 	powerups.obstacles = obstacles
 	events.player = player
 	events.collectibles = collectibles
+	events.combo = combo
 	events.spawn_root = level
 	level.collectibles = collectibles
+	# Правила мира — до сборки уровня: препятствия сразу сообщают о себе
+	world = WorldManager.new()
+	world.name = "World"
+	world.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(world)
+	world.setup(TrackStyles.current().id)
+	combo.tiers = world.config.combo_tiers
+	hud.set_plate(world.config.hud_plate)
 
 	_connect_hud()
 	if not level.load_level(GameManager.current_level_path):
@@ -104,6 +115,7 @@ func _ready() -> void:
 		var bot := preload("res://scripts/core/AutoPilot.gd").new()
 		bot.player = player
 		bot.obstacles = obstacles
+		bot.events = events
 		bot.process_mode = Node.PROCESS_MODE_ALWAYS
 		add_child(bot)
 		_bot = bot
@@ -144,7 +156,9 @@ func _connect_game() -> void:
 		hud.popup(text, c, _screen(at if at != Vector2.INF else player.global_position) + Vector2(0, -60)))
 	obstacles.near_miss.connect(func(_src: Node, at: Vector2) -> void: combo.add("near_miss", at))
 	events.started.connect(_on_event_started)
-	events.gravity_dir_changed.connect(func(dir: int) -> void: hud.set_gravity(dir))
+	combo.tier_up.connect(_on_tier_up)
+	world.mechanic.connect(_on_mechanic)
+	world.hint.connect(func(text: String, c: Color) -> void: hud.tip(text, c))
 	for g in get_tree().get_nodes_in_group(&"obstacles"):
 		if g is EnergyGate:
 			(g as EnergyGate).opened.connect(func() -> void:
@@ -164,9 +178,12 @@ func _physics_process(delta: float) -> void:
 	_time += delta
 	hud.set_progress((player.global_position - _start).dot(player.forward_dir) / _track_length)
 	hud.update_bonus_timers(powerups)
-	if player.field_invert != _inverted:
-		_inverted = player.field_invert
+	hud.combo_window = combo.window
+	var inv := player.field_invert or player.zone_invert
+	if inv != _inverted:
+		_inverted = inv
 		hud.set_inverted(_inverted)
+	_update_status()
 	_precise_cd = maxf(0.0, _precise_cd - delta)
 	if not _precise.is_empty():
 		_precise["t"] = float(_precise["t"]) - delta
@@ -177,9 +194,46 @@ func _physics_process(delta: float) -> void:
 			_precise = {}
 
 
+## Строка состояния: объявления событий, зоны гравитации/времени, конвейер.
+func _update_status() -> void:
+	var text := ""
+	var c := Color("29ffd1")
+	for z in get_tree().get_nodes_in_group(&"ball_mods"):
+		if z is GravityZone and z.inside:
+			var nx: String = z.upcoming(z.t)
+			if nx != "":
+				text = "СМЕНА: " + {"left": "<< ВЛЕВО", "right": "ВПРАВО >>", "zero": "НЕВЕСОМОСТЬ", "invert": "ИНВЕРСИЯ"}.get(nx, nx)
+				c = GravityZone.COLORS.get(nx, c)
+	if text == "" and events.status_text != "":
+		text = events.status_text
+		c = events.status_color
+	if text != "" and fmod(_time, 0.4) > 0.28:
+		text = " "      # мигание объявления (пробел — та же строка, без перестройки HUD)
+	elif text == "":
+		if player.zone_magnet < 0.9:
+			text = "НЕВЕСОМОСТЬ"
+			c = Color("9fd8ff")
+		elif player.zone_force < -1.0:
+			text = "<< ГРАВИТАЦИЯ ВЛЕВО"
+		elif player.zone_force > 1.0:
+			text = "ГРАВИТАЦИЯ ВПРАВО >>"
+		elif player.zone_fwd > 1.05:
+			text = "КОНВЕЙЕР: БЫСТРЕЕ"
+			c = Color("f7c613")
+		elif player.zone_fwd < 0.95:
+			text = "КОНВЕЙЕР: МЕДЛЕННЕЕ"
+			c = Color("ff8a5b")
+		elif Obstacle.zone_scale < 1.0:
+			text = "ВРЕМЯ ЗАМЕДЛЕНО"
+			c = Color("f3e6c4")
+	hud.set_status(text, c)
+
+
 func _on_polarity_changed(p: int) -> void:
 	hud.set_pole(p)
 	hud.hide_hint()
+	if player.last_switch_forced:
+		return
 	# «Точное переключение»: прямо по курсу была опасность, и шар ушёл от неё
 	if _precise_cd <= 0.0 and _precise.is_empty() and obstacles.lane_danger(player.global_position,
 			player.forward_dir, player.forward_speed * player.speed_mult, precise_horizon, player.radius):
@@ -195,6 +249,8 @@ func _on_damaged(hp: int, reason: String) -> void:
 	combo.break_combo()
 	_precise = {}
 	hud.popup("-1 HP", Color("ff3b5c"), _screen(player.global_position) + Vector2(0, -80), 38)
+	if world.comic_words():
+		hud.crash_panel()
 
 
 func _on_shield_broken() -> void:
@@ -249,8 +305,43 @@ func _on_combo_changed(count: int, mult: int) -> void:
 		player.view.combo_level = combo.level()
 
 
+## Механика мира сработала в пользу игрока: очки, комбо, комикс-слово.
+func _on_mechanic(kind: String, at: Vector2) -> void:
+	combo.add(kind, at)
+	var sp := _screen(at) + Vector2(0, -120)
+	if world.comic_words():
+		var w := world.word_for(kind)
+		if w != "":
+			hud.comic(w, sp, Color("ffe14d") if kind != "gate_pass" else Color("29ffd1"))
+		return
+	match kind:
+		"portal":
+			hud.popup("ТЕЛЕПОРТ!", Color("5ad7ff"), sp, 34)
+		"wall_break":
+			hud.popup("ПРОБИЛ! +%d" % ComboManager.POINTS["wall_break"], Color("f7c613"), sp, 34)
+		"smash":
+			hud.popup("+%d" % ComboManager.POINTS["smash"], Color("ffe14d"), sp, 30)
+		"gate_pass":
+			hud.popup("ТОЧНО В ЦВЕТ!", Color("29ffd1"), sp, 32)
+
+
+func _on_tier_up(mult: int, _at: Vector2) -> void:
+	if not world.comic_words():
+		return
+	var w := world.word_for_tier(mult)
+	if w == "":
+		return
+	var vs := get_viewport().get_visible_rect().size
+	hud.comic(w, Vector2(vs.x * 0.5, 330.0), Color("ff5fa2") if mult >= 7 else Color("ffe14d"), 52 if mult >= 7 else 44, 0.5)
+	if mult >= 7:
+		hud.halftone_flash(Color("ffe14d") if mult < 10 else Color.WHITE)
+		camera.shake(0.3)
+
+
 func _on_event_started(_type: String, title: String, c: Color) -> void:
 	hud.banner(title, c, 1.4)
+	if _autoplay:
+		print("AUTOPLAY: EVENT %s t=%.2f" % [_type, _time])
 	camera.shake(0.25)
 
 

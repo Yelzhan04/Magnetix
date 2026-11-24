@@ -10,6 +10,7 @@ extends Node
 
 var player: MagnetBall
 var obstacles: ObstacleManager
+var events: EventManager
 ## Насколько вперёд «смотрит» бот, с.
 @export var horizon: float = 1.05
 @export var step: float = 1.0 / 30.0
@@ -26,6 +27,7 @@ var _hz: Array[Node] = []
 var _surfs: Array[MagneticSurface] = []
 var _items: Array[Dictionary] = []
 var _tunnels: Array[Node] = []
+var _mods: Array[Node] = []
 var _collect: CollectibleManager
 var _gate_need := 0
 ## QA-снимки экрана: `-- --autoplay --shots=1.5,4,8 --shot-dir=/tmp/x`
@@ -40,6 +42,10 @@ var _worst_us := 0
 var _last_us := 0
 var _bot_us := 0
 var _max_nodes := 0
+# Вызовы отрисовки (видны только с окном/xvfb, в headless — 0)
+var _dc_sum := 0
+var _dc_max := 0
+var _dc_n := 0
 
 
 func _ready() -> void:
@@ -67,6 +73,11 @@ func _process(delta: float) -> void:
 			_worst_us = maxi(_worst_us, d)
 		_last_us = now
 		_max_nodes = maxi(_max_nodes, int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)))
+		var dc := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+		if dc > 0:
+			_dc_sum += dc
+			_dc_max = maxi(_dc_max, dc)
+			_dc_n += 1
 	if not _shots.is_empty() and _t >= _shots[0]:
 		var at: float = _shots.pop_front()
 		await RenderingServer.frame_post_draw
@@ -103,7 +114,8 @@ func _physics_process(delta: float) -> void:
 	var why := ""
 	if stay["hit"] < INF:
 		do_switch = sw["hit"] > float(stay["hit"]) + 0.05
-		why = "опасность через %.2f с" % stay["hit"]
+		var src: Node = stay.get("src")
+		why = "опасность через %.2f с: %s" % [stay["hit"], (src.get_script().get_global_name() if src and src.get_script() else "стена")]
 	elif sw["hit"] == INF and float(sw["value"]) > float(stay["value"]) + 1.5:
 		do_switch = true
 		why = "предметы %.0f > %.0f" % [sw["value"], stay["value"]]
@@ -133,6 +145,12 @@ func _gather() -> void:
 		if ms.global_position.y - ext < p.y + 80.0 and ms.global_position.y + ext > reach_y - 400.0:
 			_surfs.append(ms)
 	_tunnels = get_tree().get_nodes_in_group(&"tunnels")
+	_mods.clear()
+	for m in get_tree().get_nodes_in_group(&"ball_mods"):
+		var mn := m as Node2D
+		var mr: float = m.reach()
+		if mn.global_position.y - mr < p.y + 80.0 and mn.global_position.y + mr > reach_y:
+			_mods.append(m)
 	_items = _collect.items_between(reach_y, p.y + 60.0) if _collect else ([] as Array[Dictionary])
 	_gate_need = 0
 	for o in get_tree().get_nodes_in_group(&"obstacles"):
@@ -151,10 +169,28 @@ func _simulate(switch: bool) -> Dictionary:
 	var value := 0.0
 	var taken := {}
 	var t := 0.0
+	# Состояние модели для модификаторов (зоны, порталы, батуты, конвейеры, ворота полярности)
+	var st := {"used": {}}
 	while t < horizon:
 		t += step
-		fwd = move_toward(fwd, pl.forward_speed * pl.speed_mult, pl.forward_accel * step)
-		var invert := false
+		st["pos"] = pos
+		st["side"] = side
+		st["pole"] = pole
+		st["invert"] = false
+		st["magnet"] = events.magnet_at(t) if events else 1.0
+		st["force"] = events.force_at(t) if events else 0.0
+		st["fwd_mult"] = 1.0
+		st["hit"] = false
+		for m in _mods:
+			m.sim_step(st, t)
+			if st["hit"]:
+				return {"hit": t, "value": value, "src": m}
+		pos = st["pos"]
+		side = st["side"]
+		pole = st["pole"]
+		var mk: float = st["magnet"]
+		fwd = move_toward(fwd, pl.forward_speed * pl.speed_mult * float(st["fwd_mult"]), pl.forward_accel * step)
+		var invert: bool = st["invert"]
 		for tn in _tunnels:
 			if tn.contains(pos):
 				invert = true
@@ -178,12 +214,18 @@ func _simulate(switch: bool) -> Dictionary:
 			var dx := best_cp.x - pos.x
 			var gap := maxf(0.0, absf(dx) - r)
 			var dir := signf(dx)
-			var want := minf(pl.max_side_speed, sqrt(2.0 * pl.arrive_decel * gap) + pl.touch_speed) * best_k
-			var acc := pl.attract_accel if side * dir < want else pl.arrive_decel
+			var want := minf(pl.max_side_speed, sqrt(2.0 * pl.arrive_decel * gap) + pl.touch_speed) * best_k * mk
+			var acc := (pl.attract_accel if side * dir < want else pl.arrive_decel) * mk
 			side = move_toward(side, dir * want, acc * step)
 		else:
 			side = move_toward(side, 0.0, pl.air_drag * step)
+		side = clampf(side + float(st["force"]) * step, -pl.max_side_speed, pl.max_side_speed)
 		pos += Vector2(side, -fwd) * step
+		# Коридор: за грань боковой стены шар не заходит (как _keep_on_track у шара). Без этого
+		# на большой боковой скорости шаг модели «влетал» внутрь стены и бот видел ложный удар.
+		if pos.x < 40.0 + r or pos.x > 680.0 - r:
+			pos.x = clampf(pos.x, 40.0 + r, 680.0 - r)
+			side = 0.0
 		# Стены: лобовой удар — проигрыш, боковое касание — скольжение
 		for s in _surfs:
 			var cp2 := s.closest_point(pos)
@@ -202,7 +244,7 @@ func _simulate(switch: bool) -> Dictionary:
 		pos.x = clampf(pos.x, 40.0 + r, 680.0 - r)
 		for h in _hz:
 			if h.danger_at(pos, t, r + 6.0):
-				return {"hit": t, "value": value}
+				return {"hit": t, "value": value, "src": h}
 		for i in _items.size():
 			var it := _items[i]
 			if taken.has(i):
@@ -225,5 +267,6 @@ func _simulate(switch: bool) -> Dictionary:
 ## Средняя и худшая стоимость кадра (реальное время; бот вычтен из среднего), максимум узлов.
 func perf_line() -> String:
 	var n := maxf(1.0, float(_frames))
-	return "frame_avg=%.2fms frame_worst=%.2fms bot_avg=%.2fms nodes_max=%d" % [
-		(_frame_us - _bot_us) / n / 1000.0, _worst_us / 1000.0, _bot_us / n / 1000.0, _max_nodes]
+	return "frame_avg=%.2fms frame_worst=%.2fms bot_avg=%.2fms nodes_max=%d draw_calls_avg=%d draw_calls_max=%d" % [
+		(_frame_us - _bot_us) / n / 1000.0, _worst_us / 1000.0, _bot_us / n / 1000.0, _max_nodes,
+		_dc_sum / maxi(1, _dc_n), _dc_max]

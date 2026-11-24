@@ -1,16 +1,25 @@
 class_name ComboManager
 extends Node
 ## Комбо и очки. Цепочку продолжают: монеты подряд, энергосферы, кристаллы, точные переключения
-## (уход от опасности в последний момент) и Near Miss. Множитель: x2 с 5, x3 с 12, x5 с 25.
-## Цепочка рвётся от урона или если 2.5 с ничего не происходит. Perfect Run — финиш без потери HP.
+## (уход от опасности в последний момент), Near Miss и механики мира (ящики, ворота, цепные взрывы).
+## Множитель по умолчанию: x2 с 5, x3 с 12, x5 с 25; у мира могут быть свои пороги (поп-арт до x10).
+## Цепочка рвётся от урона или если окно (2.5 с) прошло без событий. Perfect Run — финиш без потери HP.
 
 signal combo_changed(count: int, mult: int)
 signal score_changed(score: int)
 signal popup(text: String, color: Color, at: Vector2)
+## Множитель вырос (для комикс-слов и эффектов мира).
+signal tier_up(mult: int, at: Vector2)
 
 const WINDOW := 2.5
-const POINTS := {"coin": 10, "orb": 25, "crystal": 150, "near_miss": 60, "precise": 30, "powerup": 40}
+const POINTS := {"coin": 10, "orb": 25, "crystal": 150, "near_miss": 60, "precise": 30, "powerup": 40,
+	"smash": 40, "chain": 30, "gate_pass": 50, "bounce": 15, "portal": 25, "wall_break": 60}
 const THRESHOLDS := [[25, 5], [12, 3], [5, 2]]
+
+## Пороги текущего мира [[счёт, множитель], ...] по убыванию счёта.
+var tiers: Array = THRESHOLDS
+## Окно цепочки, с (событие «Комбо-лихорадка» его удлиняет).
+var window := WINDOW
 
 var count := 0
 var mult := 1
@@ -24,10 +33,10 @@ var _timer := 0.0
 func add(kind: String, at: Vector2 = Vector2.INF, value: int = 1) -> void:
 	count += 1
 	max_combo = maxi(max_combo, count)
-	_timer = WINDOW
+	_timer = window
 	var old := mult
 	mult = 1
-	for th in THRESHOLDS:
+	for th in tiers:
 		if count >= th[0]:
 			mult = th[1]
 			break
@@ -36,8 +45,9 @@ func add(kind: String, at: Vector2 = Vector2.INF, value: int = 1) -> void:
 	score_changed.emit(score)
 	combo_changed.emit(count, mult)
 	if mult > old:
-		AudioManager.play("combo", -2.0, 1.0 + 0.12 * mult)
+		AudioManager.play("combo", -2.0, minf(2.0, 1.0 + 0.1 * mult))
 		popup.emit("КОМБО x%d" % mult, Color("ffe14d"), at)
+		tier_up.emit(mult, at)
 	match kind:
 		"near_miss":
 			near_misses += 1
@@ -70,13 +80,17 @@ func _physics_process(delta: float) -> void:
 			break_combo()
 
 
-## Уровень эффекта шара: 0 нет комбо, 1 — x2, 2 — x3, 3 — x5.
+## Уровень эффекта шара: 0 нет комбо, 1 — x2, 2 — x3, 3 — x5 и выше.
 func level() -> int:
-	match mult:
-		2:
-			return 1
-		3:
-			return 2
-		5:
-			return 3
+	if mult >= 5:
+		return 3
+	if mult >= 3:
+		return 2
+	if mult >= 2:
+		return 1
 	return 0
+
+
+## Доля оставшегося окна цепочки 0..1 (для полоски HUD).
+func window_left() -> float:
+	return clampf(_timer / window, 0.0, 1.0) if count > 0 else 0.0

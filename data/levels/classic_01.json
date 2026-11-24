@@ -3,15 +3,52 @@
   "level_id": "classic_01",
   "title": "Неоновый старт",
   "style": "classic",
-  "player": {"start": [360, 0], "forward": [0, -1], "speed": 320, "starting_polarity": "N"},
+  "player": {
+    "start": [
+      360,
+      0
+    ],
+    "forward": [
+      0,
+      -1
+    ],
+    "speed": 320,
+    "starting_polarity": "N"
+  },
   "blocks": [
-    {"block": "start_runway"},
-    {"block": "spikes_alternate"},
-    {"block": "coin_arc_bonus", "params": {"bonus": "health"}},
-    {"block": "color_swap"},
-    {"block": "laser_gate"},
-    {"block": "orb_gate"},
-    {"block": "spikes_alternate", "mirror": true},
-    {"block": "event_zone", "events": [{"type": "coin_rush", "from": 150, "to": 1850}]}
+    {
+      "block": "start_runway"
+    },
+    {
+      "block": "overload_intro"
+    },
+    {
+      "block": "coin_arc_bonus",
+      "params": {
+        "bonus": "health"
+      }
+    },
+    {
+      "block": "mine_field"
+    },
+    {
+      "block": "spikes_alternate"
+    },
+    {
+      "block": "laser_gate"
+    },
+    {
+      "block": "orb_gate"
+    },
+    {
+      "block": "event_zone",
+      "events": [
+        {
+          "type": "laser_rush",
+          "from": 150,
+          "to": 1850
+        }
+      ]
+    }
   ]
 }

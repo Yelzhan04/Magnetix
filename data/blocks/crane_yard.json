@@ -1,0 +1,64 @@
+{
+ "_comment": "Фабрика. Краны носят контейнеры через трассу: стоят у стены, переезжают, стоят у другой.",
+ "length": 1700,
+ "walls": [
+  {
+   "side": "L",
+   "type": "blue",
+   "from": 0,
+   "to": 1700
+  },
+  {
+   "side": "R",
+   "type": "red",
+   "from": 0,
+   "to": 1700
+  }
+ ],
+ "objects": [
+  {
+   "type": "crane",
+   "pos": [
+    360,
+    550
+   ],
+   "dwell": 1.2,
+   "move": 0.9
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    360,
+    300
+   ],
+   "to": [
+    360,
+    420
+   ],
+   "count": 3
+  },
+  {
+   "type": "crane",
+   "pos": [
+    360,
+    1200
+   ],
+   "dwell": 1.0,
+   "move": 0.8,
+   "phase": 1.4
+  },
+  {
+   "type": "coins",
+   "shape": "arc",
+   "center": [
+    360,
+    880
+   ],
+   "radius": 200,
+   "from_deg": 180,
+   "to_deg": 360,
+   "count": 7
+  }
+ ]
+}

@@ -1,0 +1,85 @@
+{
+ "_comment": "Sci-Fi. Невесомость: магнит слабее, шар плывёт — переключайся заранее.",
+ "length": 1600,
+ "walls": [
+  {
+   "side": "L",
+   "type": "blue",
+   "from": 0,
+   "to": 1600
+  },
+  {
+   "side": "R",
+   "type": "red",
+   "from": 0,
+   "to": 1600
+  }
+ ],
+ "objects": [
+  {
+   "type": "gravity",
+   "pos": [
+    360,
+    100
+   ],
+   "length": 1350,
+   "mode": "zero",
+   "magnet": 0.32
+  },
+  {
+   "type": "spikes",
+   "pos": [
+    40,
+    520
+   ],
+   "size": [
+    200,
+    34
+   ],
+   "rotation": 90
+  },
+  {
+   "type": "spikes",
+   "pos": [
+    680,
+    960
+   ],
+   "size": [
+    200,
+    34
+   ],
+   "rotation": -90
+  },
+  {
+   "type": "spikes",
+   "pos": [
+    40,
+    1380
+   ],
+   "size": [
+    200,
+    34
+   ],
+   "rotation": 90
+  },
+  {
+   "type": "coins",
+   "shape": "arc",
+   "center": [
+    360,
+    740
+   ],
+   "radius": 200,
+   "from_deg": 180,
+   "to_deg": 360,
+   "count": 7
+  },
+  {
+   "type": "orb",
+   "pos": [
+    656,
+    1250
+   ]
+  }
+ ]
+}

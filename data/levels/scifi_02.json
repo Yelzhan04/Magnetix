@@ -3,15 +3,56 @@
   "level_id": "scifi_02",
   "title": "Гравитационный разлом",
   "style": "scifi",
-  "player": {"start": [360, 0], "forward": [0, -1], "speed": 350, "starting_polarity": "S"},
+  "player": {
+    "start": [
+      360,
+      0
+    ],
+    "forward": [
+      0,
+      -1
+    ],
+    "speed": 350,
+    "starting_polarity": "N"
+  },
   "blocks": [
-    {"block": "start_runway", "swap": true},
-    {"block": "gravity_tunnel", "mirror": true},
-    {"block": "crumble_run"},
-    {"block": "event_zone", "events": [{"type": "gravity_shift", "from": 150, "to": 1850}]},
-    {"block": "laser_sweeper", "mirror": true},
-    {"block": "coin_arc_bonus", "params": {"bonus": "phase"}},
-    {"block": "blade_garden", "mirror": true},
-    {"block": "orb_gate"}
+    {
+      "block": "start_runway"
+    },
+    {
+      "block": "gravity_flip"
+    },
+    {
+      "block": "crumble_run"
+    },
+    {
+      "block": "portal_skip",
+      "mirror": true
+    },
+    {
+      "block": "event_zone",
+      "events": [
+        {
+          "type": "gravity_collapse",
+          "from": 150,
+          "to": 1850
+        }
+      ]
+    },
+    {
+      "block": "gravity_mixed"
+    },
+    {
+      "block": "coin_arc_bonus",
+      "params": {
+        "bonus": "phase"
+      }
+    },
+    {
+      "block": "blade_garden"
+    },
+    {
+      "block": "orb_gate"
+    }
   ]
 }

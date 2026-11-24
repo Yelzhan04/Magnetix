@@ -1,0 +1,101 @@
+{
+ "_comment": "Фабрика. Быстрый конвейер на левой стене проносит мимо прессов; на правой — кирпичная перегородка.",
+ "length": 1700,
+ "walls": [
+  {
+   "side": "L",
+   "type": "blue",
+   "from": 0,
+   "to": 1700
+  },
+  {
+   "side": "R",
+   "type": "red",
+   "from": 0,
+   "to": 1700
+  }
+ ],
+ "objects": [
+  {
+   "type": "conveyor",
+   "side": "L",
+   "pos": [
+    0,
+    800
+   ],
+   "length": 1300,
+   "mult": 1.45
+  },
+  {
+   "type": "panel",
+   "side": "L",
+   "pos": [
+    0,
+    620
+   ],
+   "length": 220,
+   "look": "press",
+   "off": 1.4,
+   "warn": 0.6,
+   "on": 0.7
+  },
+  {
+   "type": "panel",
+   "side": "L",
+   "pos": [
+    0,
+    1180
+   ],
+   "length": 220,
+   "look": "press",
+   "off": 1.4,
+   "warn": 0.6,
+   "on": 0.7,
+   "phase": 0.9
+  },
+  {
+   "type": "dwall",
+   "pos": [
+    520,
+    880
+   ],
+   "width": 300
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    64,
+    250
+   ],
+   "to": [
+    64,
+    450
+   ],
+   "count": 4
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    656,
+    1000
+   ],
+   "to": [
+    656,
+    1300
+   ],
+   "count": 4
+  },
+  {
+   "type": "conveyor",
+   "side": "R",
+   "pos": [
+    0,
+    1550
+   ],
+   "length": 260,
+   "mult": 0.6
+  }
+ ]
+}

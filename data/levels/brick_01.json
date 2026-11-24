@@ -1,16 +1,47 @@
 {
   "version": 2,
   "level_id": "brick_01",
-  "title": "Первые кубики",
+  "title": "Ночная смена",
   "style": "brick",
-  "player": {"start": [360, 0], "forward": [0, -1], "speed": 320, "starting_polarity": "N"},
+  "player": {
+    "start": [
+      360,
+      0
+    ],
+    "forward": [
+      0,
+      -1
+    ],
+    "speed": 320,
+    "starting_polarity": "N"
+  },
   "blocks": [
-    {"block": "start_runway"},
-    {"block": "spikes_alternate"},
-    {"block": "moving_platforms"},
-    {"block": "coin_arc_bonus", "params": {"bonus": "health"}},
-    {"block": "crumble_run"},
-    {"block": "orb_gate", "mirror": true},
-    {"block": "event_zone", "events": [{"type": "energy_storm", "from": 150, "to": 1850}]}
+    {
+      "block": "start_runway"
+    },
+    {
+      "block": "conveyor_line"
+    },
+    {
+      "block": "cargo_drop"
+    },
+    {
+      "block": "coin_arc_bonus",
+      "params": {
+        "bonus": "health"
+      }
+    },
+    {
+      "block": "crane_yard"
+    },
+    {
+      "block": "press_line"
+    },
+    {
+      "block": "moving_platforms"
+    },
+    {
+      "block": "orb_gate"
+    }
   ]
 }

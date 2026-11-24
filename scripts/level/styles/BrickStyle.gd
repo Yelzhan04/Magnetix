@@ -12,7 +12,7 @@ const BRICK := 64.0
 func _init() -> void:
 	id = "brick"
 	title = "Конструктор"
-	subtitle = "Пластиковые кубики"
+	subtitle = "Фабрика: конвейеры и краны"
 	font_path = "res://assets/fonts/Rubik.ttf"
 	font_variable = true
 	color_blue = Color("0a5bd6")
@@ -21,10 +21,10 @@ func _init() -> void:
 	color_hazard = Color("f7c613")
 	ink = Color.WHITE
 	sky_mode = 3
-	sky_top = Color("7ecbff")
-	sky_bottom = Color("3f9b4a")
-	haze_a = Color("4fae5a")
-	haze_b = Color("2f8a3c")
+	sky_top = Color("2b3140")
+	sky_bottom = Color("5a4a38")
+	haze_a = Color("f7c613")
+	haze_b = Color("3d4046")
 	haze_strength = 0.0
 	vignette = 0.3
 	grid_color = Color(0, 0, 0, 0)

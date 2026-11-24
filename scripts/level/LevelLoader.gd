@@ -10,7 +10,10 @@ extends Node2D
 const SURFACE_TYPES := ["blue", "red", "neutral"]
 const HAZARD_TYPES := ["spikes"]
 const OBJECT_TYPES := ["blue", "red", "neutral", "crumble", "spikes", "spike_wall", "laser", "electric",
-	"crusher", "blades", "trap", "platform", "gate", "tunnel", "coin", "orb", "crystal", "coins", "powerup"]
+	"crusher", "blades", "trap", "platform", "gate", "tunnel", "coin", "orb", "crystal", "coins", "powerup",
+	# Механики миров (World Expansion)
+	"panel", "mine", "turret", "gravity", "portal", "box", "tnt", "bounce", "pgate",
+	"pendulum", "mgate", "gear", "timezone", "conveyor", "cargo", "crane", "dwall"]
 const BLOCK_DIR := "res://data/blocks/"
 const WALL_W := 40.0
 const RUNWAY := 1600.0
@@ -26,6 +29,28 @@ const OBSTACLE_SCRIPTS := {
 	"trap": preload("res://scripts/obstacles/MagneticTrap.gd"),
 	"spike_wall": preload("res://scripts/obstacles/SpikeWall.gd"),
 	"gate": preload("res://scripts/obstacles/EnergyGate.gd"),
+	# Классика
+	"panel": preload("res://scripts/obstacles/WallPanel.gd"),
+	"mine": preload("res://scripts/obstacles/EnergyMine.gd"),
+	"turret": preload("res://scripts/obstacles/MagneticTurret.gd"),
+	# Sci-Fi
+	"gravity": preload("res://scripts/obstacles/GravityZone.gd"),
+	"portal": preload("res://scripts/obstacles/QuantumPortal.gd"),
+	# Поп-арт
+	"box": preload("res://scripts/obstacles/ExplosiveBox.gd"),
+	"tnt": preload("res://scripts/obstacles/ExplosiveBox.gd"),
+	"bounce": preload("res://scripts/obstacles/BouncePad.gd"),
+	"pgate": preload("res://scripts/obstacles/PolarityGate.gd"),
+	# Ар-деко
+	"pendulum": preload("res://scripts/obstacles/Pendulum.gd"),
+	"mgate": preload("res://scripts/obstacles/MechGate.gd"),
+	"gear": preload("res://scripts/obstacles/Gear.gd"),
+	"timezone": preload("res://scripts/obstacles/TimeZone.gd"),
+	# Фабрика
+	"conveyor": preload("res://scripts/obstacles/Conveyor.gd"),
+	"cargo": preload("res://scripts/obstacles/FallingCargo.gd"),
+	"crane": preload("res://scripts/obstacles/Crane.gd"),
+	"dwall": preload("res://scripts/obstacles/DestructibleWall.gd"),
 }
 
 var data: Dictionary = {}
@@ -290,6 +315,14 @@ func _build_object(o: Dictionary, ctx: Dictionary) -> void:
 		_:
 			var ob: Obstacle = OBSTACLE_SCRIPTS[type].new()
 			var cfg2 := raw.duplicate()
+			match type:
+				"tnt":
+					cfg2["tnt"] = true
+				"pgate":
+					cfg2["pole"] = _pole_name(str(raw.get("pole", "blue")), ctx)
+				"portal":
+					var ex := _pos(raw.get("to", [720.0 - float(raw.get("pos", [64, 0])[0]), float(raw.get("pos", [64, 0])[1]) + 600.0]), ctx)
+					cfg2["exit_world"] = [ex.x, ex.y]
 			if mir:
 				_mirror_cfg(type, cfg2)
 			ob.configure(cfg2)
@@ -313,6 +346,23 @@ func _mirror_cfg(type: String, cfg: Dictionary) -> void:
 		"spike_wall":
 			var f := str(cfg.get("facing", "right"))
 			cfg["facing"] = "left" if f == "right" else ("right" if f == "left" else f)
+		"gravity":
+			var flip := func(m: String) -> String: return "right" if m == "left" else ("left" if m == "right" else m)
+			if cfg.has("modes"):
+				var out: Array = []
+				for m in cfg["modes"]:
+					out.append(flip.call(str(m)))
+				cfg["modes"] = out
+			else:
+				cfg["mode"] = flip.call(str(cfg.get("mode", "left")))
+		"mgate", "pendulum":
+			# Зеркально: первой закрывается/качается другая сторона
+			cfg["phase"] = float(cfg.get("phase", 0.0)) + float(cfg.get("period", 2.6)) * 0.5
+		"crane":
+			cfg["phase"] = float(cfg.get("phase", 0.0)) + float(cfg.get("dwell", 1.2)) + float(cfg.get("move", 0.9))
+	# Всё, что крепится к стене, переезжает на другую стену
+	if cfg.has("side"):
+		cfg["side"] = "R" if str(cfg["side"]) == "L" else "L"
 
 
 ## Группы монет: line (from→to), arc (center, radius, from_deg→to_deg), zigzag (между полосами).

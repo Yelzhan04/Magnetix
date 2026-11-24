@@ -47,6 +47,8 @@ func _exit_tree() -> void:
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	high_quality = SaveManager.get_setting("quality", "high") == "high"
+	if "--low" in OS.get_cmdline_user_args():   # QA: замер «экономной» графики (как в вебе)
+		high_quality = false
 	theme = Theme3D.new(TrackStyles.current())
 	world_env.environment = env
 	add_child(world_env)
@@ -73,13 +75,8 @@ func build_track(y_start_2d: float, y_finish_2d: float) -> void:
 	else:
 		(floor_mesh.material_override as ShaderMaterial).set_shader_parameter("half_width", 4.5)
 	views.add_child(floor_mesh)
-	if theme.kind == "plastic":
-		# Пупырки опорной пластины кусками: каждый кусок отсекается камерой отдельно
-		var chunk := 12.0
-		var y := y0
-		while y < y1:
-			views.add_child(theme.make_baseplate_studs(y, minf(y + chunk, y1)))
-			y += chunk
+	# Декор мира вдоль трассы (за стенами): кусками-MultiMesh, каждый кусок отсекается камерой
+	WorldDecor.build(theme, views, y0, y1)
 	_follow = Vector3(0, -y_start_2d * Theme3D.U + lead, 0)
 
 

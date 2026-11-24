@@ -3,14 +3,49 @@
   "level_id": "popart_01",
   "title": "Бум! Бах!",
   "style": "popart",
-  "player": {"start": [360, 0], "forward": [0, -1], "speed": 330, "starting_polarity": "N"},
+  "player": {
+    "start": [
+      360,
+      0
+    ],
+    "forward": [
+      0,
+      -1
+    ],
+    "speed": 330,
+    "starting_polarity": "N"
+  },
   "blocks": [
-    {"block": "start_runway"},
-    {"block": "blade_garden"},
-    {"block": "coin_arc_bonus", "params": {"bonus": "speed"}},
-    {"block": "crusher_alley"},
-    {"block": "event_zone", "events": [{"type": "coin_rush", "from": 150, "to": 1850}]},
-    {"block": "spikes_alternate", "swap": true},
-    {"block": "electric_fence"}
+    {
+      "block": "start_runway"
+    },
+    {
+      "block": "crate_alley"
+    },
+    {
+      "block": "coin_arc_bonus",
+      "params": {
+        "bonus": "speed"
+      }
+    },
+    {
+      "block": "color_gates"
+    },
+    {
+      "block": "tnt_chain"
+    },
+    {
+      "block": "event_zone",
+      "events": [
+        {
+          "type": "combo_fever",
+          "from": 150,
+          "to": 1850
+        }
+      ]
+    },
+    {
+      "block": "bounce_course"
+    }
   ]
 }

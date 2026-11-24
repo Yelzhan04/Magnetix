@@ -79,6 +79,15 @@ func items_between(y_top: float, y_bottom: float) -> Array[Dictionary]:
 	return out
 
 
+## Монеты за механику мира (разбитый ящик, пробитая стена) — сразу в счёт, без предмета на трассе.
+func award_coins(n: int, at: Vector2) -> void:
+	if n <= 0:
+		return
+	coins += n * coin_mult
+	AudioManager.play("coin", -4.0, 1.15, 0.02)
+	picked.emit("coin", n * coin_mult, at)
+
+
 func consume_orbs(n: int) -> void:
 	orb_bank = maxi(0, orb_bank - n)
 	orbs_changed.emit(orb_bank)

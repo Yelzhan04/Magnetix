@@ -20,6 +20,8 @@ func _ready() -> void:
 	await _run("блоки: формат", _test_blocks)
 	await _run("уровни: формат и сборка (v1 и v2)", _test_levels)
 	await _run("уровни: покрыты все препятствия, события и бонусы", _test_coverage)
+	await _run("миры: у каждого свои механики и своё событие", _test_worlds)
+	await _run("механики миров: предсказание опасности и модель бота", _test_mechanics)
 	await _run("прогресс: открытие уровней", _test_unlock)
 	for f in ["test_save.json", "test_save.bak", "test_save.tmp"]:
 		DirAccess.remove_absolute("user://" + f)
@@ -258,12 +260,111 @@ func _test_coverage(e: Array[String]) -> void:
 				var bonus: Variant = b.get("params", {}).get("bonus")
 				if bonus != null:
 					powerups[str(bonus)] = true
-	for k in ["laser", "electric", "crusher", "blades", "trap", "platform", "spike_wall", "crumble", "gate", "tunnel", "spikes"]:
+	for k in ["laser", "electric", "crusher", "blades", "trap", "platform", "spike_wall", "crumble", "gate", "tunnel", "spikes",
+			"panel", "mine", "turret", "gravity", "portal", "box", "tnt", "bounce", "pgate",
+			"pendulum", "mgate", "gear", "timezone", "conveyor", "cargo", "crane", "dwall"]:
 		_check(e, census.has(k), "ни в одном уровне нет препятствия %s" % k)
 	for k in EventManager.TITLES:
 		_check(e, events.has(k), "ни в одном уровне нет события %s" % k)
 	for k in CollectibleManager.POWERUPS:
 		_check(e, powerups.has(k), "ни в одном уровне нет бонуса %s" % k)
+
+
+## Каждый мир: правила загружаются, в его уровнях есть минимум 3 его механики и его мировое событие.
+func _test_worlds(e: Array[String]) -> void:
+	for sid in GameManager.levels:
+		var w := WorldConfig.for_style(sid)
+		_check(e, w.name != "" and w.theme_name != "", "мир %s: нет данных data/worlds/%s.json" % [sid, sid])
+		_check(e, EventManager.TITLES.has(w.world_event), "мир %s: неизвестное событие %s" % [sid, w.world_event])
+		_check(e, not w.combo_tiers.is_empty(), "мир %s: нет порогов комбо" % sid)
+		var census := {}
+		var events := {}
+		for info in GameManager.levels_of(sid):
+			var r: Dictionary = await _build("res://data/levels/" + str(info["file"]))
+			for k in r["census"]:
+				census[k] = true
+			for ev in r["events"]:
+				events[EventManager.canonical(str(ev["type"]))] = true
+		var own := 0
+		for m in w.mechanics:
+			if census.has(m) or (m == "clock_panel" or m == "press") and census.has("panel"):
+				own += 1
+		_check(e, own >= 3, "мир %s: в уровнях только %d своих механик из %s" % [sid, own, w.mechanics])
+		_check(e, events.has(w.world_event), "мир %s: в уровнях нет его события %s" % [sid, w.world_event])
+	var pop := WorldConfig.for_style("popart")
+	_check(e, pop.comic_words and int(pop.combo_tiers[0][1]) == 10, "поп-арт: нет комикс-слов или комбо x10")
+
+
+## Механики: предсказание опасности совпадает с фактом, модель бота видит порталы/зоны/ворота.
+func _test_mechanics(e: Array[String]) -> void:
+	# Перегрузка стены: опасна только своя полоса и только во включённой фазе
+	var wp := WallPanel.new()
+	wp.configure({"side": "L", "length": 400, "off": 1.0, "warn": 0.5, "on": 1.0})
+	wp.position = Vector2(0, -1000)
+	add_child(wp)
+	_check(e, not wp.danger_at(Vector2(64, -1000), 0.2), "панель опасна в выключенной фазе")
+	_check(e, wp.danger_at(Vector2(64, -1000), 1.7), "панель не опасна во включённой фазе")
+	_check(e, not wp.danger_at(Vector2(656, -1000), 1.7), "панель задевает чужую полосу")
+	wp.queue_free()
+	# Ритм-ворота: никогда не закрыты обе створки
+	var mg := MechGate.new()
+	mg.configure({"period": 2.6, "closed": 1.0, "warn": 0.5})
+	var both := false
+	for i in 260:
+		if mg.door_state(0, i * 0.01) == 2 and mg.door_state(1, i * 0.01) == 2:
+			both = true
+	_check(e, not both, "ритм-ворота закрывают обе створки сразу")
+	mg.free()
+	# Маятник: груз доходит до обеих полос
+	var pd := Pendulum.new()
+	pd.configure({"length": 420, "amp": 50, "period": 2.6})
+	pd.position = Vector2(360, -2000)
+	add_child(pd)
+	var xs := []
+	for i in 26:
+		xs.append(pd.bob_pos(i * 0.1).x)
+	_check(e, xs.min() < 110.0 and xs.max() > 610.0, "маятник не доходит до полос: %s..%s" % [xs.min(), xs.max()])
+	pd.queue_free()
+	# Модель бота: портал переносит, ворота чужого цвета — удар, зона невесомости ослабляет магнит
+	var pt := QuantumPortal.new()
+	pt.configure({"exit_world": [656, -3600]})
+	pt.position = Vector2(64, -3000)
+	add_child(pt)
+	var st := {"pos": Vector2(64, -3000), "side": 0.0, "pole": Magnetism.Pole.BLUE, "invert": false, "magnet": 1.0,
+		"force": 0.0, "fwd_mult": 1.0, "hit": false, "used": {}}
+	pt.sim_step(st, 0.0)
+	_check(e, (st["pos"] as Vector2).distance_to(Vector2(656, -3604)) < 1.0, "модель бота не видит портал")
+	pt.queue_free()
+	var pg := PolarityGate.new()
+	pg.configure({"pole": "red"})
+	pg.position = Vector2(360, -4000)
+	add_child(pg)
+	st["pos"] = Vector2(64, -4000)
+	st["pole"] = Magnetism.Pole.BLUE
+	pg.sim_step(st, 0.0)
+	_check(e, st["hit"], "модель бота: ворота чужого цвета не опасны")
+	pg.queue_free()
+	var gz := GravityZone.new()
+	gz.configure({"mode": "zero", "length": 500, "magnet": 0.3})
+	gz.position = Vector2(360, -5000)
+	add_child(gz)
+	st["pos"] = Vector2(360, -5200)
+	st["magnet"] = 1.0
+	gz.sim_step(st, 0.0)
+	_check(e, is_equal_approx(float(st["magnet"]), 0.3), "модель бота: невесомость не ослабляет магнит")
+	gz.queue_free()
+	# Комбо поп-арта: пороги мира до x10
+	var c := ComboManager.new()
+	c.tiers = WorldConfig.for_style("popart").combo_tiers
+	for i in 40:
+		c.add("coin")
+	_check(e, c.mult == 10, "комбо поп-арта x%d вместо x10 на 40" % c.mult)
+	c.free()
+	# События: старые имена работают, а в узорах ударов нет случайности
+	_check(e, EventManager.canonical("energy_storm") == "electric_storm", "старое имя energy_storm не принято")
+	var src := FileAccess.get_file_as_string("res://scripts/core/EventManager.gd")
+	_check(e, not ("randf" in src or "randi" in src), "в мировых событиях есть случайность")
+	await get_tree().process_frame
 
 
 func _test_unlock(e: Array[String]) -> void:

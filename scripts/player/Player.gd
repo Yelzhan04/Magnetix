@@ -99,6 +99,19 @@ var speed_mult := 1.0
 var field_invert := false
 ## Внешние силы за текущий шаг физики (магнитные ловушки, событие «Сдвиг гравитации»), px/с².
 var _ext_accel := Vector2.ZERO
+## Модификаторы зон на текущий шаг физики (зоны гравитации, конвейеры). Зоны выставляют их
+## каждый шаг, пока шар внутри; шар применяет и сбрасывает. Препятствия обновляются раньше шара
+## (узел Level идёт в сцене перед Player), поэтому задержки нет.
+var mod_invert := false
+var mod_magnet := 1.0
+var mod_fwd := 1.0
+## Что действовало на прошлом шаге — для HUD («НЕВЕСОМОСТЬ», «КОНВЕЙЕР»...).
+var zone_invert := false
+var zone_magnet := 1.0
+var zone_fwd := 1.0
+var zone_force := 0.0
+## Последняя смена полярности была принудительной (турель, батут) — не нажатие игрока.
+var last_switch_forced := false
 var _use_2d_visuals := true
 
 
@@ -224,6 +237,7 @@ func switch_polarity() -> bool:
 		velocity += push.normalized() * switch_kick
 
 	switch_count += 1
+	last_switch_forced = false
 	_pulse = 1.0
 	_ring = 0.0
 	_in_contact = false
@@ -244,11 +258,18 @@ func _physics_process(delta: float) -> void:
 
 	var fwd := velocity.dot(forward_dir)
 	var side := velocity - forward_dir * fwd
-	fwd = move_toward(fwd, forward_speed * speed_mult, forward_accel * delta)
+	fwd = move_toward(fwd, forward_speed * speed_mult * mod_fwd, forward_accel * delta)
 	side = _steer_side(side, delta)
 	# Внешние силы действуют только поперёк трассы — скорость вперёд остаётся честной
 	side += (_ext_accel - forward_dir * _ext_accel.dot(forward_dir)) * delta
+	zone_force = (_ext_accel - forward_dir * _ext_accel.dot(forward_dir)).x
+	zone_invert = mod_invert
+	zone_magnet = mod_magnet
+	zone_fwd = mod_fwd
 	_ext_accel = Vector2.ZERO
+	mod_invert = false
+	mod_magnet = 1.0
+	mod_fwd = 1.0
 	velocity = forward_dir * fwd + side.limit_length(max_side_speed)
 
 	var side_speed_before := side.length()
@@ -313,6 +334,32 @@ func add_force(accel: Vector2) -> void:
 	_ext_accel += accel
 
 
+## Смена полярности извне (магнитная турель, батут). Не считается нажатием игрока.
+func force_flip(sound: bool = true) -> void:
+	if not alive:
+		return
+	pole = Magnetism.opposite(pole)
+	last_switch_forced = true
+	_pulse = 1.0
+	_ring = 0.0
+	_in_contact = false
+	_apply_color(false)
+	if sound:
+		AudioManager.play("switch_n" if pole == Magnetism.Pole.BLUE else "switch_s", -3.0, 0.8)
+	AudioManager.vibrate(20)
+	if view:
+		view.on_switch(pole)
+	polarity_changed.emit(pole)
+
+
+## Мгновенный толчок поперёк трассы (батут, взрывная волна), px/с.
+func kick(v: Vector2) -> void:
+	if not alive:
+		return
+	velocity += v - forward_dir * v.dot(forward_dir)
+	_in_contact = false
+
+
 ## Боковая (поперечная) составляющая скорости.
 func side_velocity() -> Vector2:
 	return velocity - forward_dir * velocity.dot(forward_dir)
@@ -360,7 +407,9 @@ func _steer_side(side: Vector2, delta: float) -> Vector2:
 	var best_cp := Vector2.ZERO
 	var repel := Vector2.ZERO
 	# В гравитационном тоннеле поле перевёрнуто: тянет противоположный цвет
-	var attract_pole := pole if not field_invert else Magnetism.opposite(pole)
+	var attract_pole := pole if not (field_invert or mod_invert) else Magnetism.opposite(pole)
+	# Невесомость: магнит слабеет — шар «плывёт» к стене медленнее
+	var mk := mod_magnet
 
 	for s in _surfaces():
 		if not s.is_magnetic():
@@ -394,13 +443,13 @@ func _steer_side(side: Vector2, delta: float) -> Vector2:
 		var gap := maxf(0.0, to_lat.length() - radius)
 		var dir := to_lat.normalized()
 		# Желаемая скорость «прибытия»: v = sqrt(2·a·s) — у стены плавно падает до touch_speed.
-		var want := minf(max_side_speed, sqrt(2.0 * arrive_decel * gap) + touch_speed) * best.strength
-		var accel := attract_accel if side.dot(dir) < want else arrive_decel
+		var want := minf(max_side_speed, sqrt(2.0 * arrive_decel * gap) + touch_speed) * best.strength * mk
+		var accel := (attract_accel if side.dot(dir) < want else arrive_decel) * mk
 		side = side.move_toward(dir * want, accel * delta)
 	else:
 		side = side.move_toward(Vector2.ZERO, air_drag * delta)
 
-	side += lateral.call(repel) * delta
+	side += lateral.call(repel) * delta * mk
 	return side.limit_length(max_side_speed)
 
 

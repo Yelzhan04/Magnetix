@@ -70,7 +70,7 @@ void fragment() {
 		float dotm = 1.0 - smoothstep(k, k + 0.04, length(f));
 		col = mix(base_color.rgb, line_color.rgb, dotm * 0.55);
 		float speed = step(0.82, hash2(vec2(floor(p.x * 6.0), 0.0))) * smoothstep(0.6, 0.0, abs(fract(p.y * 0.15 + TIME * 0.6 + hash2(vec2(floor(p.x * 6.0), 1.0))) - 0.5));
-		col = mix(col, vec3(1.0), speed * 0.7);
+		col = mix(col, vec3(1.0), speed * 0.45);
 		col = mix(col, accent_color.rgb, smoothstep(0.08, 0.0, abs(edge_d - 0.04)));
 		rough = 0.8;
 		met = 0.0;
@@ -86,10 +86,19 @@ void fragment() {
 		rough = 0.35;
 		met = 0.1;
 	} else if (mode == 4) {
-		col = base_color.rgb;
-		col *= 0.92 + 0.08 * vn(p * 3.0);
-		rough = 0.45;
-		met = 0.0;
+		// цех: бетон, стальные плиты со швами, жёлто-чёрная разметка у стен, пунктир по центру
+		col = base_color.rgb * (0.82 + 0.22 * vn(p * 2.5) + 0.06 * vn(p * 11.0));
+		vec2 plate = abs(fract(p / vec2(1.6, 2.4)) - 0.5);
+		float seam = smoothstep(0.012, 0.0, 0.5 - max(plate.x * 1.0, plate.y));
+		col *= 1.0 - seam * 0.45;
+		float hz = step(2.78, abs(p.x)) * step(abs(p.x), 3.2);
+		float diag = step(0.5, fract((p.y + abs(p.x)) * 2.2));
+		col = mix(col, mix(vec3(0.07), line_color.rgb, diag), hz);
+		float dash = step(abs(p.x), 0.035) * step(0.5, fract(p.y * 0.6));
+		col = mix(col, line_color.rgb * 0.85, dash);
+		em += line_color.rgb * dash * line_energy;
+		rough = 0.75;
+		met = 0.15;
 	}
 	col = mix(col, tint.rgb, tint.a);
 	em += tint.rgb * tint.a * 0.6 + line_color.rgb * pulse;

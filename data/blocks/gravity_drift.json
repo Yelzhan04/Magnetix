@@ -1,0 +1,93 @@
+{
+ "_comment": "Sci-Fi. Боковая гравитация сносит вправо, на правой стене шипы — держись левой у шипов.",
+ "length": 1600,
+ "walls": [
+  {
+   "side": "L",
+   "type": "blue",
+   "from": 0,
+   "to": 1600
+  },
+  {
+   "side": "R",
+   "type": "red",
+   "from": 0,
+   "to": 1600
+  }
+ ],
+ "objects": [
+  {
+   "type": "gravity",
+   "pos": [
+    360,
+    150
+   ],
+   "length": 1300,
+   "mode": "right",
+   "force": 2200
+  },
+  {
+   "type": "spikes",
+   "pos": [
+    680,
+    620
+   ],
+   "size": [
+    220,
+    34
+   ],
+   "rotation": -90
+  },
+  {
+   "type": "spikes",
+   "pos": [
+    680,
+    1120
+   ],
+   "size": [
+    220,
+    34
+   ],
+   "rotation": -90
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    656,
+    320
+   ],
+   "to": [
+    656,
+    480
+   ],
+   "count": 3
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    64,
+    560
+   ],
+   "to": [
+    64,
+    1200
+   ],
+   "count": 8
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    656,
+    820
+   ],
+   "to": [
+    656,
+    960
+   ],
+   "count": 3
+  }
+ ]
+}

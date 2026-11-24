@@ -1,0 +1,18 @@
+{
+  "_comment": "Мир 1. Правила мира: механики, комбо, событие, подсказки при первой встрече. Формат — scripts/worlds/WorldConfig.gd",
+  "id": "classic",
+  "name": "Классика",
+  "theme": "Electric Overload",
+  "tagline": "Стены под напряжением",
+  "accent": "2ea8ff",
+  "mechanics": ["panel", "mine", "turret", "laser", "electric"],
+  "world_event": "electric_storm",
+  "combo_tiers": [[25, 5], [12, 3], [5, 2]],
+  "comic_words": false,
+  "hud_plate": 0.35,
+  "hints": {
+    "panel": "Стена под напряжением — уйди на другую сторону!",
+    "mine": "Энергомина! Мигает — сейчас рванёт",
+    "turret": "Магнитная турель меняет полярность шара"
+  }
+}

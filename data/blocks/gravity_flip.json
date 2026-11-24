@@ -1,0 +1,85 @@
+{
+ "_comment": "Sci-Fi. Гравитация меняется влево/вправо каждые 2.6 с, смена объявляется за 0.9 с.",
+ "length": 1800,
+ "walls": [
+  {
+   "side": "L",
+   "type": "blue",
+   "from": 0,
+   "to": 1800
+  },
+  {
+   "side": "R",
+   "type": "red",
+   "from": 0,
+   "to": 1800
+  }
+ ],
+ "objects": [
+  {
+   "type": "gravity",
+   "pos": [
+    360,
+    100
+   ],
+   "length": 1600,
+   "modes": [
+    "left",
+    "right"
+   ],
+   "period": 2.6,
+   "warn": 0.9,
+   "force": 2300
+  },
+  {
+   "type": "spikes",
+   "pos": [
+    40,
+    560
+   ],
+   "size": [
+    200,
+    34
+   ],
+   "rotation": 90
+  },
+  {
+   "type": "spikes",
+   "pos": [
+    680,
+    1060
+   ],
+   "size": [
+    200,
+    34
+   ],
+   "rotation": -90
+  },
+  {
+   "type": "spikes",
+   "pos": [
+    40,
+    1450
+   ],
+   "size": [
+    200,
+    34
+   ],
+   "rotation": 90
+  },
+  {
+   "type": "coins",
+   "shape": "zigzag",
+   "from": [
+    90,
+    300
+   ],
+   "to": [
+    630,
+    1600
+   ],
+   "count": 14,
+   "waves": 2.0
+  }
+ ]
+}

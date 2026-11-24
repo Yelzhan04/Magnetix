@@ -1,0 +1,66 @@
+{
+ "_comment": "Ар-деко. Золотые маятники: груз дольше висит у стен — проходи, когда он на другой стороне.",
+ "length": 1700,
+ "walls": [
+  {
+   "side": "L",
+   "type": "blue",
+   "from": 0,
+   "to": 1700
+  },
+  {
+   "side": "R",
+   "type": "red",
+   "from": 0,
+   "to": 1700
+  }
+ ],
+ "objects": [
+  {
+   "type": "pendulum",
+   "pos": [
+    360,
+    640
+   ],
+   "length": 420,
+   "amp": 50,
+   "period": 2.6
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    360,
+    300
+   ],
+   "to": [
+    360,
+    420
+   ],
+   "count": 3
+  },
+  {
+   "type": "pendulum",
+   "pos": [
+    360,
+    1320
+   ],
+   "length": 420,
+   "amp": 50,
+   "period": 2.2,
+   "phase": 0.7
+  },
+  {
+   "type": "coins",
+   "shape": "arc",
+   "center": [
+    360,
+    980
+   ],
+   "radius": 220,
+   "from_deg": 180,
+   "to_deg": 360,
+   "count": 7
+  }
+ ]
+}

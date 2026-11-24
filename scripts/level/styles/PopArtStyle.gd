@@ -20,7 +20,7 @@ func _init() -> void:
 	color_hazard = Color("1b1030")
 	ink = OUTLINE
 	sky_mode = 1
-	sky_top = Color("ffe14d")
+	sky_top = Color("d6a047")
 	sky_bottom = Color("ff8fc8")
 	haze_a = Color(1, 1, 1)
 	haze_b = Color("ff5fa2")

@@ -1,0 +1,19 @@
+{
+  "id": "brick",
+  "name": "Конструктор",
+  "theme": "Industrial Chaos Factory",
+  "tagline": "Фабрика: конвейеры, краны, грузы",
+  "accent": "f7c613",
+  "mechanics": ["conveyor", "cargo", "crane", "dwall", "press"],
+  "world_event": "factory_overload",
+  "combo_tiers": [[25, 5], [12, 3], [5, 2]],
+  "comic_words": false,
+  "hud_plate": 0.5,
+  "hints": {
+    "conveyor": "Конвейер: на ленте шар быстрее (или медленнее)",
+    "cargo": "Тень на полу — сверху падает груз!",
+    "crane": "Кран носит груз через трассу",
+    "dwall": "Стену можно пробить — с ускорением бесплатно",
+    "press": "Гидропресс: удары по очереди"
+  }
+}

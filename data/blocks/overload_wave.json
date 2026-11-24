@@ -1,0 +1,112 @@
+{
+ "_comment": "Классика. Волна перегрузки бежит по левой стене вперёд, на правой — энергомины.",
+ "length": 1700,
+ "walls": [
+  {
+   "side": "L",
+   "type": "blue",
+   "from": 0,
+   "to": 1700
+  },
+  {
+   "side": "R",
+   "type": "red",
+   "from": 0,
+   "to": 1700
+  }
+ ],
+ "objects": [
+  {
+   "type": "panel",
+   "side": "L",
+   "pos": [
+    0,
+    350
+   ],
+   "length": 300,
+   "off": 1.6,
+   "warn": 0.6,
+   "on": 0.9,
+   "phase": 0.0
+  },
+  {
+   "type": "panel",
+   "side": "L",
+   "pos": [
+    0,
+    650
+   ],
+   "length": 300,
+   "off": 1.6,
+   "warn": 0.6,
+   "on": 0.9,
+   "phase": -0.6
+  },
+  {
+   "type": "panel",
+   "side": "L",
+   "pos": [
+    0,
+    950
+   ],
+   "length": 300,
+   "off": 1.6,
+   "warn": 0.6,
+   "on": 0.9,
+   "phase": -1.2
+  },
+  {
+   "type": "panel",
+   "side": "L",
+   "pos": [
+    0,
+    1250
+   ],
+   "length": 300,
+   "off": 1.6,
+   "warn": 0.6,
+   "on": 0.9,
+   "phase": -1.8
+  },
+  {
+   "type": "mine",
+   "pos": [
+    656,
+    750
+   ]
+  },
+  {
+   "type": "mine",
+   "pos": [
+    656,
+    1350
+   ]
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    656,
+    300
+   ],
+   "to": [
+    656,
+    600
+   ],
+   "count": 4
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    656,
+    950
+   ],
+   "to": [
+    656,
+    1200
+   ],
+   "count": 4
+  }
+ ]
+}

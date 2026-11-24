@@ -1,0 +1,75 @@
+{
+ "_comment": "Ар-деко. Часовые ловушки: золотые шипы выходят из стен по такту, слева и справа по очереди.",
+ "length": 1500,
+ "walls": [
+  {
+   "side": "L",
+   "type": "blue",
+   "from": 0,
+   "to": 1500
+  },
+  {
+   "side": "R",
+   "type": "red",
+   "from": 0,
+   "to": 1500
+  }
+ ],
+ "objects": [
+  {
+   "type": "panel",
+   "side": "L",
+   "pos": [
+    0,
+    450
+   ],
+   "length": 420,
+   "look": "clock",
+   "off": 1.3,
+   "warn": 0.6,
+   "on": 0.9
+  },
+  {
+   "type": "panel",
+   "side": "R",
+   "pos": [
+    0,
+    750
+   ],
+   "length": 420,
+   "look": "clock",
+   "off": 1.3,
+   "warn": 0.6,
+   "on": 0.9,
+   "phase": 1.4
+  },
+  {
+   "type": "panel",
+   "side": "L",
+   "pos": [
+    0,
+    1100
+   ],
+   "length": 420,
+   "look": "clock",
+   "off": 1.3,
+   "warn": 0.6,
+   "on": 0.9,
+   "phase": 0.4
+  },
+  {
+   "type": "coins",
+   "shape": "zigzag",
+   "from": [
+    90,
+    250
+   ],
+   "to": [
+    630,
+    1350
+   ],
+   "count": 10,
+   "waves": 1.5
+  }
+ ]
+}
