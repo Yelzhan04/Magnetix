@@ -35,6 +35,7 @@ func _ready() -> void:
 	if not Engine.is_editor_hint() and Stage3D.current:
 		visible = false
 		view = Stage3D.current.theme.make_spikes(size, spike_width)
+		view.set_meta("kind", "Spikes")
 		view.position = Theme3D.to3d(global_position)
 		view.rotation.z = -global_rotation
 		Stage3D.current.add_view(view)

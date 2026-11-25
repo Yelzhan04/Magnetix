@@ -1,0 +1,68 @@
+{
+  "version": 2,
+  "level_id": "popart_04",
+  "title": "Комикс-хаос",
+  "style": "popart",
+  "player": {
+    "start": [
+      360,
+      0
+    ],
+    "forward": [
+      0,
+      -1
+    ],
+    "speed": 350,
+    "starting_polarity": "N"
+  },
+  "blocks": [
+    {
+      "block": "start_runway"
+    },
+    {
+      "block": "bounce_course",
+      "mirror": true
+    },
+    {
+      "block": "tnt_chain",
+      "mirror": true
+    },
+    {
+      "block": "moving_platforms"
+    },
+    {
+      "block": "risk_reward",
+      "mirror": true
+    },
+    {
+      "block": "event_zone",
+      "events": [
+        {
+          "type": "coin_rush",
+          "from": 150,
+          "to": 1850
+        }
+      ]
+    },
+    {
+      "block": "color_gates",
+      "swap": true
+    },
+    {
+      "block": "coin_arc_bonus",
+      "params": {
+        "bonus": "pulse"
+      }
+    },
+    {
+      "block": "trap_spikes"
+    },
+    {
+      "block": "crate_alley",
+      "mirror": true
+    },
+    {
+      "block": "spike_wall_squeeze"
+    }
+  ]
+}

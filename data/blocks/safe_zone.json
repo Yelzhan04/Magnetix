@@ -1,0 +1,71 @@
+{
+  "_comment": "Безопасная зона: ни одной опасности, монеты по обеим стенам и бонус. Передышка перед сложным отрезком.",
+  "length": 900,
+  "params": {
+    "bonus": "health"
+  },
+  "walls": [
+    {
+      "side": "L",
+      "type": "blue",
+      "from": 0,
+      "to": 900
+    },
+    {
+      "side": "R",
+      "type": "red",
+      "from": 0,
+      "to": 900
+    }
+  ],
+  "objects": [
+    {
+      "type": "coins",
+      "shape": "line",
+      "from": [
+        64,
+        150
+      ],
+      "to": [
+        64,
+        400
+      ],
+      "count": 5
+    },
+    {
+      "type": "coins",
+      "shape": "line",
+      "from": [
+        656,
+        150
+      ],
+      "to": [
+        656,
+        400
+      ],
+      "count": 5
+    },
+    {
+      "type": "powerup",
+      "pos": [
+        360,
+        520
+      ],
+      "kind": "$bonus"
+    },
+    {
+      "type": "coins",
+      "shape": "zigzag",
+      "from": [
+        90,
+        600
+      ],
+      "to": [
+        630,
+        820
+      ],
+      "count": 6,
+      "waves": 0.5
+    }
+  ]
+}

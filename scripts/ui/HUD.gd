@@ -685,6 +685,10 @@ func update_bonus_timers(pm: PowerUpManager) -> void:
 
 
 func _process(delta: float) -> void:
+	# Прозрачные полноэкранные слои не рисуем совсем (на экране 2x каждый — лишний миллион пикселей)
+	_flash.visible = _flash.modulate.a > 0.003
+	_fade.visible = _fade.modulate.a > 0.003
+	_tint.visible = _tint.color.a > 0.003
 	if _score_shown < _score_target:
 		_score_shown = minf(float(_score_target), _score_shown + maxf(delta * 600.0, (_score_target - _score_shown) * delta * 8.0))
 		_score_label.text = str(int(_score_shown))
@@ -778,7 +782,36 @@ func _stats(v: VBoxContainer, rows: Array) -> void:
 	v.add_child(g)
 
 
-## Победа: звёзды, Perfect Run, монеты, статистика, «Дальше» / «Ещё раз» / «Меню».
+## Новые достижения забега: плашка с иконкой и наградой, по очереди «выпрыгивают».
+func _achievement_rows(v: VBoxContainer, delay: float) -> void:
+	var list := SaveManager.take_new_achievements()
+	for i in list.size():
+		var a: Dictionary = list[i]
+		var row := PanelContainer.new()
+		var sb := UIKit.panel_style(Color("ffd34d"), 18)
+		sb.bg_color = Color(0.1, 0.08, 0.02, 0.9)
+		sb.content_margin_left = 14
+		sb.content_margin_right = 14
+		sb.content_margin_top = 6
+		sb.content_margin_bottom = 6
+		row.add_theme_stylebox_override("panel", sb)
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 10)
+		row.add_child(h)
+		h.add_child(UIKit.Icon.new(str(a.get("icon", "star")), Color("ffd34d"), 40))
+		var t := UIKit.label("%s" % a.get("title", ""), 24, 900, Color("ffd34d"))
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(t)
+		h.add_child(UIKit.label("+%d" % int(a.get("reward", 0)), 24, 900, Color.WHITE))
+		h.add_child(UIKit.Icon.new("coin", Color("ffc535"), 30))
+		v.add_child(row)
+		row.modulate.a = 0.0
+		var d := delay + i * 0.35
+		row.create_tween().tween_property(row, "modulate:a", 1.0, 0.25).set_delay(d)
+		get_tree().create_timer(d, true, false, true).timeout.connect(func() -> void: AudioManager.play("star", -3.0, 1.3))
+
+
+## Победа: звёзды, Perfect Run, монеты, бонусы, достижения, статистика, «Дальше» / «Ещё раз» / «Меню».
 func show_victory(res: Dictionary, has_next: bool) -> void:
 	var v := _open_overlay(0.5)
 	_title(v, "ПОБЕДА!", Color("ffd34d"), 62)
@@ -806,19 +839,35 @@ func show_victory(res: Dictionary, has_next: bool) -> void:
 		p.create_tween().tween_property(p, "modulate:a", 1.0, 0.4).set_delay(1.2)
 	var coins := HBoxContainer.new()
 	coins.alignment = BoxContainer.ALIGNMENT_CENTER
-	coins.add_child(UIKit.label("+%d" % int(res.get("coins", 0)), 40, 900, Color("ffd34d")))
+	coins.add_child(UIKit.label("+%d" % (int(res.get("coins", 0)) + int(res.get("bonus_coins", 0))), 40, 900, Color("ffd34d")))
 	coins.add_child(UIKit.Icon.new("coin", Color("ffc535"), 44))
 	v.add_child(coins)
+	# Бонусы победы: первое прохождение, новые звёзды, рекорд
+	var bon: Dictionary = res.get("bonuses", {})
+	var parts: Array[String] = []
+	if bon.has("first_clear"):
+		parts.append("первое прохождение +%d" % int(bon["first_clear"]))
+	if bon.has("stars_up"):
+		parts.append("новые звёзды +%d" % int(bon["stars_up"]))
+	if bon.has("record"):
+		parts.append("новый рекорд +%d" % int(bon["record"]))
+	if not parts.is_empty():
+		var bl := UIKit.label(" • ".join(parts), 22, 800, Color("29ffd1"))
+		bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(bl)
+		bl.modulate.a = 0.0
+		bl.create_tween().tween_property(bl, "modulate:a", 1.0, 0.3).set_delay(1.0)
 	_stats(v, [
 		["Очки", res.get("score", 0)],
-		["Монеты", res.get("coins", 0)],
+		["Монеты за забег", res.get("coins", 0)],
 		["Энергосферы / кристаллы", "%d / %d" % [res.get("orbs", 0), res.get("crystals", 0)]],
 		["Потеряно HP", res.get("hp_lost", 0)],
 		["Макс. комбо", res.get("max_combo", 0)],
-		["Переключения", res.get("switches", 0)],
 		["Near Miss", res.get("near_misses", 0)],
 		["Время", "%.1f с" % float(res.get("time", 0.0))],
 	])
+	_achievement_rows(v, 1.4)
 	if has_next:
 		_btn(v, "СЛЕДУЮЩИЙ УРОВЕНЬ", next_requested, true)
 	var h := HBoxContainer.new()
@@ -842,6 +891,7 @@ func show_game_over(reason: String, res: Dictionary, can_revive: bool) -> void:
 		["Монеты (не сохранены)", res.get("coins", 0)],
 		["Макс. комбо", res.get("max_combo", 0)],
 	])
+	_achievement_rows(v, 0.5)
 	if can_revive:
 		_btn(v, "ПРОДОЛЖИТЬ ЗА РЕКЛАМУ", revive_requested, true)
 	_btn(v, "ЗАНОВО", restart_requested, not can_revive)

@@ -9,6 +9,13 @@ var _sky_mat: ShaderMaterial
 var _t := 0.0
 
 
+## Небо плавное (туманность, градиенты), поэтому вне качества "high" его шейдер считается
+## в уменьшенном буфере (SubViewport) и растягивается: на телефоне с экраном 2x это
+## в 4 раза меньше пикселей самого дорогого 2D-слоя, а на вид почти без разницы.
+var _svp: SubViewport
+var _scale := 1.0
+
+
 func _ready() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = -100
@@ -19,8 +26,42 @@ func _ready() -> void:
 	_sky_mat = ShaderMaterial.new()
 	_sky_mat.shader = SKY_SHADER
 	sky.material = _sky_mat
-	layer.add_child(sky)
+	var q := str(SaveManager.get_setting("quality", "high"))
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--quality="):
+			q = a.trim_prefix("--quality=")
+		elif a == "--low":
+			q = "low"
+	_scale = 1.0 if q == "high" else 0.5
+	if "--nobg" in OS.get_cmdline_user_args():   # QA: замер цены фона
+		sky.visible = false
+	if _scale < 1.0:
+		_svp = SubViewport.new()
+		_svp.disable_3d = true
+		_svp.transparent_bg = false
+		_svp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		add_child(_svp)
+		_svp.add_child(sky)
+		var tr := TextureRect.new()
+		tr.texture = _svp.get_texture()
+		tr.stretch_mode = TextureRect.STRETCH_SCALE
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		layer.add_child(tr)
+		_resize()
+		get_viewport().size_changed.connect(_resize)
+	else:
+		layer.add_child(sky)
 	apply_style(TrackStyles.current())
+
+
+func _resize() -> void:
+	var px := Vector2(DisplayServer.window_get_size())
+	if px.x < 2.0:
+		px = get_viewport_rect().size
+	_svp.size = Vector2i(maxi(64, int(px.x * _scale)), maxi(64, int(px.y * _scale)))
 
 
 static func configure_sky(mat: ShaderMaterial, st: TrackStyle) -> void:

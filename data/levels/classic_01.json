@@ -1,7 +1,7 @@
 {
   "version": 2,
   "level_id": "classic_01",
-  "title": "Неоновый старт",
+  "title": "Первый разряд",
   "style": "classic",
   "player": {
     "start": [
@@ -12,7 +12,7 @@
       0,
       -1
     ],
-    "speed": 320,
+    "speed": 300,
     "starting_polarity": "N"
   },
   "blocks": [
@@ -20,35 +20,22 @@
       "block": "start_runway"
     },
     {
-      "block": "overload_intro"
+      "block": "classic_intro"
     },
     {
-      "block": "coin_arc_bonus",
+      "block": "safe_zone",
       "params": {
-        "bonus": "health"
+        "bonus": "shield"
       }
-    },
-    {
-      "block": "mine_field"
     },
     {
       "block": "spikes_alternate"
     },
     {
-      "block": "laser_gate"
-    },
-    {
-      "block": "orb_gate"
-    },
-    {
-      "block": "event_zone",
-      "events": [
-        {
-          "type": "laser_rush",
-          "from": 150,
-          "to": 1850
-        }
-      ]
+      "block": "coin_arc_bonus",
+      "params": {
+        "bonus": "magnet"
+      }
     }
   ]
 }

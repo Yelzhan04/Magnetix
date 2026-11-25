@@ -102,7 +102,7 @@ func _build_view(root: Node3D) -> void:
 	var link := th.mi(th.quad_mesh(Vector2(0.12, ln)), _link_mat, Vector3(mid.x, mid.y, Theme3D.FLOOR_Z + 0.013), root)
 	link.rotation.z = -atan2(b.x - a.x, b.y - a.y)
 	link.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	th.label("ПОРТАЛ", 70, cols[0].lightened(0.3), root, Vector3(0, -R - 0.35, Theme3D.FLOOR_Z + 0.02), Color(0, 0, 0, 0.55))
+	th.sign("ПОРТАЛ", 70, cols[0].lightened(0.3), root, Vector3(0, -R - 0.35, Theme3D.FLOOR_Z + 0.02), Color(0, 0, 0, 0.55))
 
 
 func _update_view(_delta: float) -> void:

@@ -1,7 +1,7 @@
 {
   "version": 2,
   "level_id": "artdeco_02",
-  "title": "Полночный экспресс",
+  "title": "Маятники",
   "style": "artdeco",
   "player": {
     "start": [
@@ -12,7 +12,7 @@
       0,
       -1
     ],
-    "speed": 350,
+    "speed": 320,
     "starting_polarity": "N"
   },
   "blocks": [
@@ -20,41 +20,25 @@
       "block": "start_runway"
     },
     {
-      "block": "time_chamber"
+      "block": "pendulum_hall"
     },
     {
-      "block": "gear_works",
-      "mirror": true
+      "block": "risk_reward"
     },
     {
-      "block": "event_zone",
-      "events": [
-        {
-          "type": "time_distortion",
-          "from": 150,
-          "to": 1850
-        }
-      ]
+      "block": "rhythm_gates"
     },
     {
-      "block": "pendulum_hall",
-      "mirror": true
-    },
-    {
-      "block": "coin_arc_bonus",
+      "block": "safe_zone",
       "params": {
-        "bonus": "slowmo"
+        "bonus": "shield"
       }
     },
     {
-      "block": "clockwork",
-      "mirror": true
+      "block": "gear_works"
     },
     {
-      "block": "spike_wall_squeeze"
-    },
-    {
-      "block": "laser_sweeper"
+      "block": "orb_gate"
     }
   ]
 }

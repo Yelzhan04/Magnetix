@@ -1,7 +1,7 @@
 {
   "version": 2,
   "level_id": "scifi_01",
-  "title": "Туманность",
+  "title": "Первый полёт",
   "style": "scifi",
   "player": {
     "start": [
@@ -12,7 +12,7 @@
       0,
       -1
     ],
-    "speed": 330,
+    "speed": 300,
     "starting_polarity": "N"
   },
   "blocks": [
@@ -20,35 +20,22 @@
       "block": "start_runway"
     },
     {
-      "block": "gravity_drift"
+      "block": "scifi_intro"
     },
     {
-      "block": "portal_skip"
-    },
-    {
-      "block": "coin_arc_bonus",
+      "block": "safe_zone",
       "params": {
         "bonus": "magnet"
       }
     },
     {
-      "block": "zero_g"
+      "block": "spikes_alternate"
     },
     {
-      "block": "gravity_tunnel"
-    },
-    {
-      "block": "event_zone",
-      "events": [
-        {
-          "type": "magnetic_chaos",
-          "from": 150,
-          "to": 1850
-        }
-      ]
-    },
-    {
-      "block": "laser_gate"
+      "block": "coin_arc_bonus",
+      "params": {
+        "bonus": "health"
+      }
     }
   ]
 }

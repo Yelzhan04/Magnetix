@@ -1,0 +1,93 @@
+{
+  "_comment": "Ар-деко, знакомство: один медленный маятник (долго висит у стен) и одни ритм-ворота с длинным окном.",
+  "length": 1600,
+  "walls": [
+    {
+      "side": "L",
+      "type": "blue",
+      "from": 0,
+      "to": 1600
+    },
+    {
+      "side": "R",
+      "type": "red",
+      "from": 0,
+      "to": 1600
+    }
+  ],
+  "objects": [
+    {
+      "type": "coins",
+      "shape": "line",
+      "from": [
+        64,
+        150
+      ],
+      "to": [
+        64,
+        330
+      ],
+      "count": 4
+    },
+    {
+      "type": "pendulum",
+      "pos": [
+        360,
+        650
+      ],
+      "length": 380,
+      "amp": 40,
+      "period": 3.4
+    },
+    {
+      "type": "coins",
+      "shape": "line",
+      "from": [
+        360,
+        420
+      ],
+      "to": [
+        360,
+        500
+      ],
+      "count": 2
+    },
+    {
+      "type": "coins",
+      "shape": "zigzag",
+      "from": [
+        90,
+        900
+      ],
+      "to": [
+        630,
+        1080
+      ],
+      "count": 4,
+      "waves": 0.5
+    },
+    {
+      "type": "mgate",
+      "pos": [
+        360,
+        1250
+      ],
+      "period": 3.2,
+      "closed": 0.8,
+      "warn": 0.6
+    },
+    {
+      "type": "coins",
+      "shape": "line",
+      "from": [
+        64,
+        1380
+      ],
+      "to": [
+        64,
+        1540
+      ],
+      "count": 3
+    }
+  ]
+}

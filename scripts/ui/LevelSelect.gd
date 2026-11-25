@@ -9,6 +9,7 @@ var _fade: ColorRect
 
 ## Карточка уровня.
 class LevelCard extends Button:
+	const KIND := ["Знакомство", "Новая механика", "Механика и препятствия", "Сложные сочетания", "Испытание"]
 	var num := 1
 	var title := ""
 	var stars := 0
@@ -25,7 +26,7 @@ class LevelCard extends Button:
 		locked = is_locked
 		flat = true
 		focus_mode = Control.FOCUS_NONE
-		custom_minimum_size = Vector2(0, 170)
+		custom_minimum_size = Vector2(0, 128)
 		disabled = locked
 		for sname in ["normal", "hover", "pressed", "focus", "disabled"]:
 			add_theme_stylebox_override(sname, StyleBoxEmpty.new())
@@ -41,24 +42,24 @@ class LevelCard extends Button:
 		sb.bg_color = Color(st.ui_bg, 0.92 if not locked else 0.6)
 		draw_style_box(sb, r)
 		# Номер в круге
-		var c := Vector2(86, size.y * 0.5)
-		draw_circle(c, 52, Color(st.ui_accent, 0.25 if not locked else 0.08))
-		draw_arc(c, 52, 0, TAU, 40, Color(st.ui_accent, 0.9 if not locked else 0.3), 4.0, true)
+		var c := Vector2(72, size.y * 0.5)
+		draw_circle(c, 44, Color(st.ui_accent, 0.25 if not locked else 0.08))
+		draw_arc(c, 44, 0, TAU, 40, Color(st.ui_accent, 0.9 if not locked else 0.3), 4.0, true)
 		var f := st.font(900)
 		if locked:
-			UIKit.draw_icon(self, "lock", Rect2(c - Vector2(30, 30), Vector2(60, 60)), Color(st.ui_text, 0.6))
+			UIKit.draw_icon(self, "lock", Rect2(c - Vector2(26, 26), Vector2(52, 52)), Color(st.ui_text, 0.6))
 		else:
 			var ns := str(num)
-			var fs := int(52 * st.font_size_scale)
+			var fs := int(46 * st.font_size_scale)
 			var tsz := f.get_string_size(ns, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 			draw_string(f, c + Vector2(-tsz.x * 0.5, fs * 0.36), ns, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, st.ui_title)
-		var x := 168.0
+		var x := 140.0
 		var text_col := Color(st.ui_text, 1.0 if not locked else 0.45)
-		draw_string(st.font(800), Vector2(x, 66), title, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 20, int(34 * st.font_size_scale), text_col)
+		draw_string(st.font(800), Vector2(x, 54), title, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 20, int(32 * st.font_size_scale), text_col)
 		for i in 3:
-			UIKit.draw_icon(self, "star" if i < stars else "star_empty", Rect2(x + i * 50, 88, 44, 44), Color("ffd34d"))
-		var sub := "Пройди предыдущий уровень" if locked else ("Рекорд: %d" % best if best > 0 else "Ещё не пройден")
-		draw_string(st.font(600), Vector2(x + 168, 120), sub, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 188, int(22 * st.font_size_scale), Color(text_col, 0.7))
+			UIKit.draw_icon(self, "star" if i < stars else "star_empty", Rect2(x + i * 42, 70, 36, 36), Color("ffd34d") if not locked else Color(st.ui_text, 0.25))
+		var sub: String = "Пройди уровень %d" % (num - 1) if locked else ("Рекорд: %d" % best if best > 0 else KIND[clampi(num - 1, 0, 4)])
+		draw_string(st.font(600), Vector2(x + 140, 98), sub, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 160, int(22 * st.font_size_scale), Color(text_col, 0.7))
 
 
 func _ready() -> void:
@@ -90,10 +91,14 @@ func _ready() -> void:
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(sub)
 
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
 	var list := VBoxContainer.new()
-	list.add_theme_constant_override("separation", 18)
-	list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_child(list)
+	list.add_theme_constant_override("separation", 14)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
 	var levels := GameManager.levels_of(sid)
 	for i in levels.size():
 		var info: Dictionary = levels[i]

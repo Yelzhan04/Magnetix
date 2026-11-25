@@ -1,7 +1,7 @@
 {
   "version": 2,
   "level_id": "popart_01",
-  "title": "Бум! Бах!",
+  "title": "Первый БУМ",
   "style": "popart",
   "player": {
     "start": [
@@ -12,7 +12,7 @@
       0,
       -1
     ],
-    "speed": 330,
+    "speed": 300,
     "starting_polarity": "N"
   },
   "blocks": [
@@ -20,32 +20,22 @@
       "block": "start_runway"
     },
     {
-      "block": "crate_alley"
+      "block": "popart_intro"
+    },
+    {
+      "block": "safe_zone",
+      "params": {
+        "bonus": "double"
+      }
+    },
+    {
+      "block": "spikes_alternate"
     },
     {
       "block": "coin_arc_bonus",
       "params": {
-        "bonus": "speed"
+        "bonus": "health"
       }
-    },
-    {
-      "block": "color_gates"
-    },
-    {
-      "block": "tnt_chain"
-    },
-    {
-      "block": "event_zone",
-      "events": [
-        {
-          "type": "combo_fever",
-          "from": 150,
-          "to": 1850
-        }
-      ]
-    },
-    {
-      "block": "bounce_course"
     }
   ]
 }

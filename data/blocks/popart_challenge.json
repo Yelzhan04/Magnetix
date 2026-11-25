@@ -1,0 +1,133 @@
+{
+  "_comment": "Поп-арт, испытание: цепочка TNT справа, батуты перебрасывают через шипы, в конце ворота полярности по циклу.",
+  "length": 1900,
+  "walls": [
+    {
+      "side": "L",
+      "type": "blue",
+      "from": 0,
+      "to": 1900
+    },
+    {
+      "side": "R",
+      "type": "red",
+      "from": 0,
+      "to": 1900
+    }
+  ],
+  "objects": [
+    {
+      "type": "coins",
+      "shape": "line",
+      "from": [
+        64,
+        150
+      ],
+      "to": [
+        64,
+        300
+      ],
+      "count": 3
+    },
+    {
+      "type": "tnt",
+      "pos": [
+        656,
+        420
+      ]
+    },
+    {
+      "type": "tnt",
+      "pos": [
+        656,
+        580
+      ]
+    },
+    {
+      "type": "tnt",
+      "pos": [
+        656,
+        740
+      ]
+    },
+    {
+      "type": "box",
+      "pos": [
+        64,
+        500
+      ]
+    },
+    {
+      "type": "box",
+      "pos": [
+        64,
+        700
+      ]
+    },
+    {
+      "type": "bounce",
+      "side": "L",
+      "pos": [
+        0,
+        960
+      ],
+      "length": 180
+    },
+    {
+      "type": "spikes",
+      "pos": [
+        40,
+        1180
+      ],
+      "size": [
+        220,
+        34
+      ],
+      "rotation": 90
+    },
+    {
+      "type": "coins",
+      "shape": "line",
+      "from": [
+        656,
+        1080
+      ],
+      "to": [
+        656,
+        1260
+      ],
+      "count": 3
+    },
+    {
+      "type": "bounce",
+      "side": "R",
+      "pos": [
+        0,
+        1380
+      ],
+      "length": 180
+    },
+    {
+      "type": "pgate",
+      "pos": [
+        360,
+        1700
+      ],
+      "pole": "blue",
+      "cycle": 2.2
+    },
+    {
+      "type": "coins",
+      "shape": "line",
+      "from": [
+        64,
+        1500
+      ],
+      "to": [
+        64,
+        1620
+      ],
+      "count": 2
+    }
+  ]
+}

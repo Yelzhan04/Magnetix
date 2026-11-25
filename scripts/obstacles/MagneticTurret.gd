@@ -106,7 +106,7 @@ func _build_view(root: Node3D) -> void:
 	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var beam2 := th.mi(th.quad_mesh(Vector2(W, BAND * 2.0 * Theme3D.U)), _beam_mat, Vector3(s * W * 0.5, 0, Theme3D.FLOOR_Z + 0.02), root)
 	beam2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var l := th.label("N/S", 64, c.lightened(0.3), root, Vector3(s * 0.75, -0.55, Theme3D.FLOOR_Z + 0.02), Color(0, 0, 0, 0.6))
+	var l := th.sign("N/S", 64, c.lightened(0.3), root, Vector3(s * 0.75, -0.55, Theme3D.FLOOR_Z + 0.02), Color(0, 0, 0, 0.6))
 	l.rotation.z = 0.0
 
 

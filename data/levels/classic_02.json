@@ -1,7 +1,7 @@
 {
   "version": 2,
   "level_id": "classic_02",
-  "title": "Перегрузка",
+  "title": "Под напряжением",
   "style": "classic",
   "player": {
     "start": [
@@ -12,7 +12,7 @@
       0,
       -1
     ],
-    "speed": 340,
+    "speed": 320,
     "starting_polarity": "N"
   },
   "blocks": [
@@ -20,43 +20,25 @@
       "block": "start_runway"
     },
     {
-      "block": "overload_alternate"
+      "block": "overload_intro"
     },
     {
-      "block": "turret_alley"
+      "block": "risk_reward"
     },
     {
-      "block": "coin_arc_bonus",
+      "block": "mine_field"
+    },
+    {
+      "block": "safe_zone",
       "params": {
-        "bonus": "shield"
+        "bonus": "health"
       }
     },
     {
-      "block": "overload_wave"
+      "block": "overload_alternate"
     },
     {
-      "block": "event_zone",
-      "events": [
-        {
-          "type": "electric_storm",
-          "from": 150,
-          "to": 1850
-        }
-      ]
-    },
-    {
-      "block": "electric_fence"
-    },
-    {
-      "block": "crusher_alley"
-    },
-    {
-      "block": "mine_field",
-      "mirror": true
-    },
-    {
-      "block": "orb_gate",
-      "swap": true
+      "block": "orb_gate"
     }
   ]
 }

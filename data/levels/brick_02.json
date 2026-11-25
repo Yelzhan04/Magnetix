@@ -1,7 +1,7 @@
 {
   "version": 2,
   "level_id": "brick_02",
-  "title": "Перегрузка цеха",
+  "title": "Конвейер",
   "style": "brick",
   "player": {
     "start": [
@@ -12,7 +12,7 @@
       0,
       -1
     ],
-    "speed": 350,
+    "speed": 320,
     "starting_polarity": "N"
   },
   "blocks": [
@@ -20,45 +20,25 @@
       "block": "start_runway"
     },
     {
-      "block": "demolition"
+      "block": "conveyor_line"
     },
     {
-      "block": "press_line",
-      "mirror": true
+      "block": "risk_reward"
     },
     {
-      "block": "crane_yard",
-      "mirror": true
+      "block": "cargo_drop"
     },
     {
-      "block": "event_zone",
-      "events": [
-        {
-          "type": "factory_overload",
-          "from": 150,
-          "to": 1850
-        }
-      ]
-    },
-    {
-      "block": "cargo_drop",
-      "mirror": true
-    },
-    {
-      "block": "coin_arc_bonus",
+      "block": "safe_zone",
       "params": {
         "bonus": "shield"
       }
     },
     {
-      "block": "conveyor_line",
-      "mirror": true
+      "block": "press_line"
     },
     {
-      "block": "trap_spikes"
-    },
-    {
-      "block": "crusher_alley"
+      "block": "orb_gate"
     }
   ]
 }

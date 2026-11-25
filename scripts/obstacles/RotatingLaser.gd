@@ -156,6 +156,7 @@ func _build_view(root: Node3D) -> void:
 	light.light_energy = 0.0
 	light.position = Vector3(0, 0, 0.6)
 	light.name = "Light"
+	light.visible = Stage3D.current == null or Stage3D.current.real_lights
 	root.add_child(light)
 
 

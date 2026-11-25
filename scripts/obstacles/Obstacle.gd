@@ -65,9 +65,32 @@ func _ready() -> void:
 	if Stage3D.current:
 		theme = Stage3D.current.theme
 		view = Node3D.new()
+		view.set_meta("kind", String(get_script().get_global_name()))
 		view.position = Theme3D.to3d(global_position)
 		Stage3D.current.add_view(view)
 		_build_view(view)
+		_merge_static()
+
+
+## Склеивает неподвижные детали вида в один меш на материал (меньше вызовов отрисовки).
+## Узлы, на которые ссылаются поля препятствия, не трогаем — их двигает код.
+func _merge_static() -> void:
+	var keep := {}
+	for prop in get_property_list():
+		if not (prop["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE):
+			continue
+		var v: Variant = get(prop["name"])
+		if v is Node:
+			keep[v] = true
+		elif v is Array:
+			for e in v:
+				if e is Node:
+					keep[e] = true
+	Theme3D.merge(view, keep)
+	# Вложенные контейнеры (в т.ч. те, что двигает код): склеиваем их неподвижных детей
+	for c in view.get_children():
+		if c is Node3D and not (c is GeometryInstance3D) and c.get_child_count() > 1:
+			Theme3D.merge(c, keep)
 
 
 func _exit_tree() -> void:
@@ -105,7 +128,13 @@ func _process(delta: float) -> void:
 		view.visible = vis
 		_was_visible = vis
 	if vis:
+		# Плавность: вид рисуем во «времени кадра» между двумя шагами физики (как и шар),
+		# иначе на 90/120 Гц и при неровном FPS механизмы двигаются рывками.
+		var real_t := t
+		if stunned <= 0.0:
+			t -= (1.0 - Engine.get_physics_interpolation_fraction()) * get_physics_process_delta_time() * speed_scale
 		_update_view(delta)
+		t = real_t
 
 
 # --- Переопределяемое -------------------------------------------------------------

@@ -87,7 +87,7 @@ func _build_view(root: Node3D) -> void:
 	for i in n:
 		var y := -L * 0.5 + (i + 0.5) * L / n
 		var arrows := "^ ^ ^" if fast else "v v v"
-		th.label(arrows, 64, c, root, Vector3(s * 0.75, y, Theme3D.FLOOR_Z + 0.02), Color(0, 0, 0, 0.6))
+		th.sign(arrows, 64, c, root, Vector3(s * 0.75, y, Theme3D.FLOOR_Z + 0.02), Color(0, 0, 0, 0.6))
 
 
 func _update_view(_delta: float) -> void:

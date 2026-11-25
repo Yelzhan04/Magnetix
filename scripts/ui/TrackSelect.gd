@@ -15,6 +15,10 @@ class TrackCard extends Button:
 	var index := 0
 	var last_played := false
 	var stars := Vector2i.ZERO
+	var done := 0
+	var total := 5
+	var locked := false
+	var lock_hint := ""
 	var _t := 0.0
 
 	func _init(st: TrackStyle, i: int) -> void:
@@ -42,8 +46,7 @@ class TrackCard extends Button:
 		var r := Rect2(Vector2.ZERO, size)
 		# Фон в цветах стиля (вертикальный градиент неба)
 		st.box(self, r, st.sky_top.lerp(st.sky_bottom, 0.35), 26)
-		draw_polygon(PackedVector2Array([Vector2(0, size.y * 0.5), Vector2(size.x, size.y * 0.5), size, Vector2(0, size.y)]),
-				PackedColorArray([Color(st.sky_bottom, 0.0), Color(st.sky_bottom, 0.0), Color(st.sky_bottom, 0.8), Color(st.sky_bottom, 0.8)]))
+		_bottom_fade(st.sky_bottom, 26.0)
 		# Превью слева
 		var pv := Rect2(16, 10, 230, size.y - 20)
 		st.draw_preview(self, pv, _t)
@@ -54,29 +57,79 @@ class TrackCard extends Button:
 		var title_col := st.ui_title
 		var outline := 0 if st.ui_outline.a <= 0.0 and st.id != "popart" else 6
 		var oc := Color(0, 0, 0, 0.6) if st.id != "popart" else Color(0.06, 0.04, 0.1)
+		if locked:
+			_draw_locked(st, r, x, tf)
+			return
 		if outline > 0:
 			draw_string_outline(tf, Vector2(x, 78), st.title, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 20, tfs, outline, oc)
 		draw_string(tf, Vector2(x, 78), st.title, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 20, tfs, title_col)
-		var sf := st.font(500)
-		var sub_col := st.ui_text if st.ui_bg.get_luminance() > 0.5 == (st.sky_top.get_luminance() > 0.5) else st.ui_text
-		draw_string(sf, Vector2(x, 118), st.subtitle, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 20, int(24 * st.font_size_scale), Color(sub_col, 0.85))
-		# Номер и отметка «последняя»
-		var badge := "%d" % (index + 1)
-		draw_string(st.font(900), Vector2(size.x - 52, 50), badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(title_col, 0.45))
-		if last_played:
-			st.box(self, Rect2(x, 134, 150, 30), Color(st.ui_accent, 0.9), 15)
-			draw_string(Magnetism.font(700), Vector2(x + 14, 156), "ПОСЛЕДНЯЯ", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(0.05, 0.05, 0.1))
-		# Звёзды трассы
+		# Прогресс мира: 5 делений (пройденные уровни) и звёзды — вместо длинного описания
+		var seg_w := 42.0
+		for i in total:
+			var rr := Rect2(x + i * (seg_w + 6), 102, seg_w, 12)
+			st.box(self, rr, Color(st.ui_accent, 0.95) if i < done else Color(0, 0, 0, 0.35), 6)
+		draw_string(st.font(800), Vector2(x + total * (seg_w + 6) + 8, 116), "%d/%d" % [done, total],
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(title_col, 0.9))
 		if stars.y > 0:
-			UIKit.draw_icon(self, "star", Rect2(size.x - 128, size.y - 50, 32, 32), Color("ffd34d"))
-			draw_string(st.font(800), Vector2(size.x - 90, size.y - 25), "%d/%d" % [stars.x, stars.y],
-					HORIZONTAL_ALIGNMENT_LEFT, -1, 24, title_col)
-		# Рамка
+			UIKit.draw_icon(self, "star", Rect2(x, 126, 30, 30), Color("ffd34d"))
+			draw_string(st.font(800), Vector2(x + 36, 150), "%d/%d" % [stars.x, stars.y],
+					HORIZONTAL_ALIGNMENT_LEFT, -1, 22, title_col)
+		if last_played and not locked:
+			st.box(self, Rect2(x + 130, 128, 150, 28), Color(st.ui_accent, 0.9), 14)
+			draw_string(Magnetism.font(700), Vector2(x + 144, 149), "ПОСЛЕДНИЙ", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(0.05, 0.05, 0.1))
+		# Номер мира
+		draw_string(st.font(900), Vector2(size.x - 52, 50), "%d" % (index + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(title_col, 0.45))
+		_frame()
+
+	## Закрытый мир: тёмная вуаль, большой замок, название и условие открытия в две строки.
+	func _draw_locked(st: TrackStyle, r: Rect2, x: float, tf: Font) -> void:
+		var veil := StyleBoxFlat.new()
+		veil.bg_color = Color(0.02, 0.02, 0.05, 0.72)
+		veil.set_corner_radius_all(26)
+		veil.anti_aliasing = true
+		draw_style_box(veil, r)
+		var lc := Vector2(size.x - 80, size.y * 0.5)
+		draw_circle(lc, 40, Color(1, 1, 1, 0.12))
+		UIKit.draw_icon(self, "lock", Rect2(lc - Vector2(28, 28), Vector2(56, 56)), Color(1, 1, 1, 0.9))
+		var w := size.x - x - 140
+		var fs := int(34 * st.font_size_scale)
+		while fs > 22 and tf.get_string_size(st.title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w:
+			fs -= 2
+		draw_string(tf, Vector2(x, 72), st.title, HORIZONTAL_ALIGNMENT_LEFT, w, fs, Color(1, 1, 1, 0.6))
+		var lines := lock_hint.split("\n")
+		var hf := Magnetism.font(600)
+		for i in lines.size():
+			var hs := 21
+			while hs > 15 and hf.get_string_size(lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, hs).x > w + 30:
+				hs -= 1
+			draw_string(hf, Vector2(x, 114 + i * 28), lines[i], HORIZONTAL_ALIGNMENT_LEFT, w + 30, hs, Color(1, 1, 1, 0.82))
+		draw_string(st.font(900), Vector2(size.x - 52, 50), "%d" % (index + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(1, 1, 1, 0.3))
+		_frame()
+
+	## Нижнее затемнение карточки по форме скруглённого прямоугольника (без торчащих углов).
+	func _bottom_fade(c: Color, rad: float) -> void:
+		var w := size.x
+		var h := size.y
+		var pts := PackedVector2Array([Vector2(0, h * 0.5), Vector2(w, h * 0.5)])
+		for k in 7:
+			var a := PI * 0.5 * k / 6.0
+			pts.append(Vector2(w - rad, h - rad) + Vector2(cos(a), sin(a)) * rad)
+		for k in 7:
+			var a := PI * 0.5 + PI * 0.5 * k / 6.0
+			pts.append(Vector2(rad, h - rad) + Vector2(cos(a), sin(a)) * rad)
+		var cols := PackedColorArray()
+		for p in pts:
+			cols.append(Color(c, 0.8 * clampf((p.y - h * 0.5) / (h * 0.5), 0.0, 1.0)))
+		draw_polygon(pts, cols)
+
+	func _frame() -> void:
+		var st := style
+		var r := Rect2(Vector2.ZERO, size)
 		var sb := StyleBoxFlat.new()
 		sb.draw_center = false
 		sb.set_corner_radius_all(26)
 		sb.set_border_width_all(3)
-		sb.border_color = Color(st.ui_accent, 0.9) if is_hovered() else Color(st.ui_border, 0.9 if st.ui_border_width > 2 else 0.55)
+		sb.border_color = Color(1, 1, 1, 0.15) if locked else (Color(st.ui_accent, 0.9) if is_hovered() else Color(st.ui_border, 0.9 if st.ui_border_width > 2 else 0.55))
 		sb.anti_aliasing = true
 		draw_style_box(sb, r)
 
@@ -117,6 +170,13 @@ func _ready() -> void:
 	var coins := UIKit.CoinCounter.new(30)
 	coins.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(coins)
+	var ach := UIKit.icon_button("crown", 76)
+	ach.pressed.connect(func() -> void:
+		AudioManager.play("ui_open", -6.0)
+		add_child(AchievementsPanel.new()))
+	top.add_child(ach)
+	if "--qa-achievements" in OS.get_cmdline_user_args():   # QA-снимок панели достижений
+		add_child.call_deferred(AchievementsPanel.new())
 	var skins := UIKit.icon_button("ball", 76)
 	skins.pressed.connect(GameManager.open_skins)
 	top.add_child(skins)
@@ -152,9 +212,15 @@ func _ready() -> void:
 	var styles := TrackStyles.all()
 	for i in styles.size():
 		var card := TrackCard.new(styles[i], i)
-		card.last_played = styles[i].id == GameManager.style_id
-		card.stars = GameManager.style_stars(styles[i].id)
-		card.pressed.connect(_on_card_pressed.bind(styles[i].id))
+		var sid := styles[i].id
+		card.last_played = sid == GameManager.style_id
+		card.stars = GameManager.style_stars(sid)
+		card.done = GameManager.style_completed(sid)
+		card.total = GameManager.level_count(sid)
+		card.locked = not GameManager.is_world_unlocked(sid)
+		if card.locked and i > 0:
+			card.lock_hint = "Пройди %d уровня\nмира «%s»" % [GameManager.WORLD_UNLOCK_LEVELS, styles[i - 1].title]
+		card.pressed.connect(_on_card_pressed.bind(sid, card))
 		list.add_child(card)
 		_cards.append(card)
 		# Карточки выезжают по очереди
@@ -177,7 +243,16 @@ func _process(delta: float) -> void:
 	_title.pivot_offset = _title.size * 0.5
 
 
-func _on_card_pressed(id: String) -> void:
+func _on_card_pressed(id: String, card: TrackCard) -> void:
+	if card.locked:
+		# Закрытый мир: покачать карточку и напомнить условие
+		AudioManager.play("combo_break", -6.0)
+		var tw0 := card.create_tween()
+		var x0 := card.position.x
+		for k in 4:
+			tw0.tween_property(card, "position:x", x0 + (12.0 if k % 2 == 0 else -12.0), 0.05)
+		tw0.tween_property(card, "position:x", x0, 0.05)
+		return
 	AudioManager.play("ui_tap")
 	AudioManager.play("switch_n", -6.0)
 	for c in _cards:

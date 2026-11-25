@@ -1,7 +1,7 @@
 {
   "version": 2,
   "level_id": "artdeco_01",
-  "title": "Золотой век",
+  "title": "Первый такт",
   "style": "artdeco",
   "player": {
     "start": [
@@ -12,7 +12,7 @@
       0,
       -1
     ],
-    "speed": 330,
+    "speed": 300,
     "starting_polarity": "N"
   },
   "blocks": [
@@ -20,25 +20,22 @@
       "block": "start_runway"
     },
     {
-      "block": "pendulum_hall"
+      "block": "artdeco_intro"
+    },
+    {
+      "block": "safe_zone",
+      "params": {
+        "bonus": "slowmo"
+      }
+    },
+    {
+      "block": "spikes_alternate"
     },
     {
       "block": "coin_arc_bonus",
       "params": {
-        "bonus": "double"
+        "bonus": "health"
       }
-    },
-    {
-      "block": "rhythm_gates"
-    },
-    {
-      "block": "clockwork"
-    },
-    {
-      "block": "gear_works"
-    },
-    {
-      "block": "orb_gate"
     }
   ]
 }

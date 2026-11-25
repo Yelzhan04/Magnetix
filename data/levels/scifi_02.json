@@ -1,7 +1,7 @@
 {
   "version": 2,
   "level_id": "scifi_02",
-  "title": "Гравитационный разлом",
+  "title": "Невесомость",
   "style": "scifi",
   "player": {
     "start": [
@@ -12,7 +12,7 @@
       0,
       -1
     ],
-    "speed": 350,
+    "speed": 320,
     "starting_polarity": "N"
   },
   "blocks": [
@@ -20,36 +20,22 @@
       "block": "start_runway"
     },
     {
-      "block": "gravity_flip"
+      "block": "gravity_drift"
     },
     {
-      "block": "crumble_run"
+      "block": "risk_reward"
     },
     {
-      "block": "portal_skip",
-      "mirror": true
+      "block": "zero_g"
     },
     {
-      "block": "event_zone",
-      "events": [
-        {
-          "type": "gravity_collapse",
-          "from": 150,
-          "to": 1850
-        }
-      ]
-    },
-    {
-      "block": "gravity_mixed"
-    },
-    {
-      "block": "coin_arc_bonus",
+      "block": "safe_zone",
       "params": {
-        "bonus": "phase"
+        "bonus": "shield"
       }
     },
     {
-      "block": "blade_garden"
+      "block": "portal_skip"
     },
     {
       "block": "orb_gate"

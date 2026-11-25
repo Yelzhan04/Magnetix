@@ -11,6 +11,7 @@ var _fail := 0
 
 func _ready() -> void:
 	SaveManager.use_files("test_save")
+	await _run("все скрипты компилируются (меню, магазин, UI)", _test_scripts_compile)
 	await _run("сохранение и загрузка", _test_save_load)
 	await _run("повреждённый файл → резервная копия", _test_save_corrupt)
 	await _run("награда за забег начисляется один раз", _test_no_double_reward)
@@ -50,6 +51,26 @@ func _check(errors: Array[String], ok: bool, what: String) -> void:
 func _fresh_save() -> void:
 	SaveManager.data = SaveManager.defaults()
 	SaveManager.save_game()
+
+
+# --- Скрипты ---------------------------------------------------------------------------
+
+## Каждый .gd в scripts/ загружается без ошибок разбора: ловит ошибки в экранах,
+## которые остальные тесты и бот не открывают (меню, магазин, панели).
+func _test_scripts_compile(e: Array[String]) -> void:
+	var stack: Array[String] = ["res://scripts"]
+	var n := 0
+	while not stack.is_empty():
+		var dir: String = stack.pop_back()
+		for sub in DirAccess.get_directories_at(dir):
+			stack.append(dir.path_join(sub))
+		for f in DirAccess.get_files_at(dir):
+			if not f.ends_with(".gd"):
+				continue
+			n += 1
+			var scr := load(dir.path_join(f)) as GDScript
+			_check(e, scr != null and scr.can_instantiate(), "не компилируется: " + dir.path_join(f))
+	_check(e, n > 40, "найдено слишком мало скриптов: %d" % n)
 
 
 # --- Сохранения ------------------------------------------------------------------------
@@ -100,15 +121,24 @@ func _test_no_double_reward(e: Array[String]) -> void:
 	var first := SaveManager.commit_run("run-A", "test_level", res)
 	var second := SaveManager.commit_run("run-A", "test_level", res)
 	_check(e, first and not second, "повторное начисление по тому же жетону не отклонено")
-	_check(e, SaveManager.coins() == 40, "монет %d вместо 40" % SaveManager.coins())
+	var b1 := int(res.get("bonus_coins", -1))
+	_check(e, int(res.get("bonuses", {}).get("first_clear", 0)) == SaveManager.FIRST_CLEAR_BONUS, "нет бонуса за первое прохождение")
+	_check(e, SaveManager.coins() == 40 + b1, "монет %d вместо %d" % [SaveManager.coins(), 40 + b1])
 	_check(e, SaveManager.level_stars("test_level") == 2, "звёзды не записаны")
 	res["stars"] = 1
 	SaveManager.commit_run("run-B", "test_level", res)
 	_check(e, SaveManager.level_stars("test_level") == 2, "лучший результат по звёздам перезаписан худшим")
-	_check(e, SaveManager.coins() == 80, "второй честный забег не начислен")
+	_check(e, int(res.get("bonus_coins", -1)) == 0, "бонус за худший результат")
+	_check(e, SaveManager.coins() == 80 + b1, "второй честный забег не начислен")
+	res["stars"] = 3
+	res["score"] = 1500
+	SaveManager.commit_run("run-C", "test_level", res)
+	_check(e, int(res.get("bonuses", {}).get("stars_up", 0)) == SaveManager.STAR_UP_BONUS and res.get("bonuses", {}).has("record"), "нет бонуса за улучшение результата")
+	var total := SaveManager.coins()
 	_check(e, not SaveManager.commit_run("", "test_level", res), "пустой жетон принят")
 	SaveManager.load_game()
-	_check(e, SaveManager.coins() == 80, "после перезагрузки монет %d вместо 80" % SaveManager.coins())
+	_check(e, SaveManager.coins() == total, "после перезагрузки монет %d вместо %d" % [SaveManager.coins(), total])
+	_check(e, SaveManager.data.get("achievements", {}).has("first_win"), "достижение «Первая победа» не открыто")
 	_check(e, not SaveManager.commit_run("run-A", "test_level", res), "после перезагрузки жетон забыт — двойное начисление")
 
 
@@ -373,4 +403,5 @@ func _test_unlock(e: Array[String]) -> void:
 	_check(e, not GameManager.is_unlocked("scifi", 1), "второй уровень открыт без прохождения первого")
 	SaveManager.commit_run("unlock-1", GameManager.level_info("scifi", 0)["id"], {"stars": 1, "coins": 0})
 	_check(e, GameManager.is_unlocked("scifi", 1), "второй уровень не открылся после первого")
-	_check(e, GameManager.style_stars("scifi") == Vector2i(1, 6), "звёзды трассы посчитаны неверно")
+	_check(e, GameManager.levels_of("scifi").size() == 5, "в мире не 5 уровней")
+	_check(e, GameManager.style_stars("scifi") == Vector2i(1, GameManager.levels_of("scifi").size() * 3), "звёзды трассы посчитаны неверно")

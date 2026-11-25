@@ -68,6 +68,8 @@ func add_score(pts: int) -> void:
 func break_combo() -> void:
 	if count == 0:
 		return
+	if count >= 5:
+		AudioManager.play("combo_break", -8.0)
 	count = 0
 	mult = 1
 	combo_changed.emit(0, 1)

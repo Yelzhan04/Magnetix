@@ -1,0 +1,68 @@
+{
+  "version": 2,
+  "level_id": "brick_04",
+  "title": "Перегрузка цеха",
+  "style": "brick",
+  "player": {
+    "start": [
+      360,
+      0
+    ],
+    "forward": [
+      0,
+      -1
+    ],
+    "speed": 350,
+    "starting_polarity": "N"
+  },
+  "blocks": [
+    {
+      "block": "start_runway"
+    },
+    {
+      "block": "demolition"
+    },
+    {
+      "block": "press_line",
+      "mirror": true
+    },
+    {
+      "block": "crane_yard",
+      "mirror": true
+    },
+    {
+      "block": "risk_reward",
+      "mirror": true
+    },
+    {
+      "block": "event_zone",
+      "events": [
+        {
+          "type": "factory_overload",
+          "from": 150,
+          "to": 1850
+        }
+      ]
+    },
+    {
+      "block": "cargo_drop",
+      "mirror": true
+    },
+    {
+      "block": "coin_arc_bonus",
+      "params": {
+        "bonus": "shield"
+      }
+    },
+    {
+      "block": "conveyor_line",
+      "mirror": true
+    },
+    {
+      "block": "trap_spikes"
+    },
+    {
+      "block": "crusher_alley"
+    }
+  ]
+}

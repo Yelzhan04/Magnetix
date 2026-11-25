@@ -1,0 +1,47 @@
+{
+  "version": 2,
+  "level_id": "artdeco_03",
+  "title": "Золотой век",
+  "style": "artdeco",
+  "player": {
+    "start": [
+      360,
+      0
+    ],
+    "forward": [
+      0,
+      -1
+    ],
+    "speed": 330,
+    "starting_polarity": "N"
+  },
+  "blocks": [
+    {
+      "block": "start_runway"
+    },
+    {
+      "block": "pendulum_hall"
+    },
+    {
+      "block": "coin_arc_bonus",
+      "params": {
+        "bonus": "double"
+      }
+    },
+    {
+      "block": "secret_route"
+    },
+    {
+      "block": "rhythm_gates"
+    },
+    {
+      "block": "clockwork"
+    },
+    {
+      "block": "gear_works"
+    },
+    {
+      "block": "orb_gate"
+    }
+  ]
+}

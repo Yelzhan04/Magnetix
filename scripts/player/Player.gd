@@ -243,6 +243,8 @@ func switch_polarity() -> bool:
 	_in_contact = false
 	_apply_color(false)
 	AudioManager.play("switch_n" if pole == Magnetism.Pole.BLUE else "switch_s", -2.0)
+	# Отталкивание от прилипшей стены / притяжение к стене нового цвета
+	AudioManager.play("repel" if push != Vector2.ZERO else "attract", -9.0 if push != Vector2.ZERO else -12.0)
 	AudioManager.play("whoosh", -10.0, 1.0, 0.1)
 	AudioManager.vibrate(12)
 	if view:

@@ -19,6 +19,7 @@ static func build(th: Theme3D, parent: Node3D, y0: float, y1: float) -> void:
 	while y < y1:
 		var root := Node3D.new()
 		root.name = "Decor%d" % idx
+		root.set_meta("kind", "Decor")
 		parent.add_child(root)
 		_chunk(th, root, y, minf(y + CHUNK, y1), hq, idx)
 		y += CHUNK

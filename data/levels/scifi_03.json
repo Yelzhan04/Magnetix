@@ -1,0 +1,57 @@
+{
+  "version": 2,
+  "level_id": "scifi_03",
+  "title": "Туманность",
+  "style": "scifi",
+  "player": {
+    "start": [
+      360,
+      0
+    ],
+    "forward": [
+      0,
+      -1
+    ],
+    "speed": 330,
+    "starting_polarity": "N"
+  },
+  "blocks": [
+    {
+      "block": "start_runway"
+    },
+    {
+      "block": "gravity_drift"
+    },
+    {
+      "block": "portal_skip"
+    },
+    {
+      "block": "secret_route"
+    },
+    {
+      "block": "coin_arc_bonus",
+      "params": {
+        "bonus": "magnet"
+      }
+    },
+    {
+      "block": "zero_g"
+    },
+    {
+      "block": "gravity_tunnel"
+    },
+    {
+      "block": "event_zone",
+      "events": [
+        {
+          "type": "magnetic_chaos",
+          "from": 150,
+          "to": 1850
+        }
+      ]
+    },
+    {
+      "block": "laser_gate"
+    }
+  ]
+}

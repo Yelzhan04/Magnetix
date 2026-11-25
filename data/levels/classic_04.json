@@ -1,0 +1,66 @@
+{
+  "version": 2,
+  "level_id": "classic_04",
+  "title": "Перегрузка",
+  "style": "classic",
+  "player": {
+    "start": [
+      360,
+      0
+    ],
+    "forward": [
+      0,
+      -1
+    ],
+    "speed": 345,
+    "starting_polarity": "N"
+  },
+  "blocks": [
+    {
+      "block": "start_runway"
+    },
+    {
+      "block": "overload_alternate"
+    },
+    {
+      "block": "turret_alley"
+    },
+    {
+      "block": "coin_arc_bonus",
+      "params": {
+        "bonus": "shield"
+      }
+    },
+    {
+      "block": "risk_reward",
+      "mirror": true
+    },
+    {
+      "block": "overload_wave"
+    },
+    {
+      "block": "event_zone",
+      "events": [
+        {
+          "type": "electric_storm",
+          "from": 150,
+          "to": 1850
+        }
+      ]
+    },
+    {
+      "block": "electric_fence"
+    },
+    {
+      "block": "crusher_alley"
+    },
+    {
+      "block": "mine_field",
+      "mirror": true
+    },
+    {
+      "block": "orb_gate",
+      "swap": true
+    }
+  ]
+}

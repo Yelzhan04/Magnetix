@@ -1,0 +1,123 @@
+{
+  "_comment": "Классика, испытание: стены бьют попеременно и быстрее, между ними мины и турель. Переключайся в ритм.",
+  "length": 1800,
+  "walls": [
+    {
+      "side": "L",
+      "type": "blue",
+      "from": 0,
+      "to": 1800
+    },
+    {
+      "side": "R",
+      "type": "red",
+      "from": 0,
+      "to": 1800
+    }
+  ],
+  "objects": [
+    {
+      "type": "panel",
+      "side": "L",
+      "pos": [
+        0,
+        380
+      ],
+      "length": 360,
+      "off": 1.1,
+      "warn": 0.7,
+      "on": 0.9
+    },
+    {
+      "type": "panel",
+      "side": "R",
+      "pos": [
+        0,
+        760
+      ],
+      "length": 360,
+      "off": 1.1,
+      "warn": 0.7,
+      "on": 0.9,
+      "phase": 1.35
+    },
+    {
+      "type": "mine",
+      "pos": [
+        64,
+        1060
+      ]
+    },
+    {
+      "type": "turret",
+      "side": "R",
+      "pos": [
+        0,
+        1260
+      ],
+      "off": 1.4,
+      "warn": 0.7,
+      "on": 0.9,
+      "phase": 0.6
+    },
+    {
+      "type": "panel",
+      "side": "L",
+      "pos": [
+        0,
+        1520
+      ],
+      "length": 320,
+      "off": 1.1,
+      "warn": 0.7,
+      "on": 0.9,
+      "phase": 0.5
+    },
+    {
+      "type": "coins",
+      "shape": "line",
+      "from": [
+        656,
+        300
+      ],
+      "to": [
+        656,
+        460
+      ],
+      "count": 3
+    },
+    {
+      "type": "coins",
+      "shape": "line",
+      "from": [
+        64,
+        680
+      ],
+      "to": [
+        64,
+        840
+      ],
+      "count": 3
+    },
+    {
+      "type": "coins",
+      "shape": "line",
+      "from": [
+        656,
+        1000
+      ],
+      "to": [
+        656,
+        1120
+      ],
+      "count": 2
+    },
+    {
+      "type": "crystal",
+      "pos": [
+        360,
+        1700
+      ]
+    }
+  ]
+}

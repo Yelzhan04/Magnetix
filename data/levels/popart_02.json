@@ -1,7 +1,7 @@
 {
   "version": 2,
   "level_id": "popart_02",
-  "title": "Комикс-хаос",
+  "title": "Батутный рай",
   "style": "popart",
   "player": {
     "start": [
@@ -12,7 +12,7 @@
       0,
       -1
     ],
-    "speed": 350,
+    "speed": 320,
     "starting_polarity": "N"
   },
   "blocks": [
@@ -20,45 +20,25 @@
       "block": "start_runway"
     },
     {
-      "block": "bounce_course",
-      "mirror": true
+      "block": "crate_alley"
     },
     {
-      "block": "tnt_chain",
-      "mirror": true
+      "block": "bounce_course"
     },
     {
-      "block": "moving_platforms"
+      "block": "risk_reward"
     },
     {
-      "block": "event_zone",
-      "events": [
-        {
-          "type": "coin_rush",
-          "from": 150,
-          "to": 1850
-        }
-      ]
-    },
-    {
-      "block": "color_gates",
-      "swap": true
-    },
-    {
-      "block": "coin_arc_bonus",
+      "block": "safe_zone",
       "params": {
-        "bonus": "pulse"
+        "bonus": "shield"
       }
     },
     {
-      "block": "trap_spikes"
+      "block": "color_gates"
     },
     {
-      "block": "crate_alley",
-      "mirror": true
-    },
-    {
-      "block": "spike_wall_squeeze"
+      "block": "orb_gate"
     }
   ]
 }

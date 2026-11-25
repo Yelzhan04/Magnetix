@@ -1,64 +1,139 @@
 {
-  "_comment": "Уровни каждой из пяти трасс по порядку. id — ключ прогресса в сохранении.",
+  "_comment": "Уровни каждого мира по порядку (обучение: 1 знакомство, 2 одна механика, 3 механика + препятствия, 4 сочетания, 5 испытание). id — ключ прогресса в сохранении.",
   "styles": {
     "classic": [
       {
         "id": "classic_01",
         "file": "classic_01.json",
-        "title": "Неоновый старт"
+        "title": "Первый разряд"
       },
       {
         "id": "classic_02",
         "file": "classic_02.json",
+        "title": "Под напряжением"
+      },
+      {
+        "id": "classic_03",
+        "file": "classic_03.json",
+        "title": "Лазерный рубеж"
+      },
+      {
+        "id": "classic_04",
+        "file": "classic_04.json",
         "title": "Перегрузка"
+      },
+      {
+        "id": "classic_05",
+        "file": "classic_05.json",
+        "title": "Электрошторм"
       }
     ],
     "scifi": [
       {
         "id": "scifi_01",
         "file": "scifi_01.json",
-        "title": "Туманность"
+        "title": "Первый полёт"
       },
       {
         "id": "scifi_02",
         "file": "scifi_02.json",
+        "title": "Невесомость"
+      },
+      {
+        "id": "scifi_03",
+        "file": "scifi_03.json",
+        "title": "Туманность"
+      },
+      {
+        "id": "scifi_04",
+        "file": "scifi_04.json",
         "title": "Гравитационный разлом"
+      },
+      {
+        "id": "scifi_05",
+        "file": "scifi_05.json",
+        "title": "Гравитационный коллапс"
       }
     ],
     "popart": [
       {
         "id": "popart_01",
         "file": "popart_01.json",
-        "title": "Бум! Бах!"
+        "title": "Первый БУМ"
       },
       {
         "id": "popart_02",
         "file": "popart_02.json",
+        "title": "Батутный рай"
+      },
+      {
+        "id": "popart_03",
+        "file": "popart_03.json",
+        "title": "Бум! Бах!"
+      },
+      {
+        "id": "popart_04",
+        "file": "popart_04.json",
         "title": "Комикс-хаос"
+      },
+      {
+        "id": "popart_05",
+        "file": "popart_05.json",
+        "title": "Финал комикса"
       }
     ],
     "artdeco": [
       {
         "id": "artdeco_01",
         "file": "artdeco_01.json",
-        "title": "Золотой век"
+        "title": "Первый такт"
       },
       {
         "id": "artdeco_02",
         "file": "artdeco_02.json",
+        "title": "Маятники"
+      },
+      {
+        "id": "artdeco_03",
+        "file": "artdeco_03.json",
+        "title": "Золотой век"
+      },
+      {
+        "id": "artdeco_04",
+        "file": "artdeco_04.json",
         "title": "Полночный экспресс"
+      },
+      {
+        "id": "artdeco_05",
+        "file": "artdeco_05.json",
+        "title": "Полночь"
       }
     ],
     "brick": [
       {
         "id": "brick_01",
         "file": "brick_01.json",
-        "title": "Ночная смена"
+        "title": "Первая смена"
       },
       {
         "id": "brick_02",
         "file": "brick_02.json",
+        "title": "Конвейер"
+      },
+      {
+        "id": "brick_03",
+        "file": "brick_03.json",
+        "title": "Ночная смена"
+      },
+      {
+        "id": "brick_04",
+        "file": "brick_04.json",
         "title": "Перегрузка цеха"
+      },
+      {
+        "id": "brick_05",
+        "file": "brick_05.json",
+        "title": "Аврал"
       }
     ]
   }

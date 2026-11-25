@@ -70,6 +70,23 @@ static func burst(pos: Vector3, color: Color, amount: int = 24, speed: float = 3
 	return p
 
 
+## Материалы эффектов для прогрева шейдеров (Stage3D.warmup): те же настройки, что у
+## частиц, осколков и конфетти, — чтобы первый взрыв или победа не вызывали рывок.
+static func warm_materials(th: Theme3D) -> Array[Material]:
+	var out: Array[Material] = [th.mat_particle(true), th.mat_particle(false)]
+	var sh := StandardMaterial3D.new()
+	sh.vertex_color_use_as_albedo = true
+	sh.emission_enabled = true
+	sh.metallic = 0.5
+	sh.roughness = 0.3
+	out.append(sh)
+	var cf := StandardMaterial3D.new()
+	cf.emission_enabled = true
+	cf.cull_mode = BaseMaterial3D.CULL_DISABLED
+	out.append(cf)
+	return out
+
+
 ## Плоская ударная волна на полу/в плоскости трассы.
 static func shock(pos: Vector3, color: Color, radius: float = 1.4, life: float = 0.45, strength: float = 1.6,
 		reverse: bool = false) -> void:
@@ -100,6 +117,9 @@ static func shock(pos: Vector3, color: Color, radius: float = 1.4, life: float =
 static func flash(pos: Vector3, color: Color, energy: float = 4.0, light_range: float = 3.0, life: float = 0.3) -> void:
 	var root := _root()
 	if root == null:
+		return
+	if Stage3D.current and not Stage3D.current.real_lights:
+		Stage3D.current.floor_flash(pos, color, energy, light_range, life)
 		return
 	var l := OmniLight3D.new()
 	l.light_color = color

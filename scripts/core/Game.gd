@@ -100,6 +100,11 @@ func _ready() -> void:
 	stage.build_track(_start.y, level.finish.position.y)
 	stage.attach_player(player, Skins.by_id(SaveManager.current_skin()))
 	player.view.appear()
+	stage.warmup()
+	AudioManager.duck_music(false)
+	AudioManager.set_intensity(0.0)
+	AudioManager.set_danger(false)
+	AudioManager.play("respawn", -8.0)
 
 	_connect_game()
 	var title := str(level.data.get("title", GameManager.current_level_title))
@@ -177,6 +182,8 @@ func _physics_process(delta: float) -> void:
 		return
 	_time += delta
 	hud.set_progress((player.global_position - _start).dot(player.forward_dir) / _track_length)
+	if Engine.get_physics_frames() % 10 == 0:
+		_update_music()
 	hud.update_bonus_timers(powerups)
 	hud.combo_window = combo.window
 	var inv := player.field_invert or player.zone_invert
@@ -192,6 +199,16 @@ func _physics_process(delta: float) -> void:
 		elif float(_precise["t"]) <= 0.0:
 			combo.add("precise", player.global_position)
 			_precise = {}
+
+
+## Динамическая музыка: слой «напряжения» растёт с комбо и во время события мира,
+## на последнем сердце музыка глохнет (фильтр), чтобы опасность была слышна.
+func _update_music() -> void:
+	var k: float = [0.0, 0.35, 0.6, 1.0][combo.level()]
+	if not events.active_types().is_empty():
+		k = maxf(k, 0.85)
+	AudioManager.set_intensity(k)
+	AudioManager.set_danger(player.health.hp == 1 and player.health.max_hp > 1)
 
 
 ## Строка состояния: объявления событий, зоны гравитации/времени, конвейер.
@@ -371,10 +388,12 @@ func _on_player_died(reason: String) -> void:
 	powerups.stop_all()
 	_update_tint()
 	GameManager.on_player_died(reason)
-	SaveManager.record_attempt(true)
+	SaveManager.record_attempt(true, _stats())
 	camera.shake(1.0)
 	hud.damage_flash()
 	AudioManager.duck_music(true)
+	AudioManager.set_intensity(0.0)
+	AudioManager.set_danger(false)
 	_result = _stats()
 	if _autoplay:
 		print("AUTOPLAY: DIED reason=%s pos=%s time=%.2f switches=%d hp_lost=%d progress=%.2f" % [
@@ -410,13 +429,13 @@ func _on_finished() -> void:
 	res["progress"] = 1.0
 	_result = res
 	GameManager.on_level_finished()
-	SaveManager.record_attempt(false)
+	SaveManager.record_attempt(false, res)
 	res["committed"] = SaveManager.commit_run(GameManager.run_token, GameManager.current_level_id, res)
 	hud.set_progress(1.0)
 	camera.shake(0.4)
 	if perfect:
 		hud.banner("PERFECT RUN!", Color("29ffd1"), 1.2)
-	AudioManager.play("victory", -1.0)
+	AudioManager.victory_sting(perfect)
 	if _autoplay:
 		print("AUTOPLAY: FINISHED time=%.2f switches=%d hp=%d hp_lost=%d coins=%d/%d orbs=%d crystals=%d score=%d max_combo=%d near=%d precise=%d stars=%d committed=%s" % [
 			_time, player.switch_count, hp, player.health.hp_lost, collectibles.coins, collectibles.coins_total,
@@ -437,6 +456,7 @@ func _pause() -> void:
 		return
 	GameManager.set_paused(true)
 	AudioManager.duck_music(true)
+	AudioManager.play("pause", -4.0, 1.0, 0.0)
 	hud.show_pause()
 
 
@@ -446,6 +466,7 @@ func _resume() -> void:
 	hud.close_overlay()
 	GameManager.set_paused(false)
 	AudioManager.duck_music(false)
+	AudioManager.play("resume", -4.0, 1.0, 0.0)
 
 
 func _restart() -> void:

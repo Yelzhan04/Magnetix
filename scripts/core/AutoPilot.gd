@@ -46,6 +46,7 @@ var _max_nodes := 0
 var _dc_sum := 0
 var _dc_max := 0
 var _dc_n := 0
+var _dumps: Array[float] = []
 
 
 func _ready() -> void:
@@ -57,6 +58,9 @@ func _ready() -> void:
 			_shot_dir = a.trim_prefix("--shot-dir=")
 		elif a.begins_with("--pause-at="):
 			_pause_at = float(a.trim_prefix("--pause-at="))
+		elif a.begins_with("--dump-draw="):
+			for v in a.trim_prefix("--dump-draw=").split(","):
+				_dumps.append(float(v))
 	_log = "--bot-log" in OS.get_cmdline_user_args()
 	_collect = get_tree().get_first_node_in_group(&"collectibles") as CollectibleManager
 
@@ -71,6 +75,8 @@ func _process(delta: float) -> void:
 			_frames += 1
 			_frame_us += d
 			_worst_us = maxi(_worst_us, d)
+			if d > 120000 and "--spikes" in OS.get_cmdline_user_args():
+				print("AUTOPLAY: SPIKE t=%.2f ms=%d" % [_t, d / 1000])
 		_last_us = now
 		_max_nodes = maxi(_max_nodes, int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)))
 		var dc := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
@@ -78,6 +84,9 @@ func _process(delta: float) -> void:
 			_dc_sum += dc
 			_dc_max = maxi(_dc_max, dc)
 			_dc_n += 1
+	if not _dumps.is_empty() and _t >= _dumps[0]:
+		_dumps.pop_front()
+		_dump_draw()
 	if not _shots.is_empty() and _t >= _shots[0]:
 		var at: float = _shots.pop_front()
 		await RenderingServer.frame_post_draw
@@ -270,3 +279,85 @@ func perf_line() -> String:
 	return "frame_avg=%.2fms frame_worst=%.2fms bot_avg=%.2fms nodes_max=%d draw_calls_avg=%d draw_calls_max=%d" % [
 		(_frame_us - _bot_us) / n / 1000.0, _worst_us / 1000.0, _bot_us / n / 1000.0, _max_nodes,
 		_dc_sum / maxi(1, _dc_n), _dc_max]
+
+
+## QA: из чего складываются вызовы отрисовки (оценка по видимым в кадре объектам).
+func _dump_draw() -> void:
+	var st := Stage3D.current
+	if st == null:
+		return
+	var cam := st.camera
+	var planes := cam.get_frustum()
+	var groups := {}
+	var shadows := st.light.shadow_enabled
+	for root in [st.views, st.fx]:
+		for ch in root.get_children():
+			var key := String(ch.get_meta("kind", ch.name))
+			if key.begins_with("@") and key.get_slice("@", 1) != "Node3D":
+				key = key.get_slice("@", 1)
+			elif key.begins_with("@") or key == "":
+				var scr: Script = ch.get_script()
+				key = String(scr.get_global_name()) if scr and scr.get_global_name() != &"" else ch.get_class()
+			key = key.rstrip("0123456789")
+			var n := _count_draws(ch, planes, shadows)
+			if n > 0:
+				groups[key] = groups.get(key, 0) + n
+				if "--dump-detail" in OS.get_cmdline_user_args() and key in ["Node3D", "SurfaceView3D"]:
+					print("   %s %s n=%d kids=%s" % [key, ch.name, n, _kid_summary(ch)])
+	var keys := groups.keys()
+	keys.sort_custom(func(a, b): return groups[a] > groups[b])
+	var total := 0
+	var parts := []
+	for k in keys:
+		total += groups[k]
+		parts.append("%s=%d" % [k, groups[k]])
+	print("AUTOPLAY: DRAW t=%.1f est=%d real=%d :: %s" % [_t, total,
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), ", ".join(parts)])
+
+
+func _count_draws(n: Node, planes: Array[Plane], shadows: bool) -> int:
+	if n is Node3D and not (n as Node3D).visible:
+		return 0
+	var c := 0
+	if n is GeometryInstance3D:
+		var gi := n as GeometryInstance3D
+		var aabb := gi.global_transform * gi.get_aabb()
+		var inside := true
+		for pl in planes:
+			# все 8 углов за плоскостью → вне
+			var out := true
+			for i in 8:
+				if not pl.is_point_over(aabb.get_endpoint(i)):
+					out = false
+					break
+			if out:
+				inside = false
+				break
+		if inside:
+			var surf := 1
+			if n is MeshInstance3D and (n as MeshInstance3D).mesh:
+				surf = (n as MeshInstance3D).mesh.get_surface_count()
+			elif n is MultiMeshInstance3D and (n as MultiMeshInstance3D).multimesh:
+				surf = (n as MultiMeshInstance3D).multimesh.mesh.get_surface_count()
+			elif n is Label3D:
+				surf = 2 if (n as Label3D).outline_size > 0 else 1
+			var passes := 1
+			var mat := gi.material_override
+			if mat and mat.next_pass:
+				passes += 1
+			if shadows and gi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				passes += 1
+			c += surf * passes
+	for ch in n.get_children():
+		c += _count_draws(ch, planes, shadows)
+	return c
+
+
+func _kid_summary(n: Node) -> String:
+	var out := []
+	for c in n.get_children():
+		var m := ""
+		if c is MeshInstance3D and (c as MeshInstance3D).mesh:
+			m = (c as MeshInstance3D).mesh.get_class()
+		out.append("%s:%s%s" % [c.get_class(), m, "+" + str(c.get_child_count()) if c.get_child_count() > 0 else ""])
+	return ",".join(out)

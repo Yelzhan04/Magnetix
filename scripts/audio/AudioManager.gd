@@ -1,38 +1,79 @@
 extends Node
-## Autoload: звуки и музыка. Звуки — пул плееров, чтобы они не обрывали друг друга.
-## Две шины: Music и SFX — у каждой своя громкость в настройках (сохраняется в SaveManager).
-## Сейчас в assets/audio процедурные плейсхолдеры (gen_audio.py, gen_sfx2.py) —
+## Autoload: звук игры.
+## Шины: Master → Music / SFX / UI / Ambient, у каждой своя громкость (сохраняется в SaveManager).
+##
+## Музыка мира — AudioStreamSynchronized из двух петель одинаковой длины: основная
+## (music_<мир>.ogg) и слой «напряжения» (drive_<мир>.ogg). Громкость слоя меняется
+## в игре (set_intensity: комбо, события), поэтому музыка «разгоняется» без перезапуска.
+## Опасность (последнее сердце) — фильтр низких частот на шине Music (set_danger).
+## Смена мира — перекрёстное затухание двух плееров; повторный запуск того же мира
+## (быстрый рестарт) музыку не перезапускает. Фон мира (ambient/amb_<мир>.ogg) — своя шина.
+##
+## Звуки — пул плееров; один и тот же звук не чаще раза в MIN_GAP мс и не больше
+## MAX_VOICES копий одновременно (10 монет за кадр не «трещат»).
+## В assets/audio процедурные плейсхолдеры (gen_audio.py, gen_sfx2.py, gen_audio3.py) —
 ## дизайнер может заменить файлы с теми же именами.
 
 const SFX_DIR := "res://assets/audio/sfx/"
+const AMB_DIR := "res://assets/audio/ambient/"
 const SFX_NAMES := [
 	"switch_n", "switch_s", "whoosh", "land", "death", "finish", "ui_tap",
 	"coin", "orb", "crystal", "health", "shield", "shield_break", "damage", "heart_break",
 	"explosion", "victory", "game_over", "powerup", "star", "laser_warn", "laser_on", "zap",
 	"crusher", "blade", "gate_open", "crumble", "pulse", "speed", "slowmo", "phase", "magnet",
 	"combo", "near_miss", "alarm", "ui_open",
+	"attract", "repel", "respawn", "perfect", "combo_break", "pause", "resume",
 ]
-const POOL_SIZE := 14
+## Эти звуки идут в шину UI (своя громкость «Интерфейс»).
+const UI_SOUNDS := ["ui_tap", "ui_open", "pause", "resume", "star"]
+const POOL_SIZE := 16
+const UI_POOL := 4
+const MIN_GAP := {"coin": 45, "zap": 60, "crumble": 50, "explosion": 50, "land": 60}
+const MAX_VOICES := 3
 const MUSIC_BASE_DB := -7.0
+const AMB_BASE_DB := -14.0
+const BUSES := ["Music", "SFX", "UI", "Ambient"]
+## Громкости по умолчанию (0..1) и ключи настроек.
+const VOLUMES := {"Master": 1.0, "Music": 0.8, "SFX": 1.0, "UI": 0.8, "Ambient": 0.6}
+const SETTING_KEYS := {"Master": "master_volume", "Music": "music_volume", "SFX": "sfx_volume",
+		"UI": "ui_volume", "Ambient": "ambient_volume"}
 
 var sfx_enabled := true
 var music_enabled := true
 var music_volume := 0.8
 var sfx_volume := 1.0
+var volumes := VOLUMES.duplicate()
 
 var _sfx := {}
 var _pool: Array[AudioStreamPlayer] = []
+var _ui_pool: Array[AudioStreamPlayer] = []
 var _next := 0
-var _music: AudioStreamPlayer
+var _ui_next := 0
+var _music: Array[AudioStreamPlayer] = []
+var _cur := 0
 var _music_path := ""
+var _amb: AudioStreamPlayer
+var _amb_path := ""
 var _duck := 0.0
 var _last_played := {}
+var _intensity := 0.0
+var _intensity_target := 0.0
+var _danger := 0.0
+var _danger_target := 0.0
+var _lowpass: AudioEffectLowPassFilter
+var _lowpass_idx := -1
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_ensure_bus("Music")
-	_ensure_bus("SFX")
+	for b in BUSES:
+		_ensure_bus(b)
+	_lowpass = AudioEffectLowPassFilter.new()
+	_lowpass.cutoff_hz = 20000.0
+	var mi := AudioServer.get_bus_index("Music")
+	AudioServer.add_bus_effect(mi, _lowpass)
+	_lowpass_idx = AudioServer.get_bus_effect_count(mi) - 1
+	AudioServer.set_bus_effect_enabled(mi, _lowpass_idx, false)
 	for n in SFX_NAMES:
 		var path: String = SFX_DIR + n + ".wav"
 		if ResourceLoader.exists(path):
@@ -40,17 +81,25 @@ func _ready() -> void:
 		else:
 			push_warning("[Audio] нет звука %s" % path)
 	for i in POOL_SIZE:
-		var p := AudioStreamPlayer.new()
-		p.bus = &"SFX"
-		add_child(p)
-		_pool.append(p)
-	_music = AudioStreamPlayer.new()
-	_music.bus = &"Music"
-	_music.volume_db = MUSIC_BASE_DB
-	add_child(_music)
-	set_music_volume(float(SaveManager.get_setting("music_volume", 0.8)), false)
-	set_sfx_volume(float(SaveManager.get_setting("sfx_volume", 1.0)), false)
+		_pool.append(_player(&"SFX"))
+	for i in UI_POOL:
+		_ui_pool.append(_player(&"UI"))
+	for i in 2:
+		var m := _player(&"Music")
+		m.volume_db = -60.0
+		_music.append(m)
+	_amb = _player(&"Ambient")
+	_amb.volume_db = -60.0
+	for bus in VOLUMES:
+		set_volume(bus, float(SaveManager.get_setting(SETTING_KEYS[bus], VOLUMES[bus])), false)
 	play_music(TrackStyles.current().music_path)
+
+
+func _player(bus: StringName) -> AudioStreamPlayer:
+	var p := AudioStreamPlayer.new()
+	p.bus = bus
+	add_child(p)
+	return p
 
 
 func _ensure_bus(bus_name: String) -> void:
@@ -62,63 +111,167 @@ func _ensure_bus(bus_name: String) -> void:
 	AudioServer.set_bus_send(i, &"Master")
 
 
-## Громкость музыки 0..1 (0 — выключена).
-func set_music_volume(v: float, save: bool = true) -> void:
-	music_volume = clampf(v, 0.0, 1.0)
-	music_enabled = music_volume > 0.001
-	var i := AudioServer.get_bus_index("Music")
-	AudioServer.set_bus_mute(i, not music_enabled)
-	AudioServer.set_bus_volume_db(i, linear_to_db(maxf(music_volume, 0.001)))
-	if music_enabled and _music and not _music.playing and _music.stream:
-		_music.play()
-	if save:
-		SaveManager.set_setting("music_volume", music_volume)
+# --- Громкость ------------------------------------------------------------------------------
 
-
-## Громкость звуков 0..1 (0 — выключены).
-func set_sfx_volume(v: float, save: bool = true) -> void:
-	sfx_volume = clampf(v, 0.0, 1.0)
-	sfx_enabled = sfx_volume > 0.001
-	var i := AudioServer.get_bus_index("SFX")
-	AudioServer.set_bus_mute(i, not sfx_enabled)
-	AudioServer.set_bus_volume_db(i, linear_to_db(maxf(sfx_volume, 0.001)))
-	if save:
-		SaveManager.set_setting("sfx_volume", sfx_volume)
-
-
-## Сменить музыкальную петлю (у каждого стиля трассы своя) с плавным переходом.
-func play_music(path: String) -> void:
-	if path == _music_path and _music.playing:
+## Громкость шины 0..1 (0 — выключена). bus: Master / Music / SFX / UI / Ambient.
+func set_volume(bus: String, v: float, save: bool = true) -> void:
+	v = clampf(v, 0.0, 1.0)
+	volumes[bus] = v
+	var i := AudioServer.get_bus_index(bus)
+	if i < 0:
 		return
-	_music_path = path
-	var stream := load(path) as AudioStreamOggVorbis
-	if stream == null:
+	AudioServer.set_bus_mute(i, v <= 0.001)
+	AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 0.001)))
+	match bus:
+		"Music":
+			music_volume = v
+			music_enabled = v > 0.001
+		"SFX":
+			sfx_volume = v
+			sfx_enabled = v > 0.001
+	if save:
+		SaveManager.set_setting(SETTING_KEYS[bus], v)
+
+
+func get_volume(bus: String) -> float:
+	return float(volumes.get(bus, 1.0))
+
+
+## Старые вызовы (настройки v6).
+func set_music_volume(v: float, save: bool = true) -> void:
+	set_volume("Music", v, save)
+
+
+func set_sfx_volume(v: float, save: bool = true) -> void:
+	set_volume("SFX", v, save)
+
+
+# --- Музыка и фон -----------------------------------------------------------------------------
+
+## Музыка мира по пути основной петли (music_<мир>.ogg). Тот же мир — без перезапуска.
+func play_music(path: String) -> void:
+	if path == _music_path and _music[_cur].playing:
+		return
+	var base := load(path) as AudioStreamOggVorbis
+	if base == null:
 		push_warning("[Audio] нет музыки: %s" % path)
 		return
-	stream = stream.duplicate()
-	stream.loop = true
-	if _music.playing:
-		var tw := create_tween()
-		tw.tween_property(_music, "volume_db", -40.0, 0.35)
-		await tw.finished
-	_music.stream = stream
-	_music.volume_db = -30.0
-	_music.play()
-	create_tween().tween_property(_music, "volume_db", MUSIC_BASE_DB - _duck, 0.5)
+	_music_path = path
+	var world := path.get_file().get_basename().trim_prefix("music_")
+	var stream: AudioStream = _with_loop(base)
+	var drive_path := path.get_base_dir().path_join("drive_%s.ogg" % world)
+	if ResourceLoader.exists(drive_path):
+		var sync := AudioStreamSynchronized.new()
+		sync.stream_count = 2
+		sync.set_sync_stream(0, stream)
+		sync.set_sync_stream(1, _with_loop(load(drive_path)))
+		sync.set_sync_stream_volume(1, linear_to_db(maxf(_intensity, 0.001)))
+		stream = sync
+	# Перекрёстное затухание: старый плеер гаснет, новый разгорается
+	var old := _music[_cur]
+	_cur = 1 - _cur
+	var nw := _music[_cur]
+	nw.stream = stream
+	nw.volume_db = -40.0
+	nw.play()
+	var tw := create_tween().set_parallel()
+	tw.tween_property(nw, "volume_db", MUSIC_BASE_DB - _duck, 0.8)
+	if old.playing:
+		tw.tween_property(old, "volume_db", -60.0, 0.8)
+		tw.chain().tween_callback(old.stop)
+	_play_ambient(AMB_DIR + "amb_%s.ogg" % world)
 
+
+func _with_loop(s: AudioStream) -> AudioStream:
+	if s is AudioStreamOggVorbis:
+		var d := (s as AudioStreamOggVorbis).duplicate() as AudioStreamOggVorbis
+		d.loop = true
+		return d
+	return s
+
+
+func _play_ambient(path: String) -> void:
+	if path == _amb_path and _amb.playing:
+		return
+	_amb_path = path
+	if not ResourceLoader.exists(path):
+		_amb.stop()
+		return
+	var tw := create_tween()
+	if _amb.playing:
+		tw.tween_property(_amb, "volume_db", -60.0, 0.5)
+	tw.tween_callback(func() -> void:
+		_amb.stream = _with_loop(load(path))
+		_amb.play())
+	tw.tween_property(_amb, "volume_db", AMB_BASE_DB, 1.0)
+
+
+## Напряжение музыки 0..1: громкость слоя drive (комбо, события). Меняется плавно.
+func set_intensity(k: float) -> void:
+	_intensity_target = clampf(k, 0.0, 1.0)
+
+
+## Опасность (последнее сердце): музыка «глохнет» фильтром, звуки остаются чёткими.
+func set_danger(on: bool) -> void:
+	_danger_target = 1.0 if on else 0.0
+
+
+## Победа: музыка затихает под фанфару и через пару секунд возвращается.
+func victory_sting(perfect: bool) -> void:
+	set_intensity(0.0)
+	set_danger(false)
+	play("victory", -1.0)
+	if perfect:
+		get_tree().create_timer(0.55, true, false, true).timeout.connect(func() -> void: play("perfect", -3.0))
+	var m := _music[_cur]
+	var tw := create_tween()
+	tw.tween_property(m, "volume_db", MUSIC_BASE_DB - 14.0, 0.2)
+	tw.tween_interval(2.2)
+	tw.tween_property(m, "volume_db", MUSIC_BASE_DB - _duck, 1.2)
+
+
+func _process(delta: float) -> void:
+	if not is_equal_approx(_intensity, _intensity_target):
+		_intensity = move_toward(_intensity, _intensity_target, delta * (1.2 if _intensity_target > _intensity else 0.5))
+		var s := _music[_cur].stream as AudioStreamSynchronized
+		if s:
+			s.set_sync_stream_volume(1, linear_to_db(maxf(_intensity, 0.001)))
+	if not is_equal_approx(_danger, _danger_target):
+		_danger = move_toward(_danger, _danger_target, delta * 1.5)
+		var mi := AudioServer.get_bus_index("Music")
+		AudioServer.set_bus_effect_enabled(mi, _lowpass_idx, _danger > 0.01)
+		_lowpass.cutoff_hz = lerpf(20000.0, 700.0, sqrt(_danger))
+
+
+# --- Звуки ---------------------------------------------------------------------------------------
 
 ## Проиграть звук. pitch_jitter — случайный разброс высоты, чтобы повторы не надоедали.
-## Один и тот же звук не чаще раза в 30 мс (иначе 10 монет за кадр «трещат»).
 func play(sfx_name: String, volume_db: float = 0.0, pitch: float = 1.0, pitch_jitter: float = 0.04) -> void:
-	if not sfx_enabled or not _sfx.has(sfx_name):
+	if not _sfx.has(sfx_name):
+		return
+	var ui := sfx_name in UI_SOUNDS
+	if not ui and not sfx_enabled:
 		return
 	var now := Time.get_ticks_msec()
-	if now - int(_last_played.get(sfx_name, -1000)) < 30:
+	if now - int(_last_played.get(sfx_name, -1000)) < int(MIN_GAP.get(sfx_name, 30)):
+		return
+	var stream: AudioStream = _sfx[sfx_name]
+	var pool := _ui_pool if ui else _pool
+	var voices := 0
+	for q in pool:
+		if q.playing and q.stream == stream:
+			voices += 1
+	if voices >= MAX_VOICES:
 		return
 	_last_played[sfx_name] = now
-	var p := _pool[_next]
-	_next = (_next + 1) % POOL_SIZE
-	p.stream = _sfx[sfx_name]
+	var p: AudioStreamPlayer
+	if ui:
+		p = _ui_pool[_ui_next]
+		_ui_next = (_ui_next + 1) % UI_POOL
+	else:
+		p = _pool[_next]
+		_next = (_next + 1) % POOL_SIZE
+	p.stream = stream
 	p.volume_db = volume_db
 	p.pitch_scale = pitch * (1.0 + randf_range(-pitch_jitter, pitch_jitter))
 	p.play()
@@ -128,14 +281,15 @@ func has_sfx(sfx_name: String) -> bool:
 	return _sfx.has(sfx_name)
 
 
-## Приглушить музыку (например, на экране смерти или паузы) и вернуть обратно.
+## Приглушить музыку (пауза, экран смерти) и вернуть обратно.
 func duck_music(duck: bool, amount: float = 10.0) -> void:
 	_duck = amount if duck else 0.0
-	var tw := create_tween()
-	tw.tween_property(_music, "volume_db", MUSIC_BASE_DB - _duck, 0.3)
+	var tw := create_tween().set_parallel()
+	tw.tween_property(_music[_cur], "volume_db", MUSIC_BASE_DB - _duck, 0.3)
+	tw.tween_property(_amb, "volume_db", AMB_BASE_DB - _duck, 0.3)
 
 
-## Старый переключатель «звук вкл/выкл» (кнопка в меню): выключает и музыку, и звуки.
+## Старый переключатель «звук вкл/выкл»: выключает и музыку, и звуки.
 func toggle_sound() -> bool:
 	var on := not (sfx_enabled or music_enabled)
 	set_music_volume(0.8 if on else 0.0)
@@ -150,12 +304,15 @@ func vibrate(ms: int = 15) -> void:
 
 ## Остановить все звуки (выход из игры: иначе движок жалуется на незакрытые потоки).
 func stop_all() -> void:
-	for p in _pool:
+	for p in _pool + _ui_pool:
 		p.stop()
 		p.stream = null
-	if _music:
-		_music.stop()
-		_music.stream = null
+	for m in _music:
+		m.stop()
+		m.stream = null
+	if _amb:
+		_amb.stop()
+		_amb.stream = null
 
 
 func _exit_tree() -> void:

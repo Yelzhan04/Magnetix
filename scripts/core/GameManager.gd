@@ -77,6 +77,30 @@ func is_unlocked(style: String, idx: int) -> bool:
 	return not prev.is_empty() and bool(SaveManager.level_record(prev["id"]).get("completed", false))
 
 
+## Сколько уровней мира пройдено.
+func style_completed(style: String) -> int:
+	var n := 0
+	for l in levels_of(style):
+		if SaveManager.level_record(l["id"]).get("completed", false):
+			n += 1
+	return n
+
+
+## Сколько уровней предыдущего мира нужно пройти, чтобы открылся следующий.
+const WORLD_UNLOCK_LEVELS := 2
+
+
+## Мир открыт: первый всегда, остальные — когда в предыдущем пройдено WORLD_UNLOCK_LEVELS уровней.
+func is_world_unlocked(style: String) -> bool:
+	var ids: Array[String] = []
+	for st in TrackStyles.all():
+		ids.append(st.id)
+	var i := ids.find(style)
+	if i <= 0:
+		return true
+	return style_completed(ids[i - 1]) >= mini(WORLD_UNLOCK_LEVELS, level_count(ids[i - 1]))
+
+
 ## Звёзды, собранные на трассе / максимум.
 func style_stars(style: String) -> Vector2i:
 	var got := 0

@@ -14,6 +14,16 @@ uniform float metallic_v = 0.6;
 uniform float alpha_v = 1.0;
 uniform float pulse = 0.0;
 uniform vec4 tint : source_color = vec4(0.0, 0.0, 0.0, 0.0);
+// Дешёвая замена точечным источникам и теням (качество «авто/экономное»):
+// свечение шара и вспышек на полу и мягкое пятно-тень под шаром — без лишних проходов отрисовки.
+uniform vec3 ball_pos = vec3(0.0, 0.0, -100.0);
+uniform vec4 ball_glow : source_color = vec4(0.0);
+uniform float ball_range = 1.6;
+uniform float blob = 0.0;
+uniform vec2 blob_offset = vec2(0.12, 0.16);
+uniform vec3 flash_pos = vec3(0.0, 0.0, -100.0);
+uniform vec4 flash_glow : source_color = vec4(0.0);
+uniform float flash_range = 3.0;
 
 varying vec3 wp;
 
@@ -100,6 +110,13 @@ void fragment() {
 		rough = 0.75;
 		met = 0.15;
 	}
+	vec2 bd = p - ball_pos.xy;
+	float bl = exp(-dot(bd, bd) * 3.0 / (ball_range * ball_range));
+	em += ball_glow.rgb * ball_glow.a * bl;
+	vec2 sd = bd - blob_offset;
+	col *= 1.0 - blob * exp(-dot(sd, sd) * 22.0);
+	float fd = length(p - flash_pos.xy) / flash_range;
+	em += flash_glow.rgb * flash_glow.a * max(0.0, 1.0 - fd) * max(0.0, 1.0 - fd);
 	col = mix(col, tint.rgb, tint.a);
 	em += tint.rgb * tint.a * 0.6 + line_color.rgb * pulse;
 	ALBEDO = col;

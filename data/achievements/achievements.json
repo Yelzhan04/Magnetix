@@ -1,0 +1,122 @@
+{
+ "_comment": "Достижения. stat — что считаем (scripts/economy/Achievements.gd: wins, near_total, precise_total, best_combo, perfect_runs, crystals, worlds_cleared, levels_cleared, worlds_all_stars), goal — сколько нужно, reward — монеты.",
+ "list": [
+  {
+   "id": "first_win",
+   "title": "Первая победа",
+   "desc": "Пройди любой уровень",
+   "stat": "wins",
+   "goal": 1,
+   "reward": 50,
+   "icon": "star"
+  },
+  {
+   "id": "near_10",
+   "title": "Острые нервы",
+   "desc": "10 раз пролети впритык к опасности (Near Miss)",
+   "stat": "near_total",
+   "goal": 10,
+   "reward": 50,
+   "icon": "bolt"
+  },
+  {
+   "id": "near_50",
+   "title": "На волоске",
+   "desc": "50 Near Miss за всё время",
+   "stat": "near_total",
+   "goal": 50,
+   "reward": 150,
+   "icon": "bolt"
+  },
+  {
+   "id": "precise_20",
+   "title": "Ювелир",
+   "desc": "20 точных переключений",
+   "stat": "precise_total",
+   "goal": 20,
+   "reward": 100,
+   "icon": "bolt"
+  },
+  {
+   "id": "combo_60",
+   "title": "Цепная реакция",
+   "desc": "Комбо x60 в одном забеге",
+   "stat": "best_combo",
+   "goal": 60,
+   "reward": 75,
+   "icon": "fire"
+  },
+  {
+   "id": "combo_90",
+   "title": "Мастер комбо",
+   "desc": "Комбо x90 в одном забеге",
+   "stat": "best_combo",
+   "goal": 90,
+   "reward": 150,
+   "icon": "fire"
+  },
+  {
+   "id": "combo_120",
+   "title": "Неудержимый",
+   "desc": "Комбо x120 в одном забеге",
+   "stat": "best_combo",
+   "goal": 120,
+   "reward": 300,
+   "icon": "fire"
+  },
+  {
+   "id": "perfect_1",
+   "title": "Ни царапины",
+   "desc": "Пройди уровень без потери HP",
+   "stat": "perfect_runs",
+   "goal": 1,
+   "reward": 75,
+   "icon": "shield"
+  },
+  {
+   "id": "perfect_10",
+   "title": "Идеалист",
+   "desc": "10 идеальных прохождений",
+   "stat": "perfect_runs",
+   "goal": 10,
+   "reward": 250,
+   "icon": "shield"
+  },
+  {
+   "id": "crystals_10",
+   "title": "Кристальный",
+   "desc": "Собери 10 редких кристаллов",
+   "stat": "crystals",
+   "goal": 10,
+   "reward": 100,
+   "icon": "gem"
+  },
+  {
+   "id": "world_1",
+   "title": "Мир пройден",
+   "desc": "Пройди все 5 уровней одного мира",
+   "stat": "worlds_cleared",
+   "goal": 1,
+   "reward": 200,
+   "icon": "flag"
+  },
+  {
+   "id": "stars_world",
+   "title": "Звёздный мир",
+   "desc": "Собери все 15 звёзд одного мира",
+   "stat": "worlds_all_stars",
+   "goal": 1,
+   "reward": 300,
+   "icon": "star"
+  },
+  {
+   "id": "all_25",
+   "title": "Магнитная легенда",
+   "desc": "Пройди все 25 уровней",
+   "stat": "levels_cleared",
+   "goal": 25,
+   "reward": 1000,
+   "icon": "crown"
+  }
+ ]
+}

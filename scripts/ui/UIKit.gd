@@ -169,6 +169,27 @@ static func draw_icon(ci: CanvasItem, kind: String, r: Rect2, c: Color, fill: fl
 			ci.draw_circle(ctr, s * 0.32, c)
 			ci.draw_circle(ctr + Vector2(-s * 0.1, -s * 0.1), s * 0.1, Color(1, 1, 1, 0.8))
 			ci.draw_arc(ctr, s * 0.44, -0.6, 1.6, 16, Color.WHITE, maxf(2.0, s * 0.05), true)
+		"bolt":
+			var bp := PackedVector2Array([ctr + Vector2(s * 0.08, -s * 0.46), ctr + Vector2(-s * 0.26, s * 0.06), ctr + Vector2(-s * 0.02, s * 0.06),
+				ctr + Vector2(-s * 0.1, s * 0.46), ctr + Vector2(s * 0.26, -s * 0.08), ctr + Vector2(s * 0.02, -s * 0.08)])
+			ci.draw_colored_polygon(bp, c)
+		"fire":
+			var fp := PackedVector2Array()
+			for i in 24:
+				var a := TAU * i / 24.0
+				var rr := s * 0.3 * (1.0 + 0.5 * maxf(0.0, -sin(a)) * (1.0 - absf(cos(a))))
+				fp.append(ctr + Vector2(cos(a) * s * 0.3, sin(a) * rr) + Vector2(0, s * 0.1))
+			ci.draw_colored_polygon(fp, c)
+			ci.draw_circle(ctr + Vector2(0, s * 0.18), s * 0.12, Color(1, 1, 0.8, 0.9))
+		"flag":
+			ci.draw_line(ctr + Vector2(-s * 0.26, -s * 0.42), ctr + Vector2(-s * 0.26, s * 0.44), c, maxf(2.5, s * 0.08))
+			ci.draw_colored_polygon(PackedVector2Array([ctr + Vector2(-s * 0.24, -s * 0.4), ctr + Vector2(s * 0.34, -s * 0.24),
+				ctr + Vector2(-s * 0.24, -s * 0.06)]), c)
+		"crown":
+			ci.draw_colored_polygon(PackedVector2Array([ctr + Vector2(-s * 0.4, s * 0.26), ctr + Vector2(-s * 0.42, -s * 0.24), ctr + Vector2(-s * 0.18, 0),
+				ctr + Vector2(0, -s * 0.34), ctr + Vector2(s * 0.18, 0), ctr + Vector2(s * 0.42, -s * 0.24), ctr + Vector2(s * 0.4, s * 0.26)]), c)
+		"gem":
+			draw_icon(ci, "crystal", r, c)
 		"shield":
 			var sp := PackedVector2Array([ctr + Vector2(-s * 0.36, -s * 0.34), ctr + Vector2(0, -s * 0.44), ctr + Vector2(s * 0.36, -s * 0.34),
 				ctr + Vector2(s * 0.3, s * 0.12), ctr + Vector2(0, s * 0.44), ctr + Vector2(-s * 0.3, s * 0.12)])

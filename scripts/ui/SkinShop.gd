@@ -1,32 +1,80 @@
 extends Control
-## Магазин скинов: 12 скинов шара, живое 3D-превью выбранного, покупка за монеты и выбор.
+## Магазин скинов: тёмная неоновая витрина. Большое живое 3D-превью в светящейся рамке
+## (режимы «Витрина» и «В игре»), 12 скинов, покупка за монеты с анимацией и выбор.
 ## Скины меняют только внешний вид (ядро, свечение, частицы, эффект переключения, появление).
+## Магазин всегда в тёмной неоновой теме (классический мир), выбранный мир возвращается на выходе.
 
 const PARTICLES := {"spark": "искры", "ember": "угольки", "flake": "снежинки", "bubble": "пузыри",
 	"star": "звёзды", "bolt": "молнии", "glitter": "блёстки", "void": "тёмная материя",
 	"glitch": "глитч", "pixel": "пиксели"}
 const SWITCH_FX := {"ring": "волна", "double": "двойная волна", "nova": "вспышка", "shards": "осколки",
 	"implode": "схлопывание"}
+const GOLD := Color("ffd34d")
+const SHOP_STYLE := "classic"
 
 var _preview: SkinPreview
+var _frame: PreviewFrame
 var _name: Label
 var _info: Label
 var _action: Button
+var _bought: Label
+var _mode_btns: Array[Button] = []
 var _tiles: Array[SkinTile] = []
 var _selected := ""
+var _prev_style := ""
 
 
-## Подложка превью: мягкое свечение цвета текущей полярности под шаром.
-class PreviewGlow extends Control:
+## Рамка превью: тёмная подложка и неоновое свечение цвета полярности (золото при покупке).
+class PreviewFrame extends Control:
 	var preview: SkinPreview
+	var gold := 0.0
+	var _t := 0.0
+
+	func color() -> Color:
+		var c := preview.glow_color if preview else Color.WHITE
+		return c.lerp(GOLD, clampf(gold, 0.0, 1.0))
+
+	func _process(delta: float) -> void:
+		_t += delta
+		gold = move_toward(gold, 0.0, delta * 0.9)
+		queue_redraw()
+
+	func _draw() -> void:
+		var col := color()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = SkinPreview.BG
+		sb.set_corner_radius_all(26)
+		sb.shadow_color = Color(col, 0.32 + 0.08 * sin(_t * 3.0) + 0.4 * gold)
+		sb.shadow_size = 26 + int(16 * gold)
+		draw_style_box(sb, Rect2(Vector2.ZERO, size))
+
+
+## Неоновый контур поверх картинки превью.
+class FrameBorder extends Control:
+	var frame: PreviewFrame
 
 	func _process(_delta: float) -> void:
 		queue_redraw()
 
 	func _draw() -> void:
-		var c := size * 0.5 + Vector2(0, 30)
-		var col := preview.glow_color if preview else Color.WHITE
-		draw_texture_rect(Magnetism.glow_texture(), Rect2(c - Vector2(190, 120), Vector2(380, 240)), false, Color(col, 0.35))
+		var col := frame.color()
+		var r := Rect2(Vector2.ZERO, size)
+		var sb := StyleBoxFlat.new()
+		sb.draw_center = false
+		sb.set_corner_radius_all(26)
+		sb.set_border_width_all(4)
+		sb.border_color = col.lightened(0.3)
+		draw_style_box(sb, r)
+		var inner := StyleBoxFlat.new()
+		inner.draw_center = false
+		inner.set_corner_radius_all(20)
+		inner.set_border_width_all(2)
+		inner.border_color = Color(col, 0.45)
+		draw_style_box(inner, r.grow(-7))
+		# Бегущий блик по верхней кромке
+		var k := fmod(frame._t * 0.35, 1.0)
+		var x := lerpf(40.0, size.x - 40.0, k)
+		draw_texture_rect(Magnetism.glow_texture(), Rect2(x - 70, -22, 140, 44), false, Color(col.lightened(0.5), 0.6))
 
 
 ## Плитка скина: шар в цветах скина, цена или отметка «выбран».
@@ -51,15 +99,17 @@ class SkinTile extends Button:
 
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
-		var sb := UIKit.panel_style(st.ui_accent if selected else Color(st.ui_border, 0.5), 22)
-		sb.bg_color = Color(st.ui_bg, 0.9)
+		var glow: Color = skin["glow_c"]
+		var core: Color = skin["core_c"]
+		var sb := UIKit.panel_style(glow if selected else Color(st.ui_border, 0.35), 22)
+		sb.bg_color = Color(0.03, 0.04, 0.09, 0.92)
 		if selected:
-			sb.set_border_width_all(maxi(4, st.ui_border_width + 2))
+			sb.set_border_width_all(4)
+			sb.shadow_color = Color(glow, 0.45)
+			sb.shadow_size = 12
 		draw_style_box(sb, r)
 		var owned := SaveManager.owns_skin(skin["id"])
 		var c := Vector2(size.x * 0.5, 70)
-		var glow: Color = skin["glow_c"]
-		var core: Color = skin["core_c"]
 		var pulse := 0.85 + 0.15 * sin(_t * 3.0)
 		draw_texture_rect(Magnetism.glow_texture(), Rect2(c - Vector2(66, 66), Vector2(132, 132)), false, Color(glow, 0.55 * pulse))
 		draw_circle(c, 34, glow.darkened(0.35))
@@ -68,7 +118,7 @@ class SkinTile extends Button:
 		draw_circle(c + Vector2(-9, -10), 6, Color(1, 1, 1, 0.75))
 		draw_arc(c, 42, _t * 2.0, _t * 2.0 + PI * 1.3, 24, Color(glow.lightened(0.3), 0.9), 4.0, true)
 		if not owned:
-			draw_circle(c, 36, Color(0, 0, 0, 0.35))
+			draw_circle(c, 36, Color(0, 0, 0, 0.45))
 			UIKit.draw_icon(self, "lock", Rect2(c - Vector2(16, 16), Vector2(32, 32)), Color(1, 1, 1, 0.85))
 		var f := st.font(800)
 		var fs := int(20 * st.font_size_scale)
@@ -76,13 +126,14 @@ class SkinTile extends Button:
 		var ns := f.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 		draw_string(f, Vector2((size.x - ns.x) * 0.5, 136), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, st.ui_text)
 		if SaveManager.current_skin() == skin["id"]:
-			UIKit.draw_icon(self, "check", Rect2(size.x - 40, 8, 32, 32), st.ui_accent)
+			UIKit.draw_icon(self, "check", Rect2(size.x - 40, 8, 32, 32), glow.lightened(0.3))
 		elif not owned:
 			var price := str(int(skin.get("price", 0)))
 			var ps := f.get_string_size(price, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 			var x0 := (size.x - ps.x - 26) * 0.5
-			draw_string(f, Vector2(x0, 164), price, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("ffd34d"))
-			UIKit.draw_icon(self, "coin", Rect2(x0 + ps.x + 4, 146, 22, 22), Color("ffc535"))
+			var can := SaveManager.coins() >= int(skin.get("price", 0))
+			draw_string(f, Vector2(x0, 164), price, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, GOLD if can else Color(GOLD, 0.45))
+			UIKit.draw_icon(self, "coin", Rect2(x0 + ps.x + 4, 146, 22, 22), Color("ffc535") if can else Color("ffc535", 0.45))
 		else:
 			var own := "есть"
 			var os := f.get_string_size(own, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
@@ -90,9 +141,17 @@ class SkinTile extends Button:
 
 
 func _ready() -> void:
+	_prev_style = TrackStyles.current().id
+	TrackStyles.set_current(SHOP_STYLE)
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var st := TrackStyles.current()
 	UIKit.menu_background(self)
+	# Затемнение: магазин темнее меню, чтобы светились только шар и рамка
+	var dim := ColorRect.new()
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0.0, 0.0, 0.02, 0.45)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(dim)
 	var box := VBoxContainer.new()
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	box.offset_left = 32
@@ -103,13 +162,30 @@ func _ready() -> void:
 	add_child(box)
 	UIKit.top_bar(box, "СКИНЫ ШАРА", _back)
 
-	var holder := PreviewGlow.new()
-	holder.custom_minimum_size = Vector2(380, 340)
-	holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	box.add_child(holder)
-	_preview = SkinPreview.new(Vector2(380, 340))
-	holder.preview = _preview
-	holder.add_child(_preview)
+	_frame = PreviewFrame.new()
+	_frame.custom_minimum_size = Vector2(656, 440)
+	_frame.mouse_filter = Control.MOUSE_FILTER_STOP
+	_frame.gui_input.connect(_on_frame_input)
+	box.add_child(_frame)
+	_preview = SkinPreview.new(Vector2(644, 428))
+	_preview.position = Vector2(6, 6)
+	_frame.preview = _preview
+	_frame.add_child(_preview)
+	var border := FrameBorder.new()
+	border.frame = _frame
+	border.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	border.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_frame.add_child(border)
+	_frame.add_child(_mode_toggle())
+	_bought = UIKit.label("КУПЛЕНО!", 64, 900, GOLD)
+	_bought.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_bought.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_bought.add_theme_color_override("font_outline_color", Color(0.15, 0.07, 0.0))
+	_bought.add_theme_constant_override("outline_size", 14)
+	_bought.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_bought.visible = false
+	_frame.add_child(_bought)
+
 	_name = UIKit.label("", 40, 900, st.ui_title)
 	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_name)
@@ -117,7 +193,7 @@ func _ready() -> void:
 	_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_info)
 	_action = UIKit.button("", 32, true)
-	_action.custom_minimum_size = Vector2(440, 88)
+	_action.custom_minimum_size = Vector2(440, 84)
 	_action.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_action.pressed.connect(_on_action)
 	box.add_child(_action)
@@ -139,6 +215,76 @@ func _ready() -> void:
 		grid.add_child(tile)
 		_tiles.append(tile)
 	_select.call_deferred(SaveManager.current_skin())
+	# QA-снимки: `--shop-ingame` — сразу режим «В игре», `--shop-celebrate` — анимация покупки на 1-й секунде
+	var args := OS.get_cmdline_user_args()
+	if "--shop-ingame" in args:
+		_set_mode.call_deferred(SkinPreview.Mode.INGAME)
+	if "--shop-celebrate" in args:
+		get_tree().create_timer(1.0).timeout.connect(func() -> void:
+			_preview.celebrate()
+			_frame.gold = 1.0
+			_show_bought())
+
+
+func _exit_tree() -> void:
+	_restore_style()
+
+
+func _restore_style() -> void:
+	if _prev_style != "":
+		TrackStyles.set_current(_prev_style)
+		_prev_style = ""
+
+
+## Переключатель «Витрина / В игре» в левом верхнем углу рамки.
+func _mode_toggle() -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.position = Vector2(20, 18)
+	row.add_theme_constant_override("separation", 8)
+	for i in 2:
+		var b := Button.new()
+		b.text = "ВИТРИНА" if i == 0 else "В ИГРЕ"
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(124, 44)
+		b.add_theme_font_override("font", TrackStyles.current().font(800))
+		b.add_theme_font_size_override("font_size", 18)
+		b.pressed.connect(_set_mode.bind(i))
+		row.add_child(b)
+		_mode_btns.append(b)
+	_style_mode_buttons(SkinPreview.Mode.SHOWCASE)
+	return row
+
+
+func _style_mode_buttons(active: int) -> void:
+	for i in _mode_btns.size():
+		var b := _mode_btns[i]
+		var on := i == active
+		var sb := StyleBoxFlat.new()
+		sb.set_corner_radius_all(22)
+		sb.bg_color = Color(1, 1, 1, 0.92) if on else Color(0, 0, 0, 0.5)
+		sb.border_color = Color(1, 1, 1, 0.35)
+		sb.set_border_width_all(0 if on else 2)
+		for sname in ["normal", "hover", "pressed", "focus"]:
+			b.add_theme_stylebox_override(sname, sb)
+		var fc := Color(0.03, 0.05, 0.12) if on else Color(1, 1, 1, 0.85)
+		for cname in ["font_color", "font_hover_color", "font_pressed_color"]:
+			b.add_theme_color_override(cname, fc)
+
+
+func _set_mode(m: int) -> void:
+	if m == _preview.mode:
+		return
+	AudioManager.play("ui_tap", -4.0)
+	_preview.set_mode(m)
+	_style_mode_buttons(m)
+
+
+func _on_frame_input(event: InputEvent) -> void:
+	var tap: bool = (event is InputEventMouseButton and event.pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT) \
+			or (event is InputEventScreenTouch and event.pressed)
+	if tap and _preview.mode == SkinPreview.Mode.SHOWCASE:
+		_preview.spin(0.8)
+		AudioManager.play("attract", -8.0)
 
 
 func _select(id: String) -> void:
@@ -152,6 +298,7 @@ func _select(id: String) -> void:
 			SWITCH_FX.get(sk.get("switch_fx", ""), "волна")]
 	if not first:
 		AudioManager.play("ui_tap", -4.0)
+		_preview.spin()
 	_preview.show_skin(sk)
 	_refresh_action()
 
@@ -175,19 +322,42 @@ func _refresh_action() -> void:
 
 func _on_action() -> void:
 	var sk := Skins.by_id(_selected)
+	var bought := false
 	if not SaveManager.owns_skin(_selected):
 		if not SaveManager.buy_skin(_selected, int(sk.get("price", 0))):
 			_refresh_action()
 			return
-		AudioManager.play("powerup", -2.0)
-		Vfx.confetti(_preview.ball.global_position, 60)
+		bought = true
 	SaveManager.select_skin(_selected)
-	AudioManager.play("star", -4.0)
 	_preview.show_skin(sk)
+	if bought:
+		AudioManager.play("powerup", -2.0)
+		AudioManager.play("perfect", -6.0)
+		_preview.celebrate()
+		_frame.gold = 1.0
+		_show_bought()
+	else:
+		AudioManager.play("star", -4.0)
+		_preview.spin(0.6)
 	_refresh_action()
 
 
+## Надпись «КУПЛЕНО!»: выпрыгивает над шаром и тает.
+func _show_bought() -> void:
+	_bought.visible = true
+	_bought.modulate.a = 1.0
+	_bought.pivot_offset = _bought.size * 0.5
+	_bought.scale = Vector2(0.3, 0.3)
+	var tw := _bought.create_tween()
+	tw.tween_property(_bought, "scale", Vector2(1.15, 1.15), 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_bought, "scale", Vector2.ONE, 0.12)
+	tw.tween_interval(0.8)
+	tw.tween_property(_bought, "modulate:a", 0.0, 0.35)
+	tw.tween_callback(func() -> void: _bought.visible = false)
+
+
 func _back() -> void:
+	_restore_style()
 	GameManager.close_skins()
 
 

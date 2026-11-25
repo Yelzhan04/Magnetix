@@ -1,0 +1,119 @@
+{
+  "_comment": "Sci-Fi, испытание: гравитация меняется быстрее, шипы на обеих стенах по очереди, в конце портал мимо лезвий.",
+  "length": 1900,
+  "walls": [
+    {
+      "side": "L",
+      "type": "blue",
+      "from": 0,
+      "to": 1900
+    },
+    {
+      "side": "R",
+      "type": "red",
+      "from": 0,
+      "to": 1900
+    }
+  ],
+  "objects": [
+    {
+      "type": "gravity",
+      "pos": [
+        360,
+        100
+      ],
+      "length": 1200,
+      "modes": [
+        "left",
+        "right"
+      ],
+      "period": 2.3,
+      "warn": 0.9,
+      "force": 2300
+    },
+    {
+      "type": "spikes",
+      "pos": [
+        40,
+        500
+      ],
+      "size": [
+        200,
+        34
+      ],
+      "rotation": 90
+    },
+    {
+      "type": "spikes",
+      "pos": [
+        680,
+        900
+      ],
+      "size": [
+        200,
+        34
+      ],
+      "rotation": -90
+    },
+    {
+      "type": "spikes",
+      "pos": [
+        40,
+        1250
+      ],
+      "size": [
+        200,
+        34
+      ],
+      "rotation": 90
+    },
+    {
+      "type": "coins",
+      "shape": "zigzag",
+      "from": [
+        90,
+        300
+      ],
+      "to": [
+        630,
+        1250
+      ],
+      "count": 10,
+      "waves": 1.5
+    },
+    {
+      "type": "coins",
+      "shape": "line",
+      "from": [
+        64,
+        1400
+      ],
+      "to": [
+        64,
+        1480
+      ],
+      "count": 2
+    },
+    {
+      "type": "portal",
+      "pos": [
+        64,
+        1520
+      ],
+      "to": [
+        656,
+        1820
+      ]
+    },
+    {
+      "type": "blades",
+      "pos": [
+        200,
+        1700
+      ],
+      "radius": 120,
+      "blades": 2,
+      "speed": 2.0
+    }
+  ]
+}

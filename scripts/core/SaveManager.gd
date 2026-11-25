@@ -24,7 +24,7 @@ var loaded_from := ""   # "main" / "backup" / "new" — для тестов и �
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	if "--autoplay" in args or "--test" in args:
+	if "--autoplay" in args or "--test" in args or "--qa-save" in args:
 		use_files("qa_save")
 	load_game()
 
@@ -34,6 +34,11 @@ func use_files(base: String) -> void:
 	FILE = base + ".json"
 	TMP = base + ".tmp"
 	BAK = base + ".bak"
+
+
+## Веб и телефоны — «авто» (подстраивается под устройство), ПК — «высокое».
+static func default_quality() -> String:
+	return "auto" if OS.has_feature("web") or OS.has_feature("mobile") else "high"
 
 
 static func defaults() -> Dictionary:
@@ -47,9 +52,10 @@ static func defaults() -> Dictionary:
 		"skins_owned": ["default"],
 		"skin": "default",
 		"style": "classic",
-		"settings": {"music_volume": 0.8, "sfx_volume": 1.0, "vibration": true, "quality": "low" if OS.has_feature("web") else "high"},
+		"settings": {"music_volume": 0.8, "sfx_volume": 1.0, "vibration": true, "quality": default_quality(), "quality_v": 2},
 		"committed_runs": [],
-		"stats": {"runs": 0, "wins": 0, "deaths": 0, "perfect_runs": 0, "best_combo": 0},
+		"stats": {"runs": 0, "wins": 0, "deaths": 0, "perfect_runs": 0, "best_combo": 0, "near_total": 0, "precise_total": 0},
+		"achievements": {},
 	}
 
 
@@ -65,6 +71,11 @@ func load_game() -> void:
 		d = defaults()
 		_migrate_old_settings(d)
 	data = _merge(defaults(), d)
+	# v7: в вебе раньше по умолчанию стояло «low» — переводим на «авто» (один раз)
+	if int(d.get("settings", {}).get("quality_v", 1)) < 2:
+		if data["settings"].get("quality", "") == "low" and default_quality() == "auto":
+			data["settings"]["quality"] = "auto"
+		data["settings"]["quality_v"] = 2
 
 
 ## Прочитать и проверить файл. Пустой словарь — файла нет или он повреждён.
@@ -166,7 +177,23 @@ func level_stars(level_id: String) -> int:
 	return int(level_record(level_id).get("stars", 0))
 
 
+## Бонусы победы: первое прохождение, каждая новая звезда, новый рекорд очков.
+const FIRST_CLEAR_BONUS := 50
+const STAR_UP_BONUS := 20
+const RECORD_BONUS := 15
+## Достижения, открытые последним забегом (их показывает экран итогов и забирает take_new_achievements).
+var new_achievements: Array = []
+
+
+func take_new_achievements() -> Array:
+	var a := new_achievements
+	new_achievements = []
+	return a
+
+
 ## Начислить награды за пройденный уровень. Повторный вызов с тем же жетоном ничего не делает.
+## В result дописываются "bonuses" ({вид: монеты}) и "bonus_coins" (всё сверх монет забега,
+## включая награды за достижения).
 func commit_run(token: String, level_id: String, result: Dictionary) -> bool:
 	var tokens: Array = data["committed_runs"]
 	if token.is_empty() or token in tokens:
@@ -179,6 +206,19 @@ func commit_run(token: String, level_id: String, result: Dictionary) -> bool:
 	data["crystals"] = int(data["crystals"]) + int(result.get("crystals", 0))
 	data["total_score"] = int(data["total_score"]) + int(result.get("score", 0))
 	var rec: Dictionary = data["levels"].get(level_id, {})
+	var bonuses := {}
+	if not rec.get("completed", false):
+		bonuses["first_clear"] = FIRST_CLEAR_BONUS
+	else:
+		var up := int(result.get("stars", 0)) - int(rec.get("stars", 0))
+		if up > 0:
+			bonuses["stars_up"] = STAR_UP_BONUS * up
+		if int(result.get("score", 0)) > int(rec.get("best_score", 0)):
+			bonuses["record"] = RECORD_BONUS
+	var extra := 0
+	for k in bonuses:
+		extra += int(bonuses[k])
+	data["coins"] = coins() + extra
 	rec["completed"] = true
 	rec["stars"] = maxi(int(rec.get("stars", 0)), int(result.get("stars", 0)))
 	rec["best_score"] = maxi(int(rec.get("best_score", 0)), int(result.get("score", 0)))
@@ -191,16 +231,31 @@ func commit_run(token: String, level_id: String, result: Dictionary) -> bool:
 	if result.get("perfect", false):
 		st["perfect_runs"] = int(st.get("perfect_runs", 0)) + 1
 	st["best_combo"] = maxi(int(st.get("best_combo", 0)), int(result.get("max_combo", 0)))
+	var before := coins()
+	new_achievements.append_array(Achievements.check(data))
+	extra += coins() - before
+	result["bonuses"] = bonuses
+	result["bonus_coins"] = extra
 	save_game()
 	coins_changed.emit(coins())
 	return true
 
 
-func record_attempt(died: bool) -> void:
+## Учесть забег (и проигранный тоже): попытки, Near Miss, точные переключения, лучшее комбо.
+## После поражения сразу проверяем достижения (Near Miss и комбо засчитываются всегда).
+func record_attempt(died: bool, res: Dictionary = {}) -> void:
 	var st: Dictionary = data["stats"]
 	st["runs"] = int(st.get("runs", 0)) + 1
 	if died:
 		st["deaths"] = int(st.get("deaths", 0)) + 1
+	st["near_total"] = int(st.get("near_total", 0)) + int(res.get("near_misses", 0))
+	st["precise_total"] = int(st.get("precise_total", 0)) + int(res.get("precise", 0))
+	st["best_combo"] = maxi(int(st.get("best_combo", 0)), int(res.get("max_combo", 0)))
+	if died:
+		var before := coins()
+		new_achievements.append_array(Achievements.check(data))
+		if coins() != before:
+			coins_changed.emit(coins())
 	save_game()
 
 

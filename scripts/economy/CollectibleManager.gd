@@ -24,6 +24,11 @@ var coins_total := 0
 var _items: Array[Dictionary] = []
 var _cursor := 0
 var _t := 0.0
+## Монеты рисуются кусками-MultiMesh: один вызов отрисовки на ~24 монеты (вместо одного на монету).
+var _coin_chunks: Array[MultiMeshInstance3D] = []
+var _chunked := false
+const CHUNK_MAX := 24
+const CHUNK_SPAN := 900.0
 
 
 func _ready() -> void:
@@ -36,6 +41,8 @@ func clear() -> void:
 			it["view"].queue_free()
 	_items.clear()
 	_cursor = 0
+	_free_chunks()
+	_chunked = false
 
 
 ## Добавить предмет. kind: coin / orb / crystal / powerup (тогда sub — вид бонуса).
@@ -43,7 +50,8 @@ func add_item(kind: String, pos: Vector2, sub: String = "") -> void:
 	var it := {"kind": kind, "pos": pos, "sub": sub, "alive": true}
 	if kind == "coin":
 		coins_total += 1
-	if Stage3D.current:
+	# Монеты до finalize() собираются в MultiMesh-куски; поздние — отдельным видом
+	if Stage3D.current and (kind != "coin" or _chunked):
 		it["view"] = _make_view(kind, sub, pos)
 	_items.append(it)
 
@@ -52,6 +60,63 @@ func add_item(kind: String, pos: Vector2, sub: String = "") -> void:
 func finalize() -> void:
 	_items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["pos"].y > b["pos"].y)
 	_cursor = 0
+	_build_coin_chunks()
+
+
+func _free_chunks() -> void:
+	for c in _coin_chunks:
+		if is_instance_valid(c):
+			c.queue_free()
+	_coin_chunks.clear()
+
+
+func _build_coin_chunks() -> void:
+	_free_chunks()
+	if Stage3D.current == null:
+		return
+	_chunked = true
+	var group: Array[Dictionary] = []
+	for it in _items:
+		if it["kind"] != "coin" or not it["alive"]:
+			continue
+		if it.has("view"):   # добавлена после первого finalize() — переносим в кусок
+			if is_instance_valid(it["view"]):
+				it["view"].queue_free()
+			it.erase("view")
+		if not group.is_empty() and (group.size() >= CHUNK_MAX or group[0]["pos"].y - it["pos"].y > CHUNK_SPAN):
+			_make_chunk(group)
+			group = []
+		group.append(it)
+	if not group.is_empty():
+		_make_chunk(group)
+
+
+func _make_chunk(group: Array[Dictionary]) -> void:
+	var th := Stage3D.current.theme
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = th.cyl_mesh(0.18, 0.18, 0.05, 20)
+	mm.instance_count = group.size()
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = th.mat_coin()
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	mmi.set_meta("kind", "Coin")
+	for i in group.size():
+		var it := group[i]
+		it["chunk"] = mmi
+		it["ci"] = i
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Theme3D.to3d(it["pos"], 0.05)))
+	_coin_chunks.append(mmi)
+	Stage3D.current.add_view(mmi)
+
+
+func _set_chunk_pos(it: Dictionary, pos: Vector2, hidden: bool = false) -> void:
+	var mmi: MultiMeshInstance3D = it["chunk"]
+	if not is_instance_valid(mmi):
+		return
+	var b := Basis.from_scale(Vector3.ZERO) if hidden else Basis.IDENTITY
+	mmi.multimesh.set_instance_transform(int(it["ci"]), Transform3D(b, Theme3D.to3d(pos, 0.05)))
 
 
 func count_alive(kind: String) -> int:
@@ -97,6 +162,7 @@ func _make_view(kind: String, sub: String, pos: Vector2) -> Node3D:
 	var th := Stage3D.current.theme
 	var root := Node3D.new()
 	root.position = Theme3D.to3d(pos, 0.05)
+	root.set_meta("kind", kind.capitalize())
 	match kind:
 		"coin":
 			var m := th.mi(th.cyl_mesh(0.18, 0.18, 0.05, 20), th.mat_coin(), Vector3.ZERO, root)
@@ -163,13 +229,19 @@ static func powerup_color(th: Theme3D, sub: String) -> Color:
 
 func _powerup_view(th: Theme3D, sub: String, root: Node3D) -> void:
 	var c := powerup_color(th, sub)
-	# Шестигранный жетон с ободком и парящим значком
-	var token := th.mi(th.cyl_mesh(0.3, 0.3, 0.08, 6), th.mat_metal(c.darkened(0.55), 0.25), Vector3.ZERO, root)
-	token.rotation.x = PI * 0.5
-	var rim := th.mi(th.torus_mesh(0.3, 0.34, 6), th.mat_neon(c, 2.4), Vector3(0, 0, 0.02), root)
-	rim.rotation.x = PI * 0.5
-	var g := th.mi(th.quad_mesh(Vector2(1.3, 1.3)), th.new_glow(c, 2, 0.7), Vector3(0, 0, -0.18), root)
-	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Корпус бонуса в стиле мира (спека §8): неон, парящие сферы, комикс, золотая механика, заводской модуль.
+	# Подвижная часть корпуса — узел "Spin" (крутится или пульсирует, см. _process).
+	match th.kind:
+		"space":
+			_pu_space(th, c, root)
+		"toon":
+			_pu_toon(th, c, root)
+		"deco":
+			_pu_deco(th, c, root)
+		"plastic":
+			_pu_factory(th, c, root)
+		_:
+			_pu_neon(th, c, root)
 	var icon := Node3D.new()
 	icon.name = "Icon"
 	icon.position.z = 0.12
@@ -199,8 +271,7 @@ func _powerup_view(th: Theme3D, sub: String, root: Node3D) -> void:
 			var h := th.mi(th.box_mesh(Vector3(0.08, 0.03, 0.05)), bright, Vector3(0.04, 0, 0), icon)
 			h.rotation.z = -0.3
 		"double":
-			var l := th.label("x2", 80, c.lightened(0.4), icon, Vector3.ZERO, Color(0, 0, 0, 0.7))
-			l.pixel_size = 0.004
+			th.sign("x2", 80, c.lightened(0.4), icon, Vector3.ZERO, Color(0, 0, 0, 0.7))
 		"phase":
 			var ghost := th.mi(th.sphere_mesh(0.15, 16), th.new_field(c, 0.8, 1.8, 3.0), Vector3.ZERO, icon)
 			ghost.scale = Vector3(1, 1.2, 0.8)
@@ -208,6 +279,110 @@ func _powerup_view(th: Theme3D, sub: String, root: Node3D) -> void:
 		"pulse":
 			for k in 3:
 				th.mi(th.torus_mesh(0.05 + k * 0.06, 0.07 + k * 0.06, 20), bright, Vector3.ZERO, icon).rotation.x = PI * 0.5
+
+
+## Узел подвижной части корпуса: anim "spin" (вращение по Z) или "pulse" (пульсация).
+func _pu_spin(root: Node3D, anim: String, speed: float) -> Node3D:
+	var n := Node3D.new()
+	n.name = "Spin"
+	n.set_meta("anim", anim)
+	n.set_meta("speed", speed)
+	root.add_child(n)
+	return n
+
+
+## Классика: шестигранный жетон с неоновым ободком и наклонённым неоновым кольцом-орбитой.
+func _pu_neon(th: Theme3D, c: Color, root: Node3D) -> void:
+	var token := th.mi(th.cyl_mesh(0.3, 0.3, 0.08, 6), th.mat_metal(c.darkened(0.55), 0.25), Vector3.ZERO, root)
+	token.rotation.x = PI * 0.5
+	var rim := th.mi(th.torus_mesh(0.3, 0.34, 6), th.mat_neon(c, 2.4), Vector3(0, 0, 0.02), root)
+	rim.rotation.x = PI * 0.5
+	var g := th.mi(th.quad_mesh(Vector2(1.3, 1.3)), th.new_glow(c, 2, 0.7), Vector3(0, 0, -0.18), root)
+	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var spin := _pu_spin(root, "spin", 2.2)
+	var orbit := th.mi(th.torus_mesh(0.44, 0.46, 32), th.mat_neon(c.lightened(0.2), 2.0), Vector3.ZERO, spin)
+	orbit.rotation.x = 1.2
+
+
+## Sci-Fi: значок в прозрачном энергетическом пузыре, вокруг летают три сферы.
+func _pu_space(th: Theme3D, c: Color, root: Node3D) -> void:
+	var bubble := th.mi(th.sphere_mesh(0.3, 20), th.new_field(c, 1.6, 1.4, 0.0), Vector3(0, 0, 0.08), root)
+	bubble.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var g := th.mi(th.quad_mesh(Vector2(1.4, 1.4)), th.new_glow(c, 2, 0.8), Vector3(0, 0, -0.18), root)
+	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var spin := _pu_spin(root, "spin", 1.6)
+	spin.rotation.x = 0.5
+	var orb := th.mat_neon(c.lightened(0.45), 3.0)
+	for k in 3:
+		var a := TAU * k / 3.0
+		th.mi(th.sphere_mesh(0.055, 10), orb, Vector3(cos(a) * 0.42, sin(a) * 0.42, 0.08), spin)
+	Theme3D.merge(spin)
+
+
+## Поп-арт: комикс-«бабах» с чёрным контуром, цветной круг в центре; пульсирует.
+func _pu_toon(th: Theme3D, c: Color, root: Node3D) -> void:
+	var spin := _pu_spin(root, "pulse", 6.0)
+	th.mi(th.star_mesh(12, 0.5, 0.33), _flat_mat(Color(0.06, 0.04, 0.1)), Vector3(0, 0, -0.01), spin)
+	th.mi(th.star_mesh(12, 0.44, 0.29), _flat_mat(Color("fff27a")), Vector3(0, 0, 0.0), spin)
+	var disc := th.mi(th.cyl_mesh(0.22, 0.22, 0.04, 24), _flat_mat(c), Vector3(0, 0, 0.03), root)
+	disc.rotation.x = PI * 0.5
+	var ring := th.mi(th.torus_mesh(0.21, 0.25, 24), _flat_mat(Color(0.06, 0.04, 0.1)), Vector3(0, 0, 0.04), root)
+	ring.rotation.x = PI * 0.5
+
+
+## Ар-деко: золотая шестерёнка вокруг чёрного эмалевого диска, медленно вращается.
+func _pu_deco(th: Theme3D, c: Color, root: Node3D) -> void:
+	var spin := _pu_spin(root, "spin", 0.9)
+	var gold := th._std("pu_gold", func(m: StandardMaterial3D) -> void:
+		m.albedo_color = th.c_gold
+		m.metallic = 0.75
+		m.roughness = 0.3
+		m.emission_enabled = true
+		m.emission = th.c_gold
+		m.emission_energy_multiplier = 0.35)
+	th.mi(th.gear_mesh(0.3, 12, 0.07), gold, Vector3.ZERO, spin)
+	var disc := th.mi(th.cyl_mesh(0.23, 0.23, 0.08, 24), th.mat_metal(Color(0.04, 0.035, 0.03), 0.15), Vector3(0, 0, 0.02), root)
+	disc.rotation.x = PI * 0.5
+	var rim := th.mi(th.torus_mesh(0.2, 0.225, 24), th.mat_neon(c, 1.6), Vector3(0, 0, 0.065), root)
+	rim.rotation.x = PI * 0.5
+	var g := th.mi(th.quad_mesh(Vector2(1.2, 1.2)), th.new_glow(th.c_gold, 2, 0.45), Vector3(0, 0, -0.18), root)
+	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Завод: металлический модуль с жёлтой рамкой и болтами по углам, сигнальная лампа сверху.
+func _pu_factory(th: Theme3D, c: Color, root: Node3D) -> void:
+	th.mi(th.box_mesh(Vector3(0.56, 0.56, 0.12)), th.mat_metal(Color(0.24, 0.26, 0.3), 0.45), Vector3(0, 0, -0.02), root)
+	var frame := Node3D.new()
+	root.add_child(frame)
+	var yellow := th.mat_metal(Color("f7c613"), 0.5)
+	for sy in [-1.0, 1.0]:
+		th.mi(th.box_mesh(Vector3(0.58, 0.06, 0.05)), yellow, Vector3(0, sy * 0.26, 0.05), frame)
+		th.mi(th.box_mesh(Vector3(0.06, 0.46, 0.05)), yellow, Vector3(sy * 0.26, 0, 0.05), frame)
+	Theme3D.merge(frame)
+	var bolts := Node3D.new()
+	root.add_child(bolts)
+	var steel := th.mat_metal(Color(0.7, 0.72, 0.76), 0.3)
+	for sx in [-1.0, 1.0]:
+		for sy in [-1.0, 1.0]:
+			var b := th.mi(th.cyl_mesh(0.035, 0.035, 0.04, 6), steel, Vector3(sx * 0.26, sy * 0.26, 0.09), bolts)
+			b.rotation.x = PI * 0.5
+	Theme3D.merge(bolts)
+	var lamp := th.mi(th.box_mesh(Vector3(0.2, 0.05, 0.05)), th.mat_neon(c, 2.2), Vector3(0, 0.33, 0.04), root)
+	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+static var _flat_mats := {}
+
+
+func _flat_mat(c: Color) -> StandardMaterial3D:
+	var key := c.to_html()
+	if not _flat_mats.has(key):
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = c
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_flat_mats[key] = m
+	return _flat_mats[key]
 
 
 func _physics_process(delta: float) -> void:
@@ -236,6 +411,8 @@ func _physics_process(delta: float) -> void:
 			d = pos.distance_to(pp)
 			if it.has("view"):
 				it["view"].position = Theme3D.to3d(pos, 0.05)
+			elif it.has("chunk"):
+				_set_chunk_pos(it, pos)
 		if d < PICK_R[it["kind"]] + player.radius * 0.5:
 			_pick(it)
 
@@ -244,11 +421,16 @@ func _pick(it: Dictionary) -> void:
 	it["alive"] = false
 	var pos: Vector2 = it["pos"]
 	var th := Stage3D.current.theme if Stage3D.current else null
-	if it.has("view") and is_instance_valid(it["view"]):
-		var v: Node3D = it["view"]
-		var at := v.global_position
-		v.queue_free()
-		it.erase("view")
+	var has_view: bool = it.has("view") and is_instance_valid(it["view"])
+	if has_view or it.has("chunk"):
+		var at := Theme3D.to3d(pos, 0.05)
+		if has_view:
+			var v: Node3D = it["view"]
+			at = v.global_position
+			v.queue_free()
+			it.erase("view")
+		else:
+			_set_chunk_pos(it, pos, true)
 		if th:
 			match it["kind"]:
 				"coin":
@@ -308,3 +490,10 @@ func _process(_delta: float) -> void:
 				v.get_node("Gem").rotation.z = _t * 1.5
 			"powerup":
 				v.get_node("Icon").rotation.y = sin(_t * 2.0) * 0.5
+				var spin := v.get_node_or_null("Spin")
+				if spin:
+					if spin.get_meta("anim") == "pulse":
+						var k := 1.0 + 0.08 * sin(_t * float(spin.get_meta("speed")))
+						spin.scale = Vector3(k, k, 1.0)
+					else:
+						spin.rotation.z = _t * float(spin.get_meta("speed"))

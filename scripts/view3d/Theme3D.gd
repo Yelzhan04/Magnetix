@@ -319,7 +319,7 @@ func mat_coin() -> ShaderMaterial:
 		m.shader = COIN_SHADER
 		m.set_shader_parameter("albedo", c_gold)
 		m.set_shader_parameter("emission_color", c_gold.darkened(0.1))
-		m.set_shader_parameter("emission_energy", 0.55)
+		m.set_shader_parameter("emission_energy", 0.8)
 		_mats["coin"] = m
 	return _mats["coin"]
 
@@ -413,6 +413,53 @@ func torus_mesh(inner: float, outer: float, segs: int = 32) -> TorusMesh:
 	return _meshes[key]
 
 
+## Шестерёнка одним мешем: диск + зубцы, ось — Z (золотые механизмы ар-деко).
+func gear_mesh(r: float, teeth: int, thick: float) -> ArrayMesh:
+	var key := "gear_%.3f_%d_%.3f" % [r, teeth, thick]
+	if _meshes.has(key):
+		return _meshes[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var disc := CylinderMesh.new()
+	disc.top_radius = r
+	disc.bottom_radius = r
+	disc.height = thick
+	disc.radial_segments = teeth * 2
+	disc.rings = 1
+	st.append_from(disc, 0, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
+	var tooth := BoxMesh.new()
+	tooth.size = Vector3(r * 0.32, r * 0.3, thick)
+	for i in teeth:
+		var b := Basis(Vector3.BACK, TAU * i / teeth)
+		st.append_from(tooth, 0, Transform3D(b, b * Vector3(0, r * 1.1, 0)))
+	var m := st.commit()
+	_meshes[key] = m
+	return m
+
+
+## Плоская звезда-«бабах» из комикса, лицом к камере (+Z). Лучи чуть разной длины.
+func star_mesh(points: int, r_out: float, r_in: float) -> ArrayMesh:
+	var key := "star_%d_%.3f_%.3f" % [points, r_out, r_in]
+	if _meshes.has(key):
+		return _meshes[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.BACK)
+	var n := points * 2
+	var pts: Array[Vector3] = []
+	for i in n:
+		var a := TAU * i / n + PI * 0.5
+		var r := r_in if i % 2 == 1 else r_out * (0.82 + 0.09 * float((i * 7) % 3))
+		pts.append(Vector3(cos(a) * r, sin(a) * r, 0.0))
+	for i in n:
+		st.add_vertex(Vector3.ZERO)
+		st.add_vertex(pts[i])
+		st.add_vertex(pts[(i + 1) % n])
+	var m := st.commit()
+	_meshes[key] = m
+	return m
+
+
 func quad_mesh(size: Vector2) -> QuadMesh:
 	var key := "quad_%s" % size
 	if not _meshes.has(key):
@@ -456,6 +503,149 @@ func mi(mesh: Mesh, mat: Material, pos: Vector3 = Vector3.ZERO, parent: Node3D =
 	if parent:
 		parent.add_child(m)
 	return m
+
+
+## Склейка статичных деталей: прямые дети root (MeshInstance3D) с одинаковым материалом
+## превращаются в один меш → один вызов отрисовки вместо десятка. Пропускает узлы из keep,
+## узлы с собственным именем и с метой "keep" (их двигает/прячет код).
+static func merge(root: Node3D, keep: Dictionary = {}) -> int:
+	var groups := {}
+	for c in root.get_children():
+		if not (c is MeshInstance3D) or keep.has(c) or c.has_meta("keep"):
+			continue
+		var m := c as MeshInstance3D
+		var nm := String(m.name)
+		if not (nm.begins_with("@") or nm.begins_with("MeshInstance3D")):
+			continue
+		if m.mesh == null or not m.visible or m.material_override == null or m.get_child_count() > 0:
+			continue
+		var fmt := 0 if m.mesh is PrimitiveMesh else ((m.mesh as ArrayMesh).surface_get_format(0) & (Mesh.ARRAY_FORMAT_CUSTOM_BASE - 1) if m.mesh is ArrayMesh else -1)
+		if fmt < 0:
+			continue
+		var key := "%d_%d_%d" % [m.material_override.get_instance_id(), m.cast_shadow, fmt]
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append(m)
+	var saved := 0
+	for key in groups:
+		var list: Array = groups[key]
+		if list.size() < 2:
+			continue
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for m in list:
+			for si in (m as MeshInstance3D).mesh.get_surface_count():
+				st.append_from(m.mesh, si, m.transform)
+		var out := MeshInstance3D.new()
+		out.mesh = st.commit()
+		out.material_override = list[0].material_override
+		out.cast_shadow = list[0].cast_shadow
+		root.add_child(out)
+		for m in list:
+			root.remove_child(m)
+			m.free()
+		saved += list.size() - 1
+	return saved
+
+
+## Буквы N/S одним мешем (вместо Label3D на каждую букву — по 1–2 вызова отрисовки).
+func letters_mesh(text: String, size_px: int, spots: Array[Vector3], rot_z: float) -> ArrayMesh:
+	var tm := TextMesh.new()
+	tm.text = text
+	tm.font = _letter_font()
+	tm.font_size = size_px
+	tm.pixel_size = 0.004
+	tm.depth = 0.0
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for p in spots:
+		st.append_from(tm, 0, Transform3D(Basis(Vector3.BACK, rot_z), p))
+	return st.commit()
+
+
+static var _lfont: Font
+static func _letter_font() -> Font:
+	if _lfont == null:
+		_lfont = load("res://assets/fonts/RussoOne-Regular.ttf")
+	return _lfont
+
+
+func mat_letters(c: Color) -> StandardMaterial3D:
+	return _std("letters_%s" % c.to_html(), func(m: StandardMaterial3D) -> void:
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = c
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED)
+
+
+## Неподвижная надпись одним мешем (вместо Label3D): 1 вызов отрисовки вместо 2,
+## цвет и обводка — в цветах вершин, поэтому соседние надписи склеиваются в один меш.
+func sign(text: String, size_px: int, col: Color, parent: Node3D, pos: Vector3, outline: Color = Color(0, 0, 0, 0)) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = sign_mesh(text, size_px, col, outline)
+	m.material_override = mat_sign()
+	m.position = pos
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(m)
+	return m
+
+
+static var _sign_cache := {}
+func sign_mesh(text: String, size_px: int, col: Color, outline: Color) -> ArrayMesh:
+	var key := "%s|%d|%s|%s" % [text, size_px, col.to_html(), outline.to_html()]
+	if _sign_cache.has(key):
+		return _sign_cache[key]
+	var tm := TextMesh.new()
+	tm.text = text
+	tm.font = _letter_font()
+	tm.font_size = size_px
+	tm.pixel_size = 0.004
+	tm.depth = 0.0
+	var arr := tm.get_mesh_arrays()
+	var src: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var sidx: PackedInt32Array = PackedInt32Array()
+	if arr[Mesh.ARRAY_INDEX] != null:
+		sidx = arr[Mesh.ARRAY_INDEX]
+	if sidx.is_empty():
+		for i in src.size():
+			sidx.append(i)
+	var v := PackedVector3Array()
+	var c := PackedColorArray()
+	var n := PackedVector3Array()
+	var idx := PackedInt32Array()
+	var offs: Array[Vector3] = []
+	if outline.a > 0.0:
+		var d := 0.004 * size_px * 0.09
+		for k in 8:
+			var a := TAU * k / 8.0
+			offs.append(Vector3(cos(a) * d, sin(a) * d, -0.003))
+	offs.append(Vector3.ZERO)
+	var oc := Color(outline.r, outline.g, outline.b, 1.0)
+	for o in offs:
+		var base := v.size()
+		var cc := col if o == Vector3.ZERO else oc
+		for p in src:
+			v.append(p + o)
+			c.append(cc)
+			n.append(Vector3.BACK)
+		for i in sidx:
+			idx.append(base + i)
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_VERTEX] = v
+	out[Mesh.ARRAY_NORMAL] = n
+	out[Mesh.ARRAY_COLOR] = c
+	out[Mesh.ARRAY_INDEX] = idx
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
+	_sign_cache[key] = am
+	return am
+
+
+func mat_sign() -> StandardMaterial3D:
+	return _std("sign", func(m: StandardMaterial3D) -> void:
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.vertex_color_use_as_albedo = true
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED)
 
 
 func label(text: String, size_px: int, col: Color, parent: Node3D, pos: Vector3, outline: Color = Color(0, 0, 0, 0)) -> Label3D:
@@ -573,11 +763,14 @@ func make_surface(size2: Vector2, pole: int) -> SurfaceView3D:
 	if magnetic:
 		var letter := Magnetism.pole_letter(pole)
 		var n2 := maxi(1, int(L / 3.0))
+		var spots: Array[Vector3] = []
 		for i in n2:
-			var y := -L * 0.5 + (i + 0.5) * L / n2
-			var lc := Color.WHITE if kind in ["toon", "plastic"] else pc.lightened(0.5)
-			var l := label(letter, 56, lc, root, Vector3(0, y, FLOOR_Z + H + 0.03), Color(0.06, 0.04, 0.1) if kind == "toon" else Color(0, 0, 0, 0))
-			l.rotation.z = -root.rotation.z
+			spots.append(Vector3(0, -L * 0.5 + (i + 0.5) * L / n2, FLOOR_Z + H + 0.035))
+		var lc := style.ink if kind == "toon" else (Color.WHITE if kind == "plastic" else pc.lightened(0.5))
+		var lm := mi(letters_mesh(letter, 56, spots, -root.rotation.z), mat_letters(lc), Vector3.ZERO, root)
+		lm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Статичные детали стены — одним мешем на материал
+	merge(root)
 	v.pole = pole
 	v.refresh(0.0, 0.0, 0.0)
 	return v
