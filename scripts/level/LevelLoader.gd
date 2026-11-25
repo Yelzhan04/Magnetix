@@ -13,7 +13,9 @@ const OBJECT_TYPES := ["blue", "red", "neutral", "crumble", "spikes", "spike_wal
 	"crusher", "blades", "trap", "platform", "gate", "tunnel", "coin", "orb", "crystal", "coins", "powerup",
 	# Механики миров (World Expansion)
 	"panel", "mine", "turret", "gravity", "portal", "box", "tnt", "bounce", "pgate",
-	"pendulum", "mgate", "gear", "timezone", "conveyor", "cargo", "crane", "dwall"]
+	"pendulum", "mgate", "gear", "timezone", "conveyor", "cargo", "crane", "dwall",
+	# v8: магнитный остров посреди трассы и стена-перевёртыш отдельным объектом
+	"island", "flip"]
 const BLOCK_DIR := "res://data/blocks/"
 const WALL_W := 40.0
 const RUNWAY := 1600.0
@@ -64,10 +66,6 @@ var _block_cache := {}
 
 
 func load_level(path: String) -> bool:
-	for c in get_children():
-		c.queue_free()
-	census.clear()
-	events = []
 	if not FileAccess.file_exists(path):
 		push_error("[Level] файл не найден: %s" % path)
 		return false
@@ -75,10 +73,21 @@ func load_level(path: String) -> bool:
 	if typeof(parsed) != TYPE_DICTIONARY:
 		push_error("[Level] %s: не JSON-объект" % path)
 		return false
+	return load_data(parsed, path)
+
+
+## Собрать уровень из готового словаря (бесконечный забег и задание дня собирают его в коде).
+## "endless": true — без финиша: трасса достраивается блоками по ходу (append_blocks).
+func load_data(parsed: Dictionary, where: String = "уровень") -> bool:
+	for c in get_children():
+		c.queue_free()
+	census.clear()
+	events = []
+	finish = null
 	var errors := validate(parsed)
 	if not errors.is_empty():
 		for e in errors:
-			push_error("[Level] %s: %s" % [path, e])
+			push_error("[Level] %s: %s" % [where, e])
 		return false
 	data = parsed
 	if int(data["version"]) == 1:
@@ -185,33 +194,17 @@ func _load_block(id: String) -> Dictionary:
 
 func _build_v2() -> bool:
 	var start := vec(data["player"]["start"])
-	var d0 := 0.0
+	_d_end = 0.0
 	for bi in data["blocks"].size():
-		var entry: Dictionary = data["blocks"][bi]
-		var block := _load_block(str(entry["block"]))
-		if block.is_empty():
+		if not _build_block(data["blocks"][bi], start, events):
 			return false
-		var ctx := {
-			"y0": start.y - d0,
-			"mirror": bool(entry.get("mirror", false)),
-			"swap": bool(entry.get("swap", false)),
-			"params": (block.get("params", {}) as Dictionary).merged(entry.get("params", {}), true),
-		}
-		for w in block.get("walls", []):
-			_build_wall(w, ctx)
-		for o in block.get("objects", []):
-			_build_object(o, ctx)
-		var blen := float(entry.get("length", block["length"]))
-		if entry.has("events"):
-			for ev in entry["events"]:
-				var e2: Dictionary = (ev as Dictionary).duplicate()
-				e2["from"] = d0 + float(ev.get("from", 0.0))
-				e2["to"] = d0 + float(ev.get("to", blen))
-				events.append(e2)
-		d0 += blen
-	length = d0
+	length = _d_end
+	for ev in data.get("events", []):
+		events.append(ev)
+	if bool(data.get("endless", false)):
+		return true
 	# Финишная прямая со стенами, чтобы шар не улетал после финиша
-	var fy := start.y - d0 - 200.0
+	var fy := start.y - _d_end - 200.0
 	_add_surface("blue", Vector2(20, fy - RUNWAY * 0.5 + 200.0), Vector2(WALL_W, RUNWAY), 0.0, 1.0)
 	_add_surface("red", Vector2(700, fy - RUNWAY * 0.5 + 200.0), Vector2(WALL_W, RUNWAY), 0.0, 1.0)
 	finish = FINISH_SCENE.instantiate()
@@ -219,9 +212,69 @@ func _build_v2() -> bool:
 	finish.position = Vector2(360, fy)
 	add_child(finish)
 	length = start.y - fy
-	for ev in data.get("events", []):
-		events.append(ev)
 	return true
+
+
+## Где кончается построенная трасса (расстояние от старта, px).
+var _d_end := 0.0
+
+
+## Построить один блок в конце трассы. События блока (со сдвигом на его начало) — в out_events.
+## Узлы блока помечаются "blk_end" — расстоянием до его конца (для уборки пройденного).
+func _build_block(entry: Dictionary, start: Vector2, out_events: Array) -> bool:
+	var block := _load_block(str(entry["block"]))
+	if block.is_empty():
+		return false
+	var d0 := _d_end
+	var first := get_child_count()
+	var ctx := {
+		"y0": start.y - d0,
+		"mirror": bool(entry.get("mirror", false)),
+		"swap": bool(entry.get("swap", false)),
+		"params": (block.get("params", {}) as Dictionary).merged(entry.get("params", {}), true),
+	}
+	for w in block.get("walls", []):
+		_build_wall(w, ctx)
+	for o in block.get("objects", []):
+		_build_object(o, ctx)
+	var blen := float(entry.get("length", block["length"]))
+	if entry.has("events"):
+		for ev in entry["events"]:
+			var e2: Dictionary = (ev as Dictionary).duplicate()
+			e2["from"] = d0 + float(ev.get("from", 0.0))
+			e2["to"] = d0 + float(ev.get("to", blen))
+			out_events.append(e2)
+	_d_end = d0 + blen
+	for i in range(first, get_child_count()):
+		get_child(i).set_meta("blk_end", _d_end)
+	return true
+
+
+## Заранее прочитать блоки (бесконечный забег: без разбора JSON во время забега).
+func preload_blocks(ids: Array) -> void:
+	for id in ids:
+		_load_block(str(id))
+
+
+## Бесконечный забег: достроить блоки в конце трассы. Возвращает их события.
+func append_blocks(entries: Array) -> Array:
+	var out: Array = []
+	var start := vec(data["player"]["start"])
+	for e in entries:
+		if typeof(e) == TYPE_DICTIONARY and FileAccess.file_exists(BLOCK_DIR + str(e.get("block", "")) + ".json"):
+			_build_block(e, start, out)
+	length = _d_end
+	return out
+
+
+## Убрать блоки, которые кончились раньше d_limit (расстояние от старта).
+func prune_behind(d_limit: float) -> int:
+	var n := 0
+	for c in get_children():
+		if c.has_meta("blk_end") and float(c.get_meta("blk_end")) < d_limit and not c.is_queued_for_deletion():
+			c.queue_free()
+			n += 1
+	return n
 
 
 ## Подставить параметр блока: строка "$имя" → значение из params.
@@ -257,7 +310,12 @@ func _build_wall(w: Dictionary, ctx: Dictionary) -> void:
 	var t := _pole_name(str(_p(w.get("type", "neutral"), ctx)), ctx)
 	var size := Vector2(WALL_W, to - from)
 	var pos := Vector2(x, ctx["y0"] - (from + to) * 0.5)
-	if bool(w.get("crumble", false)):
+	var flip := float(_p(w.get("flip", 0.0), ctx))
+	if flip > 0.0:
+		_add_surface(t, pos, size, 0.0, float(w.get("strength", 1.0)), {"flip_period": flip,
+				"flip_offset": float(_p(w.get("flip_phase", 0.0), ctx)), "hint_kind": "flip"})
+		_count("flip")
+	elif bool(w.get("crumble", false)):
 		var s := _add_surface(t, pos, size, 0.0, 1.0)
 		s.crumble_after = float(w.get("delay", 0.7))
 		s.respawn_after = float(w.get("respawn", 0.0))
@@ -286,7 +344,22 @@ func _build_object(o: Dictionary, ctx: Dictionary) -> void:
 			s.respawn_after = float(raw.get("respawn", 0.0))
 			_count("crumble")
 		"spikes":
-			_add_spikes(pos, vec(raw.get("size", [200, 34])), rot)
+			var sp := _add_spikes(pos, vec(raw.get("size", [200, 34])), rot, float(raw.get("slide", 0.0)),
+					float(raw.get("period", 2.6)), float(raw.get("phase", 0.0)))
+			if sp.slide_amp > 0.0:
+				_count("slide_spikes")
+		"island":
+			# Магнитный остров: короткая стена посреди трассы. Шар, сменивший цвет на цвет
+			# острова, перелетает на него с боковой стены (это ближайшая тянущая поверхность).
+			_add_surface(_pole_name(str(raw.get("pole", "red")), ctx), pos,
+					Vector2(float(raw.get("width", 44)), float(raw.get("length", 480))), 0.0, float(raw.get("strength", 1.0)),
+					{"flip_period": float(raw.get("flip", 0.0)), "flip_offset": float(raw.get("flip_phase", 0.0)), "hint_kind": "island"})
+			_count(type)
+		"flip":
+			_add_surface(_pole_name(str(raw.get("pole", "blue")), ctx), pos,
+					vec(raw.get("size", [40, 500])), rot, float(raw.get("strength", 1.0)),
+					{"flip_period": float(raw.get("period", 3.0)), "flip_offset": float(raw.get("phase", 0.0)), "hint_kind": "flip"})
+			_count(type)
 		"platform":
 			var mp := MovingPlatform.new()
 			var cfg := raw.duplicate()
@@ -371,6 +444,8 @@ func _add_coin_shape(o: Dictionary, ctx: Dictionary) -> void:
 		return
 	var n := maxi(1, int(o.get("count", 6)))
 	var shape := str(o.get("shape", "line"))
+	# Фигура из 4+ монет — «цепочка»: собрал все без пропуска — бонус (CollectibleManager)
+	var chain := collectibles.new_chain(n) if n >= 4 else -1
 	for i in n:
 		var k := float(i) / maxf(1.0, n - 1)
 		var p := Vector2.ZERO
@@ -387,29 +462,36 @@ func _add_coin_shape(o: Dictionary, ctx: Dictionary) -> void:
 				p = Vector2(lerpf(f.x, t.x, 0.5 - 0.5 * cos(k * PI * 2.0 * waves)), lerpf(f.y, t.y, k))
 			_:
 				p = vec(o.get("from", [360, 0])).lerp(vec(o.get("to", [360, 400])), k)
-		collectibles.add_item("coin", _pos([p.x, p.y], ctx))
+		collectibles.add_item("coin", _pos([p.x, p.y], ctx), "", chain)
 	census["coin"] = int(census.get("coin", 0)) + n
 
 
-func _add_surface(t: String, pos: Vector2, size: Vector2, rot_deg: float, strength: float) -> MagneticSurface:
+## props — свойства, которые нужны до _ready (flip_period, hint_kind…): от них зависит 3D-вид.
+func _add_surface(t: String, pos: Vector2, size: Vector2, rot_deg: float, strength: float, props: Dictionary = {}) -> MagneticSurface:
 	var n: MagneticSurface = SURFACE_SCENE.instantiate()
 	n.pole = Magnetism.pole_from_string(t) as Magnetism.Pole
 	n.size = size
 	n.strength = strength
 	n.position = pos
 	n.rotation_degrees = rot_deg
+	for k in props:
+		n.set(k, props[k])
 	add_child(n)
 	_count("surface_" + t)
 	return n
 
 
-func _add_spikes(pos: Vector2, size: Vector2, rot_deg: float) -> void:
+func _add_spikes(pos: Vector2, size: Vector2, rot_deg: float, slide: float = 0.0, period: float = 2.6, phase: float = 0.0) -> Spikes:
 	var n: Spikes = SPIKES_SCENE.instantiate()
 	n.size = size
 	n.position = pos
 	n.rotation_degrees = rot_deg
+	n.slide_amp = slide
+	n.slide_period = maxf(0.6, period)
+	n.slide_phase = phase
 	add_child(n)
 	_count("spikes")
+	return n
 
 
 func _count(k: String) -> void:

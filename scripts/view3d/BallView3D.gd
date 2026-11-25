@@ -217,6 +217,10 @@ func sync(pos2: Vector2, side_vel: Vector2, delta: float) -> void:
 	light.light_color = _col
 	light.light_energy = (1.3 + 0.5 * combo_level + 2.5 * _pulse + 2.0 * _flash) * (1.0 if _alive else 0.0)
 	sparks.color = _col.lightened(0.2)
+	# v8: анимированные скины — радужные частицы, «сердцебиение» пульсара (цвет полюса не трогаем)
+	var anim := str(skin.get("anim", ""))
+	if anim == "rainbow":
+		sparks.color = Color.from_hsv(fmod(_t * 0.25, 1.0), 0.55, 1.0)
 	sparks.speed_scale = 1.0 + 0.35 * combo_level + (0.8 if speed_boost else 0.0)
 
 	# Мигание неуязвимости
@@ -231,6 +235,8 @@ func sync(pos2: Vector2, side_vel: Vector2, delta: float) -> void:
 		if st > 0.01:
 			b = _axis_scale(Vector3(_side.x, -_side.y, 0).normalized(), 1.0 + st, 1.0 - st * 0.6)
 	var ap := _appear_scale()
+	if anim == "pulse":
+		ap *= 1.0 + 0.08 * pow(maxf(0.0, sin(_t * 3.2)), 12.0)
 	body.transform.basis = b.scaled(Vector3(ap, ap, ap))
 
 	if magnet_on:

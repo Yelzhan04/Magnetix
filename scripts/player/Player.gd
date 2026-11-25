@@ -199,7 +199,9 @@ func set_pole(p: int) -> void:
 		view.set_pole(p, true)
 
 
-func _unhandled_input(event: InputEvent) -> void:
+## v8: касание в любом месте экрана — через _input, до интерфейса: значки и надписи HUD
+## не «съедают» нажатие. Не переключаем только по кнопкам HUD (пауза) и при открытом окне.
+func _input(event: InputEvent) -> void:
 	if not alive:
 		return
 	var tap := false
@@ -208,8 +210,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		tap = event.pressed and not (hud and hud.blocks_point(event.position))
 	elif event is InputEventMouseButton:
 		# Мышь, «нарисованная» из касания, пропускаем — касание уже обработано.
+		var hud2 := get_tree().get_first_node_in_group(&"hud")
 		tap = event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
-				and event.device != InputEvent.DEVICE_ID_EMULATION
+				and event.device != InputEvent.DEVICE_ID_EMULATION and not (hud2 and hud2.blocks_point(event.position))
 	elif event is InputEventKey:
 		tap = event.pressed and not event.echo and event.keycode == KEY_SPACE
 	if tap:
@@ -242,7 +245,7 @@ func switch_polarity() -> bool:
 	_ring = 0.0
 	_in_contact = false
 	_apply_color(false)
-	AudioManager.play("switch_n" if pole == Magnetism.Pole.BLUE else "switch_s", -2.0)
+	AudioManager.play(AudioManager.switch_sound(pole == Magnetism.Pole.BLUE), -2.0)
 	# Отталкивание от прилипшей стены / притяжение к стене нового цвета
 	AudioManager.play("repel" if push != Vector2.ZERO else "attract", -9.0 if push != Vector2.ZERO else -12.0)
 	AudioManager.play("whoosh", -10.0, 1.0, 0.1)
@@ -347,7 +350,7 @@ func force_flip(sound: bool = true) -> void:
 	_in_contact = false
 	_apply_color(false)
 	if sound:
-		AudioManager.play("switch_n" if pole == Magnetism.Pole.BLUE else "switch_s", -3.0, 0.8)
+		AudioManager.play(AudioManager.switch_sound(pole == Magnetism.Pole.BLUE), -3.0, 0.8)
 	AudioManager.vibrate(20)
 	if view:
 		view.on_switch(pole)

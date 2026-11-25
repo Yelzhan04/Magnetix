@@ -26,6 +26,9 @@
       "block": "turret_alley"
     },
     {
+      "block": "magnet_island"
+    },
+    {
       "block": "coin_arc_bonus",
       "params": {
         "bonus": "shield"

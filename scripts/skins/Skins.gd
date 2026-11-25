@@ -22,6 +22,26 @@ static func all() -> Array[Dictionary]:
 	return _list
 
 
+## v8: цель для монет — самый дешёвый скин, которого ещё нет: {"skin", "need"} (need = сколько
+## не хватает, 0 — уже хватает). Пусто — куплены все.
+static func next_goal() -> Dictionary:
+	var best: Dictionary = {}
+	for s in all():
+		if SaveManager.owns_skin(str(s["id"])):
+			continue
+		if best.is_empty() or int(s.get("price", 0)) < int(best.get("price", 0)):
+			best = s
+	if best.is_empty():
+		return {}
+	return {"skin": best, "need": maxi(0, int(best.get("price", 0)) - SaveManager.coins())}
+
+
+## Есть ли скин, на который уже хватает монет.
+static func can_buy_any() -> bool:
+	var g := next_goal()
+	return not g.is_empty() and int(g["need"]) == 0
+
+
 static func by_id(id: String) -> Dictionary:
 	for s in all():
 		if s["id"] == id:

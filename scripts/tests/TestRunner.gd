@@ -24,6 +24,8 @@ func _ready() -> void:
 	await _run("миры: у каждого свои механики и своё событие", _test_worlds)
 	await _run("механики миров: предсказание опасности и модель бота", _test_mechanics)
 	await _run("прогресс: открытие уровней", _test_unlock)
+	await _run("бесконечный забег: блоки, достройка и уборка, награда", _test_endless)
+	await _run("задание дня: одно на день, трасса, награда один раз", _test_daily)
 	for f in ["test_save.json", "test_save.bak", "test_save.tmp"]:
 		DirAccess.remove_absolute("user://" + f)
 	print("TESTS: %d passed, %d failed" % [_pass, _fail])
@@ -145,7 +147,7 @@ func _test_no_double_reward(e: Array[String]) -> void:
 func _test_skins(e: Array[String]) -> void:
 	_fresh_save()
 	var all := Skins.all()
-	_check(e, all.size() == 12, "скинов %d вместо 12" % all.size())
+	_check(e, all.size() == 14, "скинов %d вместо 14 (v8: +Радуга, +Пульсар)" % all.size())
 	var ids := {}
 	for s in all:
 		for k in ["id", "name", "price", "pattern", "core", "glow", "particles", "switch_fx", "appear"]:
@@ -405,3 +407,112 @@ func _test_unlock(e: Array[String]) -> void:
 	_check(e, GameManager.is_unlocked("scifi", 1), "второй уровень не открылся после первого")
 	_check(e, GameManager.levels_of("scifi").size() == 5, "в мире не 5 уровней")
 	_check(e, GameManager.style_stars("scifi") == Vector2i(1, GameManager.levels_of("scifi").size() * 3), "звёзды трассы посчитаны неверно")
+
+
+
+# --- v8: режимы ------------------------------------------------------------------------
+
+func _test_endless(e: Array[String]) -> void:
+	for st in TrackStyles.all():
+		var pool := RunModes.block_pool(st.id)
+		var tiers := {}
+		var rests := 0
+		for p in pool:
+			tiers[int(p["tier"])] = true
+			rests += int(bool(p["rest"]))
+		_check(e, pool.size() >= 8 and tiers.size() == 3 and rests > 0, "%s: мало блоков для бесконечного забега (%d)" % [st.id, pool.size()])
+		# Первые блоки — только простые, каждый 4-й — передышка
+		var gen := RunModes.EndlessGen.new(st.id, 42)
+		var seq: Array = []
+		for i in 16:
+			seq.append(gen.next())
+		for i in 4:
+			var ok := false
+			for p in pool:
+				if str(p["entry"]["block"]) == str(seq[i]["block"]) and int(p["tier"]) == 0:
+					ok = true
+			_check(e, ok, "%s: блок %d (%s) слишком сложный для начала" % [st.id, i, seq[i]["block"]])
+		_check(e, str(seq[3]["block"]) in RunModes.REST_BLOCKS and str(seq[7]["block"]) in RunModes.REST_BLOCKS,
+				"%s: нет передышек каждые 4 блока" % st.id)
+		for i in range(1, seq.size()):
+			_check(e, seq[i]["block"] != seq[i - 1]["block"], "%s: блок повторился подряд" % st.id)
+	_check(e, RunModes.endless_speed(0) < RunModes.endless_speed(20000.0) and RunModes.endless_speed(1e7) == RunModes.ENDLESS_SPEED_MAX,
+			"скорость не растёт или не ограничена")
+	# Сборка без финиша, достройка и уборка пройденного
+	TrackStyles.set_current("classic")
+	var lv := LevelLoader.new()
+	var cm := CollectibleManager.new()
+	add_child(cm)
+	lv.collectibles = cm
+	add_child(lv)
+	var gen2 := RunModes.EndlessGen.new("classic", 7)
+	var ok2 := lv.load_data(RunModes.endless_level("classic", gen2, 3))
+	_check(e, ok2 and lv.finish == null and lv.length > 3000.0, "уровень бесконечного забега не собрался или с финишем")
+	var len0 := lv.length
+	var n_before := lv.get_child_count()
+	lv.append_blocks([gen2.next(), gen2.next()])
+	_check(e, lv.length > len0 and lv.get_child_count() > n_before, "append_blocks не достроил трассу")
+	await get_tree().process_frame
+	var n_mid := lv.get_child_count()
+	var pruned := lv.prune_behind(len0)
+	await get_tree().process_frame
+	_check(e, pruned > 0 and lv.get_child_count() < n_mid, "prune_behind не убрал пройденные блоки")
+	var items0 := cm.item_count()
+	cm.prune_behind(-len0 + 200.0)
+	_check(e, cm.item_count() < items0, "предметы позади не убраны")
+	lv.queue_free()
+	cm.queue_free()
+	await get_tree().process_frame
+	# Награда: монеты сохраняются, рекорд, один раз на жетон
+	_fresh_save()
+	var res := {"coins": 30, "score": 900, "meters": 250, "max_combo": 10}
+	_check(e, SaveManager.commit_endless("tok-e", "classic", res), "commit_endless не принял забег")
+	_check(e, not SaveManager.commit_endless("tok-e", "classic", res.duplicate()), "бесконечный забег начислен дважды")
+	_check(e, SaveManager.endless_best("classic") == 250 and SaveManager.coins() == 30 + 250 / RunModes.METERS_PER_COIN,
+			"рекорд или монеты бесконечного забега неверны: %d / %d" % [SaveManager.endless_best("classic"), SaveManager.coins()])
+	var res2 := {"coins": 0, "score": 10, "meters": 300}
+	SaveManager.commit_endless("tok-e2", "classic", res2)
+	_check(e, bool(res2["record"]) and SaveManager.endless_best("classic") == 300, "новый рекорд не засчитан")
+
+
+func _test_daily(e: Array[String]) -> void:
+	_fresh_save()
+	RunModes.qa_date = "2026-11-25"
+	var a := RunModes.daily_info()
+	SaveManager.data["daily"] = {}
+	var b := RunModes.daily_info()
+	_check(e, a["style"] == b["style"] and a["goal"] == b["goal"], "задание дня не повторяется в тот же день")
+	_check(e, GameManager.is_world_unlocked(str(a["style"])), "задание дня в закрытом мире")
+	var lvl := RunModes.daily_level(a)
+	_check(e, LevelLoader.validate(lvl).is_empty() and lvl["blocks"].size() >= 8, "трасса дня некорректна")
+	var lvl2 := RunModes.daily_level(a)
+	_check(e, JSON.stringify(lvl) == JSON.stringify(lvl2), "трасса дня разная при повторе")
+	var goals := {}
+	for i in 40:
+		RunModes.qa_date = "2026-12-%02d" % (i % 28 + 1) if i < 28 else "2027-01-%02d" % (i - 27)
+		SaveManager.data["daily"] = {}
+		goals[RunModes.daily_info()["goal"]] = true
+	_check(e, goals.size() >= 4, "цели дня почти не меняются: %s" % [goals.keys()])
+	# Награда один раз, серия дней
+	RunModes.qa_date = "2026-11-25"
+	SaveManager.data["daily"] = {}
+	var info := RunModes.daily_info()
+	info["goal"] = "combo"
+	info["value"] = 10
+	var coins0 := SaveManager.coins()
+	var r1 := {"coins": 5, "score": 100, "max_combo": 12}
+	SaveManager.commit_daily("tok-d1", r1, RunModes.goal_met(info, r1))
+	_check(e, int(r1["daily_reward"]) == RunModes.DAILY_REWARD and SaveManager.coins() >= coins0 + 5 + RunModes.DAILY_REWARD,
+			"награда дня не начислена: %s, монет %d → %d" % [r1.get("daily_reward"), coins0, SaveManager.coins()])
+	var r2 := {"coins": 5, "score": 100, "max_combo": 12}
+	SaveManager.commit_daily("tok-d2", r2, true)
+	_check(e, int(r2["daily_reward"]) == 0, "награда дня начислена второй раз")
+	_check(e, int(SaveManager.data["daily"]["streak"]) == 1, "серия дней не началась")
+	# Завтра серия продолжается
+	RunModes.qa_date = ""
+	SaveManager.data["daily"]["date"] = RunModes.date_key(-1)
+	SaveManager.data["daily"]["last_done"] = RunModes.date_key(-1)
+	var t := RunModes.daily_info()
+	_check(e, int(t["streak"]) == 1 and RunModes.daily_reward(t) == RunModes.DAILY_REWARD + RunModes.DAILY_STREAK_STEP,
+			"серия дней не продолжилась")
+	RunModes.qa_date = ""

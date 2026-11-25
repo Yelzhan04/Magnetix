@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode blend_mix, cull_back, specular_schlick_ggx;
 // Энергетическое ядро шара: процедурная «текстура» скина + светящийся центр + ободок цвета полюса.
-// pattern: 0 стандарт, 1 плазма, 2 огонь, 3 лёд, 4 токсик, 5 галактика, 6 электро,
+// pattern: 0 стандарт, 1 плазма, 2 огонь, 3 лёд, 4 токсик, 5 галактика, 6 электро, (12 радуга, 13 пульсар — v8)
 //          7 золото, 8 чёрная дыра, 9 квант, 10 кибер, 11 алмаз
 
 uniform vec4 core_color : source_color = vec4(0.7, 0.97, 1.0, 1.0);
@@ -122,11 +122,22 @@ void fragment() {
 		pat = smoothstep(0.25, 0.0, c) + step(0.97, hash3(floor(lp * 30.0 + floor(t * 3.0)))) * 2.0;
 		met = 0.6;
 		rough = 0.02;
+	} else if (pattern == 12) {    // радуга (v8, анимированный): цветные полосы бегут по шару
+		pat = 0.5 + 0.5 * sin(p.y * 7.0 - t * 3.0);
+	} else if (pattern == 13) {    // пульсар (v8, анимированный): удары «сердца» — кольца от центра
+		float beat = pow(max(0.0, sin(TIME * 3.2)), 12.0) + 0.6 * pow(max(0.0, sin(TIME * 3.2 - 0.6)), 12.0);
+		float r = length(p.xy);
+		pat = pow(0.5 + 0.5 * sin(r * 16.0 - TIME * 9.0), 5.0) * (0.35 + beat) + beat * 0.6;
 	} else {                       // стандарт: энергетические прожилки
 		float n = fbm(p * 2.6 + vec3(0.0, t * 0.8, 0.0));
 		pat = smoothstep(0.42, 0.72, n);
 	}
 	base = mix(core_color.rgb, glow_color.rgb, clamp(pat, 0.0, 1.0));
+	if (pattern == 12) {
+		float h = fract(p.y * 0.35 + TIME * 0.18);
+		vec3 rainbow = clamp(abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+		base = mix(core_color.rgb, rainbow, 0.35 + 0.65 * pat);
+	}
 	vec3 hurt_col = vec3(1.0, 0.15, 0.1);
 	ALBEDO = mix(base * 0.35, hurt_col, hurt * 0.6);
 	METALLIC = met;

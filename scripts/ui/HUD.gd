@@ -12,6 +12,8 @@ signal next_requested
 signal home_requested
 signal pause_requested
 signal revive_requested
+## v8: «Поделиться результатом» (картинку собирает Game через ShareCard).
+signal share_requested
 
 const TOP := 44.0
 
@@ -52,6 +54,11 @@ var _tip: PanelContainer
 var _tip_label: Label
 var _tip_tw: Tween
 var _title_tw: Tween
+## v8: путь в бесконечном забеге и цель задания дня (под полосой прогресса).
+var _dist_label: Label
+var _goal_label: Label
+var _dist_shown := -1
+var _combo_mult_shown := 1
 
 
 ## Полоса прогресса.
@@ -222,6 +229,25 @@ func _ready() -> void:
 	_progress.offset_top = TOP + 46
 	_progress.offset_bottom = TOP + 54
 	root.add_child(_progress)
+	# Бесконечный забег: метры крупно; рекорд или цель дня — строкой ниже
+	_dist_label = UIKit.label("", 40, 900, Color.WHITE)
+	_dist_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_dist_label.offset_left = -150
+	_dist_label.offset_right = 150
+	_dist_label.offset_top = TOP + 34
+	_dist_label.offset_bottom = TOP + 84
+	_dist_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_dist_label.visible = false
+	root.add_child(_dist_label)
+	_goal_label = UIKit.label("", 20, 800, Color("ffe14d"))
+	_goal_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_goal_label.offset_left = -170
+	_goal_label.offset_right = 170
+	_goal_label.offset_top = TOP + 58
+	_goal_label.offset_bottom = TOP + 86
+	_goal_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_goal_label.visible = false
+	root.add_child(_goal_label)
 
 	# --- Правый верх: пауза, монеты, сферы
 	_pause_btn = UIKit.button("", 22)
@@ -262,25 +288,25 @@ func _ready() -> void:
 	orbs.add_child(_orb_label)
 	orbs.add_child(UIKit.Icon.new("orb", Color("b45cff"), 26))
 
-	# --- Очки и комбо
-	_score_label = UIKit.label("0", 28, 900)
-	_score_label.position = Vector2(24, TOP + 44)
+	# --- Очки и комбо (v8: крупнее и ярче, со свечением)
+	_score_label = UIKit.label("0", 46, 900, Color.WHITE)
+	_score_label.position = Vector2(22, TOP + 36)
 	root.add_child(_score_label)
-	_combo_label = UIKit.label("", 24, 900, Color("ffe14d"))
-	_combo_label.position = Vector2(24, TOP + 80)
-	_combo_label.pivot_offset = Vector2(0, 20)
+	_combo_label = UIKit.label("", 34, 900, Color("ffe14d"))
+	_combo_label.position = Vector2(22, TOP + 92)
+	_combo_label.pivot_offset = Vector2(0, 24)
 	root.add_child(_combo_label)
 	_combo_bar = ProgressFill.new()
 	_combo_bar.color = Color("ffe14d")
-	_combo_bar.position = Vector2(26, TOP + 114)
-	_combo_bar.size = Vector2(120, 6)
+	_combo_bar.position = Vector2(24, TOP + 140)
+	_combo_bar.size = Vector2(180, 8)
 	_combo_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_combo_bar.visible = false
 	root.add_child(_combo_bar)
 
 	# --- Активные бонусы
 	_bonus_row = HBoxContainer.new()
-	_bonus_row.position = Vector2(22, TOP + 128)
+	_bonus_row.position = Vector2(22, TOP + 158)
 	_bonus_row.add_theme_constant_override("separation", 8)
 	_bonus_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_bonus_row)
@@ -331,8 +357,11 @@ func _ready() -> void:
 	_hint_tw = create_tween().set_loops(4)
 	_hint_tw.tween_property(_hint, "modulate:a", 1.0, 0.6)
 	_hint_tw.tween_property(_hint, "modulate:a", 0.55, 0.6)
-	for l in [_coin_label, _orb_label, _score_label, _combo_label, _hint]:
+	for l in [_coin_label, _orb_label, _score_label, _combo_label, _hint, _dist_label, _goal_label]:
 		_ink(l)
+	_glow(_score_label, Color(0.45, 0.75, 1.0, 0.55))
+	_glow(_combo_label, Color(1.0, 0.85, 0.2, 0.5))
+	_glow(_dist_label, Color(0.45, 0.75, 1.0, 0.5))
 	_ink(_level_label, 5)
 
 	_indicator = PolarityIndicator.new()
@@ -361,6 +390,14 @@ func _ink(l: Label, px: int = 8) -> void:
 	l.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.07, 0.8))
 
 
+## Мягкое цветное свечение вокруг текста (тень без сдвига с широкой обводкой).
+func _glow(l: Label, c: Color) -> void:
+	l.add_theme_color_override("font_shadow_color", c)
+	l.add_theme_constant_override("shadow_offset_x", 0)
+	l.add_theme_constant_override("shadow_offset_y", 0)
+	l.add_theme_constant_override("shadow_outline_size", 18)
+
+
 func _side_label(text: String, c: Color, y: float) -> Label:
 	var l := UIKit.label(text, 24, 800, c)
 	_ink(l)
@@ -386,7 +423,48 @@ func blocks_point(p: Vector2) -> bool:
 # --- Обновления ---------------------------------------------------------------------
 
 func set_level(num: int, title: String) -> void:
-	var text := "УРОВЕНЬ %d · %s" % [num, title] if title != "" else "УРОВЕНЬ %d" % num
+	set_title("УРОВЕНЬ %d · %s" % [num, title] if title != "" else "УРОВЕНЬ %d" % num)
+
+
+## Бесконечный забег: вместо полосы прогресса — метры и рекорд.
+func set_endless(best_m: int) -> void:
+	_progress.visible = false
+	_dist_label.visible = true
+	_goal_label.visible = best_m > 0
+	_goal_label.offset_top = TOP + 86
+	_goal_label.offset_bottom = TOP + 112
+	_goal_label.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
+	_goal_label.text = "РЕКОРД %d м" % best_m
+	set_distance(0)
+
+
+func set_distance(m: int) -> void:
+	if m == _dist_shown:
+		return
+	_dist_shown = m
+	_dist_label.text = "%d м" % m
+
+
+## Новый рекорд по ходу забега: строка рекорда загорается.
+func endless_record() -> void:
+	_goal_label.visible = true
+	_goal_label.text = "НОВЫЙ РЕКОРД!"
+	_goal_label.add_theme_color_override("font_color", Color("29ffd1"))
+	_goal_label.pivot_offset = Vector2(170, 13)
+	_goal_label.scale = Vector2(1.4, 1.4)
+	create_tween().tween_property(_goal_label, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK)
+
+
+## Задание дня: цель и её прогресс под полосой прогресса. done — цель уже выполнена.
+func set_goal(text: String, done: bool = false) -> void:
+	_goal_label.visible = text != ""
+	if _goal_label.text == text:
+		return
+	_goal_label.text = text
+	_goal_label.add_theme_color_override("font_color", Color("29ffd1") if done else Color("ffe14d"))
+
+
+func set_title(text: String) -> void:
 	_level_label.text = text
 	# Длинное название — уменьшаем шрифт, чтобы не залезть на кнопку паузы
 	var font := _level_label.get_theme_font("font")
@@ -421,6 +499,7 @@ func set_status(text: String, c: Color = Color("29ffd1")) -> void:
 
 ## Подсказка мира (первая встреча с механикой).
 func tip(text: String, c: Color) -> void:
+	root.move_child(_tip, -1)   # поверх окна итогов («картинка сохранена»)
 	_tip_label.text = text
 	(_tip.get_theme_stylebox("panel") as StyleBoxFlat).border_color = Color(c, 0.85)
 	_tip.reset_size()
@@ -587,10 +666,26 @@ func set_combo(count: int, mult: int) -> void:
 	if count <= 1:
 		_combo_label.text = ""
 		_combo_bar.visible = false
+		_combo_mult_shown = 1
 		return
 	_combo_label.text = "КОМБО %d%s" % [count, ("  x%d" % mult) if mult > 1 else ""]
-	_combo_label.scale = Vector2(1.18, 1.18)
-	create_tween().tween_property(_combo_label, "scale", Vector2.ONE, 0.12)
+	# Цвет растёт с множителем: x1 светло-жёлтый → x2 жёлтый → x3 оранжевый → x5 розовый → x7+ бирюзовый
+	var c := Color("fff3a8")
+	if mult >= 7:
+		c = Color("29ffd1")
+	elif mult >= 5:
+		c = Color("ff5fa2")
+	elif mult >= 3:
+		c = Color("ff9d3d")
+	elif mult >= 2:
+		c = Color("ffe14d")
+	_combo_label.add_theme_color_override("font_color", c)
+	_combo_label.add_theme_color_override("font_shadow_color", Color(c, 0.55))
+	_combo_bar.color = c
+	var punch := 1.25 if mult > _combo_mult_shown else 1.14
+	_combo_mult_shown = mult
+	_combo_label.scale = Vector2(punch, punch)
+	create_tween().tween_property(_combo_label, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK)
 	_combo_bar.visible = true
 	_combo_t = combo_window
 
@@ -842,6 +937,9 @@ func show_victory(res: Dictionary, has_next: bool) -> void:
 	coins.add_child(UIKit.label("+%d" % (int(res.get("coins", 0)) + int(res.get("bonus_coins", 0))), 40, 900, Color("ffd34d")))
 	coins.add_child(UIKit.Icon.new("coin", Color("ffc535"), 44))
 	v.add_child(coins)
+	_skin_goal(v)
+	if res.has("daily"):
+		_daily_rows(v, res)
 	# Бонусы победы: первое прохождение, новые звёзды, рекорд
 	var bon: Dictionary = res.get("bonuses", {})
 	var parts: Array[String] = []
@@ -874,6 +972,7 @@ func show_victory(res: Dictionary, has_next: bool) -> void:
 	h.add_theme_constant_override("separation", 12)
 	v.add_child(h)
 	_btn(h, "ЕЩЁ РАЗ", restart_requested, not has_next, 80)
+	_share_btn(h, 80)
 	_btn(h, "МЕНЮ", home_requested, false, 80)
 
 
@@ -885,6 +984,8 @@ func show_game_over(reason: String, res: Dictionary, can_revive: bool) -> void:
 	var r := UIKit.label(reason, 30, 700)
 	r.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(r)
+	if res.has("daily"):
+		_daily_rows(v, res)
 	_stats(v, [
 		["Пройдено", "%d%%" % roundi(float(res.get("progress", 0.0)) * 100.0)],
 		["Очки", res.get("score", 0)],
@@ -896,3 +997,127 @@ func show_game_over(reason: String, res: Dictionary, can_revive: bool) -> void:
 		_btn(v, "ПРОДОЛЖИТЬ ЗА РЕКЛАМУ", revive_requested, true)
 	_btn(v, "ЗАНОВО", restart_requested, not can_revive)
 	_btn(v, "МЕНЮ", home_requested)
+
+
+## Задание дня на экране итогов: цель (выполнена или нет), награда и серия дней.
+func _daily_rows(v: VBoxContainer, res: Dictionary) -> void:
+	var ok := bool(res.get("goal_ok", false))
+	var goal := UIKit.label(("ЦЕЛЬ ВЫПОЛНЕНА: " if ok else "Цель: ") + str(res.get("goal_text", "")), 24, 800,
+			Color("1fd8a8") if ok else Color(UIKit.st().ui_text, 0.85))
+	goal.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(goal)
+	var reward := int(res.get("daily_reward", 0))
+	if reward > 0:
+		var r := UIKit.label("Награда дня +%d  ·  серия %d %s" % [reward, int(res.get("streak", 1)), _days(int(res.get("streak", 1)))],
+				24, 900, Color("ffd34d"))
+		r.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(r)
+		r.modulate.a = 0.0
+		r.create_tween().tween_property(r, "modulate:a", 1.0, 0.3).set_delay(0.9)
+	elif ok:
+		var r2 := UIKit.label("Награда дня уже получена — завтра новое задание", 20, 700, Color(UIKit.st().ui_text, 0.75))
+		r2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		r2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(r2)
+
+
+static func _days(n: int) -> String:
+	var m10 := n % 10
+	var m100 := n % 100
+	if m10 == 1 and m100 != 11:
+		return "день"
+	if m10 >= 2 and m10 <= 4 and (m100 < 12 or m100 > 14):
+		return "дня"
+	return "дней"
+
+
+## Бесконечный забег окончен: метры крупно, рекорд, монеты (сохраняются всегда), статистика.
+func show_endless_over(reason: String, res: Dictionary) -> void:
+	var v := _open_overlay(0.6)
+	_title(v, "ЗАБЕГ ОКОНЧЕН", Color("ff3b5c"), 52)
+	var r := UIKit.label(reason, 26, 700, Color(UIKit.st().ui_text, 0.8))
+	r.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(r)
+	var m := _title(v, "%d м" % int(res.get("meters", 0)), UIKit.st().ui_title, 84)
+	m.pivot_offset = Vector2(270, 50)
+	m.scale = Vector2(0.6, 0.6)
+	m.create_tween().tween_property(m, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_delay(0.2)
+	if bool(res.get("record", false)):
+		var rec := _title(v, "НОВЫЙ РЕКОРД!", Color("1fd8a8"), 36)
+		rec.modulate.a = 0.0
+		rec.create_tween().tween_property(rec, "modulate:a", 1.0, 0.3).set_delay(0.6)
+		get_tree().create_timer(0.6, true, false, true).timeout.connect(func() -> void: AudioManager.play("star", -3.0, 1.2))
+	else:
+		var b := UIKit.label("Рекорд мира: %d м" % int(res.get("best_m", 0)), 24, 700, Color(UIKit.st().ui_text, 0.75))
+		b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(b)
+	var coins := HBoxContainer.new()
+	coins.alignment = BoxContainer.ALIGNMENT_CENTER
+	coins.add_child(UIKit.label("+%d" % (int(res.get("coins", 0)) + int(res.get("bonus_coins", 0))), 40, 900, Color("ffd34d")))
+	coins.add_child(UIKit.Icon.new("coin", Color("ffc535"), 44))
+	v.add_child(coins)
+	_skin_goal(v)
+	_stats(v, [
+		["Очки", res.get("score", 0)],
+		["Монеты за забег", res.get("coins", 0)],
+		["За метры и рекорд", res.get("bonus_coins", 0)],
+		["Макс. комбо", res.get("max_combo", 0)],
+		["Near Miss", res.get("near_misses", 0)],
+		["Время", "%.1f с" % float(res.get("time", 0.0))],
+	])
+	_achievement_rows(v, 0.8)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	v.add_child(h)
+	_btn(h, "ЕЩЁ РАЗ", restart_requested, true, 86)
+	_share_btn(h, 86)
+	_btn(h, "МЕНЮ", home_requested, false, 86)
+
+
+## Зачем монеты: «до скина X осталось N» или «хватает на новый скин» (v8).
+func _skin_goal(v: VBoxContainer) -> void:
+	var g := Skins.next_goal()
+	if g.is_empty():
+		return
+	var text := "Хватает на новый скин «%s» — загляни в магазин!" % g["skin"]["name"] if int(g["need"]) == 0 \
+			else "До скина «%s» осталось %d монет" % [g["skin"]["name"], int(g["need"])]
+	var l := UIKit.label(text, 21, 800, Color("1fd8a8") if int(g["need"]) == 0 else Color(UIKit.st().ui_text, 0.8))
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(l)
+
+
+## Кнопка «Поделиться» (значок): картинка с результатом.
+func _share_btn(parent: Container, h: float) -> Button:
+	var b := UIKit.button("", 24)
+	b.custom_minimum_size = Vector2(h, h)
+	var ic := ShareIcon.new()
+	ic.color = UIKit.st().ui_text
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	b.add_child(ic)
+	b.pressed.connect(func() -> void:
+		b.disabled = true
+		share_requested.emit()
+		get_tree().create_timer(1.5, true, false, true).timeout.connect(func() -> void:
+			if is_instance_valid(b):
+				b.disabled = false))
+	parent.add_child(b)
+	return b
+
+
+## Значок «поделиться»: три точки, соединённые линиями.
+class ShareIcon extends Control:
+	var color := Color.WHITE
+
+	func _draw() -> void:
+		var s := minf(size.x, size.y)
+		var c := size * 0.5
+		var a := c + Vector2(s * 0.17, -s * 0.2)
+		var b := c + Vector2(-s * 0.19, 0)
+		var d := c + Vector2(s * 0.17, s * 0.2)
+		draw_line(a, b, color, s * 0.05, true)
+		draw_line(b, d, color, s * 0.05, true)
+		for p in [a, b, d]:
+			draw_circle(p, s * 0.085, color)

@@ -29,6 +29,13 @@
       "block": "secret_route"
     },
     {
+      "block": "magnet_island",
+      "params": {
+        "pole": "blue"
+      },
+      "mirror": true
+    },
+    {
       "block": "coin_arc_bonus",
       "params": {
         "bonus": "magnet"

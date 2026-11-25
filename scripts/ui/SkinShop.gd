@@ -20,6 +20,8 @@ var _action: Button
 var _bought: Label
 var _mode_btns: Array[Button] = []
 var _tiles: Array[SkinTile] = []
+var _drag: UIKit.DragScroll
+var _goal: Label
 var _selected := ""
 var _prev_style := ""
 
@@ -101,6 +103,12 @@ class SkinTile extends Button:
 		var r := Rect2(Vector2.ZERO, size)
 		var glow: Color = skin["glow_c"]
 		var core: Color = skin["core_c"]
+		var anim := str(skin.get("anim", ""))
+		var beat := 1.0
+		if anim == "rainbow":
+			glow = Color.from_hsv(fmod(_t * 0.2, 1.0), 0.75, 1.0)
+		elif anim == "pulse":
+			beat = 1.0 + 0.12 * pow(maxf(0.0, sin(_t * 3.2)), 12.0)
 		var sb := UIKit.panel_style(glow if selected else Color(st.ui_border, 0.35), 22)
 		sb.bg_color = Color(0.03, 0.04, 0.09, 0.92)
 		if selected:
@@ -112,14 +120,27 @@ class SkinTile extends Button:
 		var c := Vector2(size.x * 0.5, 70)
 		var pulse := 0.85 + 0.15 * sin(_t * 3.0)
 		draw_texture_rect(Magnetism.glow_texture(), Rect2(c - Vector2(66, 66), Vector2(132, 132)), false, Color(glow, 0.55 * pulse))
-		draw_circle(c, 34, glow.darkened(0.35))
-		draw_circle(c, 28, glow)
-		draw_circle(c, 17, core)
+		draw_circle(c, 34 * beat, glow.darkened(0.35))
+		draw_circle(c, 28 * beat, glow)
+		draw_circle(c, 17 * beat, core)
+		# Частицы скина кружат вокруг шара
+		for i in 3:
+			var a := _t * (1.6 + i * 0.4) + i * TAU / 3.0
+			draw_circle(c + Vector2(cos(a), sin(a) * 0.6) * (48.0 + 4.0 * sin(_t * 2.0 + i)), 3.0, Color(glow.lightened(0.4), 0.85))
 		draw_circle(c + Vector2(-9, -10), 6, Color(1, 1, 1, 0.75))
 		draw_arc(c, 42, _t * 2.0, _t * 2.0 + PI * 1.3, 24, Color(glow.lightened(0.3), 0.9), 4.0, true)
-		if not owned:
+		var can_buy := not owned and SaveManager.coins() >= int(skin.get("price", 0))
+		if not owned and not can_buy:
 			draw_circle(c, 36, Color(0, 0, 0, 0.45))
 			UIKit.draw_icon(self, "lock", Rect2(c - Vector2(16, 16), Vector2(32, 32)), Color(1, 1, 1, 0.85))
+		# Значки: «можно купить» (хватает монет) и «анимированный»
+		if can_buy:
+			var k := 0.75 + 0.25 * sin(_t * 4.0)
+			st.box(self, Rect2(8, 8, 74, 24), Color(0.12, 0.75, 0.42, k), 12)
+			draw_string(Magnetism.font(800), Vector2(16, 26), "КУПИ", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
+		if anim != "":
+			st.box(self, Rect2(size.x - 70, 8, 62, 24), Color(0.55, 0.25, 0.95, 0.9), 12)
+			draw_string(Magnetism.font(800), Vector2(size.x - 62, 26), "АНИМ", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
 		var f := st.font(800)
 		var fs := int(20 * st.font_size_scale)
 		var nm := str(skin["name"])
@@ -141,6 +162,7 @@ class SkinTile extends Button:
 
 
 func _ready() -> void:
+	GameManager.notify_web_ready()
 	_prev_style = TrackStyles.current().id
 	TrackStyles.set_current(SHOP_STYLE)
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -198,10 +220,15 @@ func _ready() -> void:
 	_action.pressed.connect(_on_action)
 	box.add_child(_action)
 
+	# Зачем копить монеты: ближайший скин и сколько до него осталось
+	_goal = UIKit.label("", 22, 800, Color("ffd34d"))
+	_goal.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_goal)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	box.add_child(scroll)
+	_drag = UIKit.drag_scroll(scroll)
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 12)
@@ -211,7 +238,9 @@ func _ready() -> void:
 	for sk in Skins.all():
 		var tile := SkinTile.new(st, sk)
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tile.pressed.connect(_select.bind(str(sk["id"])))
+		tile.pressed.connect(func() -> void:
+			if not _drag.moved:
+				_select(str(sk["id"])))
 		grid.add_child(tile)
 		_tiles.append(tile)
 	_select.call_deferred(SaveManager.current_skin())
@@ -294,8 +323,9 @@ func _select(id: String) -> void:
 		t.selected = t.skin["id"] == id
 	var sk := Skins.by_id(id)
 	_name.text = str(sk["name"])
-	_info.text = "Частицы: %s  ·  Переключение: %s" % [PARTICLES.get(sk.get("particles", ""), "искры"),
-			SWITCH_FX.get(sk.get("switch_fx", ""), "волна")]
+	_info.text = ("Анимированный  ·  " if str(sk.get("anim", "")) != "" else "") + "Частицы: %s  ·  Переключение: %s" % [
+			PARTICLES.get(sk.get("particles", ""), "искры"), SWITCH_FX.get(sk.get("switch_fx", ""), "волна")]
+	_update_goal()
 	if not first:
 		AudioManager.play("ui_tap", -4.0)
 		_preview.spin()
@@ -303,7 +333,18 @@ func _select(id: String) -> void:
 	_refresh_action()
 
 
+func _update_goal() -> void:
+	var g := Skins.next_goal()
+	if g.is_empty():
+		_goal.text = "Все скины собраны!"
+	elif int(g["need"]) == 0:
+		_goal.text = "Монет хватает на новый скин — выбирай со значком «КУПИ»"
+	else:
+		_goal.text = "Монеты — за уровни, задания дня и забеги. До «%s» ещё %d" % [g["skin"]["name"], int(g["need"])]
+
+
 func _refresh_action() -> void:
+	_update_goal()
 	var sk := Skins.by_id(_selected)
 	var price := int(sk.get("price", 0))
 	if SaveManager.current_skin() == _selected:

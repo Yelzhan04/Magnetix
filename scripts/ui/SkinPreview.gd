@@ -1,5 +1,5 @@
 class_name SkinPreview
-extends SubViewportContainer
+extends Control
 ## Живое 3D-превью шара в магазине скинов: тот же BallView3D, что в игре (ядро, кольцо,
 ## частицы, след, свечение). Два режима:
 ##  • «Витрина» — крупный шар над неоновым постаментом летает восьмёркой (виден след),
@@ -48,18 +48,27 @@ var _px := Vector2.ZERO
 func _init(px: Vector2) -> void:
 	_px = px
 	custom_minimum_size = px
-	stretch = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sm := ShaderMaterial.new()
-	sm.shader = preload("res://shaders/rounded_view.gdshader")
-	sm.set_shader_parameter("px_size", px)
-	sm.set_shader_parameter("radius", 20.0)
-	material = sm
 	viewport.own_world_3d = true
 	viewport.transparent_bg = false
 	viewport.msaa_3d = Viewport.MSAA_4X
 	viewport.size = Vector2i(px)
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(viewport)
+	# Картинку вьюпорта показывает обычный TextureRect (без SubViewportContainer:
+	# облегчённый веб-движок собран без «продвинутых» GUI-классов)
+	var view := TextureRect.new()
+	view.texture = viewport.get_texture()
+	view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	view.stretch_mode = TextureRect.STRETCH_SCALE
+	view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	view.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var sm := ShaderMaterial.new()
+	sm.shader = preload("res://shaders/rounded_view.gdshader")
+	sm.set_shader_parameter("px_size", px)
+	sm.set_shader_parameter("radius", 20.0)
+	view.material = sm
+	add_child(view)
 
 
 func _ready() -> void:

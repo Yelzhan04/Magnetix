@@ -56,6 +56,11 @@ static func defaults() -> Dictionary:
 		"committed_runs": [],
 		"stats": {"runs": 0, "wins": 0, "deaths": 0, "perfect_runs": 0, "best_combo": 0, "near_total": 0, "precise_total": 0},
 		"achievements": {},
+		"tutorial_done": false,
+		"bonus_seen": [],
+		# v8: рекорды бесконечного забега по мирам {мир: {"best_m", "best_score"}} и задание дня
+		"endless": {},
+		"daily": {},
 	}
 
 
@@ -67,6 +72,10 @@ func load_game() -> void:
 		loaded_from = "backup" if not d.is_empty() else "new"
 		if loaded_from == "backup":
 			push_warning("[Save] основной файл повреждён — загружена резервная копия")
+	if d.is_empty():
+		d = _read_old_name_save()
+		if not d.is_empty():
+			loaded_from = "old_name"
 	if d.is_empty():
 		d = defaults()
 		_migrate_old_settings(d)
@@ -119,6 +128,24 @@ func _merge(base: Dictionary, over: Dictionary) -> Dictionary:
 		else:
 			out[k] = over[k]
 	return out
+
+
+## v8: игра переименована в Magnetix. На ПК папка user:// зависит от названия проекта
+## (…/app_userdata/<название>), поэтому прогресс ищем и в старой папке «MAGNET RUSH».
+## В вебе и на телефонах путь от названия не зависит, там этот поиск ничего не находит.
+const OLD_USER_DIR_NAME := "MAGNET RUSH"
+
+
+func _read_old_name_save() -> Dictionary:
+	if OS.has_feature("web") or OS.has_feature("mobile"):
+		return {}
+	var old_dir := OS.get_user_data_dir().get_base_dir().path_join(OLD_USER_DIR_NAME)
+	if old_dir == OS.get_user_data_dir():
+		return {}
+	var d := _read(old_dir.path_join(FILE))
+	if d.is_empty():
+		d = _read(old_dir.path_join(BAK))
+	return d
 
 
 func _migrate_old_settings(d: Dictionary) -> void:
@@ -257,6 +284,89 @@ func record_attempt(died: bool, res: Dictionary = {}) -> void:
 		if coins() != before:
 			coins_changed.emit(coins())
 	save_game()
+
+
+## Бесконечный забег закончился (финиша нет): монеты сохраняются всегда, сверху — монеты за
+## метры и бонус за новый рекорд мира. В res дописываются "bonus_coins", "record", "best_m".
+func commit_endless(token: String, style: String, res: Dictionary) -> bool:
+	var tokens: Array = data["committed_runs"]
+	if token.is_empty() or token in tokens:
+		return false
+	tokens.append(token)
+	while tokens.size() > MAX_RUN_TOKENS:
+		tokens.pop_front()
+	_add_loot(res)
+	var m := int(res.get("meters", 0))
+	var all: Dictionary = data["endless"]
+	var rec: Dictionary = all.get(style, {})
+	var old_best := int(rec.get("best_m", 0))
+	var extra := m / RunModes.METERS_PER_COIN
+	res["record"] = m > old_best and m > 0
+	if res["record"]:
+		extra += RunModes.ENDLESS_RECORD_BONUS if old_best > 0 else 0
+		rec["best_m"] = m
+	rec["best_score"] = maxi(int(rec.get("best_score", 0)), int(res.get("score", 0)))
+	all[style] = rec
+	data["endless"] = all
+	data["coins"] = coins() + extra
+	res["best_m"] = int(rec["best_m"]) if rec.has("best_m") else m
+	var before := coins()
+	new_achievements.append_array(Achievements.check(data))
+	extra += coins() - before
+	res["bonus_coins"] = extra
+	save_game()
+	coins_changed.emit(coins())
+	return true
+
+
+func endless_best(style: String) -> int:
+	return int((data["endless"] as Dictionary).get(style, {}).get("best_m", 0))
+
+
+## Задание дня пройдено (финиш): монеты забега и — один раз в день, если цель выполнена, —
+## награда дня. В res дописываются "bonus_coins", "daily_reward", "streak".
+func commit_daily(token: String, res: Dictionary, goal_ok: bool) -> bool:
+	var tokens: Array = data["committed_runs"]
+	if token.is_empty() or token in tokens:
+		return false
+	tokens.append(token)
+	while tokens.size() > MAX_RUN_TOKENS:
+		tokens.pop_front()
+	_add_loot(res)
+	var st: Dictionary = data["stats"]
+	st["wins"] = int(st.get("wins", 0)) + 1
+	if res.get("perfect", false):
+		st["perfect_runs"] = int(st.get("perfect_runs", 0)) + 1
+	var d: Dictionary = data.get("daily", {})
+	d["best"] = maxi(int(d.get("best", 0)), int(res.get("score", 0)))
+	var extra := 0
+	res["daily_reward"] = 0
+	if goal_ok and not bool(d.get("done", false)):
+		var reward := RunModes.daily_reward(d)
+		extra += reward
+		res["daily_reward"] = reward
+		d["done"] = true
+		d["streak"] = int(d.get("streak", 0)) + 1
+		d["last_done"] = str(d.get("date", ""))
+	res["streak"] = int(d.get("streak", 0))
+	data["daily"] = d
+	data["coins"] = coins() + extra
+	var before := coins()
+	new_achievements.append_array(Achievements.check(data))
+	extra += coins() - before
+	res["bonus_coins"] = extra
+	save_game()
+	coins_changed.emit(coins())
+	return true
+
+
+func _add_loot(res: Dictionary) -> void:
+	data["coins"] = coins() + int(res.get("coins", 0))
+	data["orbs"] = int(data["orbs"]) + int(res.get("orbs", 0))
+	data["crystals"] = int(data["crystals"]) + int(res.get("crystals", 0))
+	data["total_score"] = int(data["total_score"]) + int(res.get("score", 0))
+	var st: Dictionary = data["stats"]
+	st["best_combo"] = maxi(int(st.get("best_combo", 0)), int(res.get("max_combo", 0)))
 
 
 # --- Скины -----------------------------------------------------------------------

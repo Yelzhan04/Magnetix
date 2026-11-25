@@ -17,6 +17,15 @@ extends Hazard
 ## Хитбокс чуть меньше картинки, чтобы смерть ощущалась честной. [ДОГАДКА]
 @export_range(0.3, 1.0) var hitbox_height: float = 0.7
 
+## v8 «Подвижные шипы»: полоса ездит вдоль своей стены туда-обратно на slide_amp px
+## (синусоида с периодом slide_period, с). 0 — неподвижные шипы.
+@export var slide_amp: float = 0.0
+@export var slide_period: float = 2.6
+@export var slide_phase: float = 0.0
+var _base := Vector2.ZERO
+var _slide_t := 0.0
+var _hinted := false
+
 var _shape: CollisionShape2D
 var _fx: Node2D
 var _time := 0.0
@@ -27,8 +36,15 @@ func _init() -> void:
 	reason = "Шипы"
 
 
+func _exit_tree() -> void:
+	if view and is_instance_valid(view):
+		view.queue_free()
+
+
 func _ready() -> void:
 	super()
+	_base = position
+	_slide_t = slide_phase * slide_period
 	_shape = CollisionShape2D.new()
 	_shape.shape = RectangleShape2D.new()
 	add_child(_shape, false, Node.INTERNAL_MODE_FRONT)
@@ -43,6 +59,36 @@ func _ready() -> void:
 		return
 	_fx = Magnetism.make_fx_layer(self, _draw_fx, -1)
 	_refresh()
+
+
+func _slide_offset(tt: float) -> Vector2:
+	return Vector2.RIGHT.rotated(rotation) * slide_amp * sin(TAU * tt / slide_period)
+
+
+func _physics_process(delta: float) -> void:
+	if slide_amp > 0.0 and not Engine.is_editor_hint():
+		_slide_t += delta * Obstacle.speed_scale
+		position = _base + _slide_offset(_slide_t)
+		if view:
+			view.position = Theme3D.to3d(global_position)
+		if not _hinted:
+			var pl := near.player(self)
+			if pl and pl.global_position.y - global_position.y < 1000.0:
+				_hinted = true
+				WorldManager.notice("slide_spikes")
+	super(delta)
+
+
+## Подвижные шипы: опасность через dt считаем в будущем положении полосы.
+func danger_at(p: Vector2, dt: float, r: float = 24.0) -> bool:
+	if slide_amp <= 0.0:
+		return clearance(p, r) < 6.0
+	var shift := _slide_offset(_slide_t + dt * Obstacle.speed_scale) - (position - _base)
+	return clearance(p - shift, r) < 6.0
+
+
+func reach() -> float:
+	return maxf(size.x, size.y) * 0.5 + slide_amp + 60.0
 
 
 ## Расстояние от шара до зубьев (прямоугольник хитбокса в локальных координатах).

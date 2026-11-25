@@ -26,12 +26,15 @@
       "block": "risk_reward"
     },
     {
+      "block": "flip_walls"
+    },
+    {
       "block": "mine_field"
     },
     {
       "block": "safe_zone",
       "params": {
-        "bonus": "health"
+        "bonus": "slowmo"
       }
     },
     {

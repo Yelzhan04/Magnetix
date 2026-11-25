@@ -4,9 +4,28 @@
   "theme": "Industrial Chaos Factory",
   "tagline": "Фабрика: конвейеры, краны, грузы",
   "accent": "f7c613",
-  "mechanics": ["conveyor", "cargo", "crane", "dwall", "press"],
+  "mechanics": [
+    "conveyor",
+    "cargo",
+    "crane",
+    "dwall",
+    "press"
+  ],
   "world_event": "factory_overload",
-  "combo_tiers": [[25, 5], [12, 3], [5, 2]],
+  "combo_tiers": [
+    [
+      25,
+      5
+    ],
+    [
+      12,
+      3
+    ],
+    [
+      5,
+      2
+    ]
+  ],
   "comic_words": false,
   "hud_plate": 0.5,
   "hints": {
@@ -14,6 +33,9 @@
     "cargo": "Тень на полу — сверху падает груз!",
     "crane": "Кран носит груз через трассу",
     "dwall": "Стену можно пробить — с ускорением бесплатно",
-    "press": "Гидропресс: удары по очереди"
+    "press": "Гидропресс: удары по очереди",
+    "flip": "Стена мигает — сейчас сменит цвет! Переключись вовремя",
+    "island": "Магнитный остров: смени цвет и перелети на него",
+    "slide_spikes": "Шипы ездят вдоль стены — уходи на другую сторону"
   }
 }

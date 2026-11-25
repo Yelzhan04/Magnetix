@@ -11,6 +11,12 @@
   [headers.values]
     Content-Type = "application/wasm"
 
+# Заранее сжатые движок и данные игры (их распаковывает сама страница)
+[[headers]]
+  for = "/*.gz.bin"
+  [headers.values]
+    Content-Type = "application/octet-stream"
+
 # Имена файлов не меняются между сборками, поэтому браузер должен
 # проверять свежесть, иначе игроки увидят старую версию.
 [[headers]]

@@ -317,3 +317,112 @@ static func menu_background(parent: Control) -> ColorRect:
 	Background.configure_sky(mat, st())
 	parent.add_child(sky)
 	return sky
+
+
+## v8: прокрутка списка пальцем или мышью прямо по карточкам (кнопкам) и колесом, с инерцией.
+## Встроенная прокрутка ScrollContainer не начинается, если палец лёг на кнопку, поэтому
+## список прокручиваем сами. moved — касание стало прокруткой: обработчик кнопки его проверяет
+## и не срабатывает (иначе отпускание пальца после прокрутки «нажмёт» карточку).
+class DragScroll extends Node:
+	const THRESHOLD := 14.0
+	var scroll: ScrollContainer
+	var moved := false
+	var _down := false
+	var _start := Vector2.ZERO
+	var _start_scroll := 0.0
+	var _vel := 0.0
+	var _pos := 0.0
+	var _last_y := 0.0
+	var _last_t := 0
+
+	func _init(sc: ScrollContainer) -> void:
+		scroll = sc
+		sc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _is_press(e: InputEvent) -> bool:
+		return e is InputEventScreenTouch or (e is InputEventMouseButton and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT \
+				and e.device != InputEvent.DEVICE_ID_EMULATION)
+
+	func _input(e: InputEvent) -> void:
+		if not scroll.is_visible_in_tree():
+			return
+		if e is InputEventMouseButton and e.pressed and (e as InputEventMouseButton).button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			if scroll.get_global_rect().has_point(e.position):
+				_vel = 0.0
+				_pos = clampf(scroll.scroll_vertical + (-90.0 if (e as InputEventMouseButton).button_index == MOUSE_BUTTON_WHEEL_UP else 90.0), 0.0, _max())
+				scroll.scroll_vertical = int(_pos)
+			return
+		if _is_press(e):
+			if e.pressed:
+				if scroll.get_global_rect().has_point(e.position):
+					_down = true
+					moved = false
+					_start = e.position
+					_start_scroll = scroll.scroll_vertical
+					_pos = _start_scroll
+					_vel = 0.0
+					_last_y = e.position.y
+					_last_t = Time.get_ticks_usec()
+			elif _down:
+				_down = false
+				if not moved:
+					_vel = 0.0
+			return
+		var drag := e is InputEventScreenDrag or (e is InputEventMouseMotion and e.device != InputEvent.DEVICE_ID_EMULATION \
+				and ((e as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT) != 0)
+		if _down and drag:
+			var dy: float = e.position.y - _start.y
+			if not moved and absf(dy) > THRESHOLD:
+				moved = true
+			if moved:
+				var now := Time.get_ticks_usec()
+				var dt := maxf(0.001, (now - _last_t) / 1000000.0)
+				_vel = lerpf(_vel, -(e.position.y - _last_y) / dt, 0.4)
+				_last_y = e.position.y
+				_last_t = now
+				_pos = clampf(_start_scroll - dy, 0.0, _max())
+				scroll.scroll_vertical = int(_pos)
+				get_viewport().set_input_as_handled()
+
+	func _process(delta: float) -> void:
+		if _down or absf(_vel) < 8.0:
+			return
+		_pos = clampf(_pos + _vel * delta, 0.0, _max())
+		scroll.scroll_vertical = int(_pos)
+		_vel *= pow(0.04, delta)
+		if _pos <= 0.0 or _pos >= _max():
+			_vel = 0.0
+
+	func _max() -> float:
+		var c := scroll.get_child(0) as Control if scroll.get_child_count() > 0 else null
+		return maxf(0.0, (c.size.y if c else 0.0) - scroll.size.y)
+
+
+## Подключить прокрутку пальцем к списку. Возвращает её (для проверки moved в обработчиках).
+static func drag_scroll(sc: ScrollContainer) -> DragScroll:
+	var d := DragScroll.new(sc)
+	sc.add_sibling.call_deferred(d)
+	return d
+
+
+
+## Пульсирующая точка-значок в углу кнопки («есть что купить»).
+class Badge extends Control:
+	var _t := 0.0
+
+	func _process(delta: float) -> void:
+		_t += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var k := 1.0 + 0.15 * sin(_t * 5.0)
+		draw_circle(Vector2(10, 10), 12 * k, Color(0.02, 0.02, 0.06, 0.8))
+		draw_circle(Vector2(10, 10), 9 * k, Color("2bd96b"))
+
+
+static func add_badge(b: Control) -> void:
+	var d := Badge.new()
+	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	d.position = Vector2(b.custom_minimum_size.x - 18, -2)
+	d.size = Vector2(20, 20)
+	b.add_child(d)

@@ -75,6 +75,11 @@ static func canonical(type: String) -> String:
 func setup(list: Array, start: float) -> void:
 	start_y = start
 	events.clear()
+	append(list)
+
+
+## Добавить события (бесконечный забег — вместе с новыми блоками трассы).
+func append(list: Array) -> void:
 	for e in list:
 		if typeof(e) != TYPE_DICTIONARY:
 			continue

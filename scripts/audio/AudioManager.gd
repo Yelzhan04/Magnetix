@@ -23,6 +23,9 @@ const SFX_NAMES := [
 	"crusher", "blade", "gate_open", "crumble", "pulse", "speed", "slowmo", "phase", "magnet",
 	"combo", "near_miss", "alarm", "ui_open",
 	"attract", "repel", "respawn", "perfect", "combo_break", "pause", "resume",
+	# v8: свой звук смены полярности в каждом мире (у Классики — общий switch_n / switch_s)
+	"switch_n_scifi", "switch_s_scifi", "switch_n_popart", "switch_s_popart",
+	"switch_n_artdeco", "switch_s_artdeco", "switch_n_brick", "switch_s_brick",
 ]
 ## Эти звуки идут в шину UI (своя громкость «Интерфейс»).
 const UI_SOUNDS := ["ui_tap", "ui_open", "pause", "resume", "star"]
@@ -246,6 +249,13 @@ func _process(delta: float) -> void:
 # --- Звуки ---------------------------------------------------------------------------------------
 
 ## Проиграть звук. pitch_jitter — случайный разброс высоты, чтобы повторы не надоедали.
+## Звук смены полярности текущего мира (к синему — N, к красному — S).
+func switch_sound(to_blue: bool) -> String:
+	var base := "switch_n" if to_blue else "switch_s"
+	var own: String = base + "_" + TrackStyles.current().id
+	return own if _sfx.has(own) else base
+
+
 func play(sfx_name: String, volume_db: float = 0.0, pitch: float = 1.0, pitch_jitter: float = 0.04) -> void:
 	if not _sfx.has(sfx_name):
 		return
@@ -298,7 +308,8 @@ func toggle_sound() -> bool:
 
 
 func vibrate(ms: int = 15) -> void:
-	if OS.has_feature("mobile") and bool(SaveManager.get_setting("vibration", true)):
+	# В вебе на Android работает navigator.vibrate (на iPhone браузер вибрацию не даёт)
+	if (OS.has_feature("mobile") or OS.has_feature("web_android")) and bool(SaveManager.get_setting("vibration", true)):
 		Input.vibrate_handheld(ms)
 
 

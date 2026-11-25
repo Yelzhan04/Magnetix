@@ -12,18 +12,22 @@ extends RefCounted
 const CHUNK := 16.0
 
 
-static func build(th: Theme3D, parent: Node3D, y0: float, y1: float) -> void:
+## idx0 — номер первого куска (бесконечный забег достраивает декор кусками дальше).
+## Возвращает номер следующего куска. У каждого куска meta "y1" — где он кончается (для уборки).
+static func build(th: Theme3D, parent: Node3D, y0: float, y1: float, idx0: int = 0) -> int:
 	var hq := Stage3D.current == null or Stage3D.current.high_quality
 	var y := y0
-	var idx := 0
+	var idx := idx0
 	while y < y1:
 		var root := Node3D.new()
 		root.name = "Decor%d" % idx
 		root.set_meta("kind", "Decor")
+		root.set_meta("y1", minf(y + CHUNK, y1))
 		parent.add_child(root)
 		_chunk(th, root, y, minf(y + CHUNK, y1), hq, idx)
 		y += CHUNK
 		idx += 1
+	return idx
 
 
 static func _mm(mesh: Mesh, xforms: Array[Transform3D], mat: Material, root: Node3D, cols: Array[Color] = []) -> void:

@@ -23,6 +23,9 @@
       "block": "overload_intro"
     },
     {
+      "block": "slide_spikes"
+    },
+    {
       "block": "coin_arc_bonus",
       "params": {
         "bonus": "health"

@@ -1,12 +1,12 @@
 ; Engine configuration file.
-; MAGNET RUSH — Sprint 01 Core Prototype
+; MAGNETIX (репозиторий MAGNET_RUSH)
 
 config_version=5
 
 [application]
 
-config/name="MAGNET RUSH"
-config/description="Sprint 01: core magnetic prototype"
+config/name="Magnetix"
+config/description="Magnetix: one-tap magnetic arcade runner"
 run/main_scene="res://scenes/main/Main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
@@ -15,6 +15,7 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 SaveManager="*res://scripts/core/SaveManager.gd"
 GameManager="*res://scripts/core/GameManager.gd"
 AudioManager="*res://scripts/audio/AudioManager.gd"
+Loading="*res://scripts/ui/LevelLoading.gd"
 
 [display]
 
@@ -41,3 +42,4 @@ common/physics_interpolation=true
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 environment/defaults/default_clear_color=Color(0.039, 0.051, 0.09, 1)
+textures/lossless_compression/force_png=true

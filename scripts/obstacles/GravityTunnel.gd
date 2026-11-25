@@ -14,10 +14,16 @@ var _mats: Array[StandardMaterial3D] = []
 var _t := 0.0
 var _player: MagnetBall
 var _swirl: CPUParticles3D
+var _view: Node3D
 
 
 func configure(d: Dictionary) -> void:
 	length = float(d.get("length", length))
+
+
+func _exit_tree() -> void:
+	if _view and is_instance_valid(_view):
+		_view.queue_free()
 
 
 func _ready() -> void:
@@ -29,6 +35,7 @@ func _ready() -> void:
 	var root := Node3D.new()
 	root.position = Theme3D.to3d(global_position)
 	Stage3D.current.add_view(root)
+	_view = root
 	var n := maxi(3, int(length / 150.0))
 	for i in n + 1:
 		var y := i * length / n * Theme3D.U

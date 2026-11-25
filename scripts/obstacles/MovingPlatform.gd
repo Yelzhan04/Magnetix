@@ -27,6 +27,11 @@ func configure(d: Dictionary) -> void:
 	t = float(d.get("phase", 0.0)) * period
 
 
+func _exit_tree() -> void:
+	if _rail and is_instance_valid(_rail):
+		_rail.queue_free()
+
+
 func _ready() -> void:
 	add_child(surface)
 	_apply()

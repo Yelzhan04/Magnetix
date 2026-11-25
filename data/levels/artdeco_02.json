@@ -26,6 +26,12 @@
       "block": "risk_reward"
     },
     {
+      "block": "flip_walls",
+      "params": {
+        "period": 3.6
+      }
+    },
+    {
       "block": "rhythm_gates"
     },
     {

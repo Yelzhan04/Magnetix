@@ -30,6 +30,9 @@
       "block": "secret_route"
     },
     {
+      "block": "magnet_cross"
+    },
+    {
       "block": "event_zone",
       "events": [
         {

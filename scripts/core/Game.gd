@@ -39,6 +39,18 @@ var _result: Dictionary = {}
 var _qa_quit := false
 var _bot: Node
 var world: WorldManager
+## v8: режим забега (GameManager.mode) и его данные.
+var _mode := "level"
+var _gen: RunModes.EndlessGen
+var _endless_best := 0
+var _endless_record_shown := false
+var _endless_goal := 0          # QA: `--endless-goal=N` — остановить забег на N метрах
+var _daily: Dictionary = {}
+## Снимок экрана в конце забега (для картинки «Поделиться»).
+var _snap: Image
+## Бесконечный забег: держим построенным столько пути впереди и столько позади шара, px.
+const ENDLESS_AHEAD := 3600.0
+const ENDLESS_KEEP := 1400.0
 
 
 func _ready() -> void:
@@ -74,7 +86,33 @@ func _ready() -> void:
 	hud.set_plate(world.config.hud_plate)
 
 	_connect_hud()
-	if not level.load_level(GameManager.current_level_path):
+	# Сборка по шагам под экраном загрузки (Loading): между шагами экран успевает
+	# перерисоваться и сдвинуть полосу. Пока идёт сборка, игра на паузе.
+	get_tree().paused = true
+	Loading.set_progress(0.2, "Строим трассу")
+	await get_tree().process_frame
+	_mode = GameManager.mode
+	var loaded := false
+	match _mode:
+		"endless":
+			var seed_value := int(GameManager.run_data.get("seed", 1))
+			for a in OS.get_cmdline_user_args():
+				if a.begins_with("--seed="):
+					seed_value = int(a.trim_prefix("--seed="))
+				elif a.begins_with("--endless-goal="):
+					_endless_goal = int(a.trim_prefix("--endless-goal="))
+			_gen = RunModes.EndlessGen.new(TrackStyles.current().id, seed_value)
+			_endless_best = SaveManager.endless_best(TrackStyles.current().id)
+			level.preload_blocks(_gen.pool.map(func(p: Dictionary) -> String: return str(p["entry"]["block"])))
+			loaded = level.load_data(RunModes.endless_level(TrackStyles.current().id, _gen), "бесконечный забег")
+		"daily":
+			_daily = GameManager.run_data.get("info", {})
+			loaded = level.load_data(GameManager.run_data.get("level", {}), "задание дня")
+		_:
+			loaded = level.load_level(GameManager.current_level_path)
+	if not loaded:
+		get_tree().paused = false
+		Loading.hide_now()
 		player.alive = false
 		player.visible = false
 		hud.show_game_over("Не удалось загрузить уровень", {}, false)
@@ -90,17 +128,21 @@ func _ready() -> void:
 	player.set_pole(cfg["pole"])
 	player.velocity = player.forward_dir * player.forward_speed
 	_start = cfg["start"]
-	_track_length = maxf(1.0, (level.finish.position - _start).dot(player.forward_dir))
+	_track_length = maxf(1.0, (level.finish.position - _start).dot(player.forward_dir)) if level.finish else maxf(1.0, level.length)
 	events.setup(level.events, _start.y)
 	collectibles.finalize()
 
 	camera.target = player
 	camera.snap()
 	stage.cam2d = camera
-	stage.build_track(_start.y, level.finish.position.y)
+	Loading.set_progress(0.5, "Расставляем препятствия")
+	await get_tree().process_frame
+	stage.build_track(_start.y, level.finish.position.y if level.finish else _start.y - level.length)
+	Loading.set_progress(0.72, "Включаем свет")
+	await get_tree().process_frame
 	stage.attach_player(player, Skins.by_id(SaveManager.current_skin()))
-	player.view.appear()
-	stage.warmup()
+	Loading.set_progress(0.85, "Разогреваем шейдеры")
+	await stage.warmup()
 	AudioManager.duck_music(false)
 	AudioManager.set_intensity(0.0)
 	AudioManager.set_danger(false)
@@ -108,15 +150,27 @@ func _ready() -> void:
 
 	_connect_game()
 	var title := str(level.data.get("title", GameManager.current_level_title))
-	hud.set_level(GameManager.level_index + 1, title)
+	match _mode:
+		"endless":
+			hud.set_title("БЕСКОНЕЧНЫЙ ЗАБЕГ · " + TrackStyles.current().title)
+			hud.set_endless(_endless_best)
+		"daily":
+			hud.set_title("ЗАДАНИЕ ДНЯ · " + TrackStyles.current().title)
+		_:
+			hud.set_level(GameManager.level_index + 1, title)
 	hud.set_hp(player.health.hp, player.health.max_hp, false)
 	hud.set_pole(player.pole, true)
 	hud.set_coins(0)
 	hud.set_orbs(0)
 	hud.set_score(0)
+	get_tree().paused = false
+	player.view.appear()
 	_running = true
+	Loading.finish()
+	_start_tutorial()
+	GameManager.notify_web_ready()
 
-	if _autoplay:
+	if _autoplay and not "--no-bot" in OS.get_cmdline_user_args():   # --no-bot: QA-снимки обучения
 		var bot := preload("res://scripts/core/AutoPilot.gd").new()
 		bot.player = player
 		bot.obstacles = obstacles
@@ -126,12 +180,28 @@ func _ready() -> void:
 		_bot = bot
 
 
+## Обучение на первой трассе или стрелки «тянет/отталкивает» в первых забегах.
+func _start_tutorial() -> void:
+	var full := Tutorial.wanted()
+	if not full and not Tutorial.arrows_wanted():
+		return
+	var tut := Tutorial.new()
+	tut.mode = Tutorial.Mode.FULL if full else Tutorial.Mode.ARROWS
+	tut.game = self
+	tut.player = player
+	tut.stage = stage
+	tut.obstacles = obstacles
+	tut.collectibles = collectibles
+	add_child(tut)
+
+
 func _connect_hud() -> void:
 	hud.pause_requested.connect(_pause)
 	hud.resume_requested.connect(_resume)
 	hud.restart_requested.connect(_restart)
 	hud.next_requested.connect(_next)
 	hud.home_requested.connect(_home)
+	hud.share_requested.connect(_share)
 
 
 func _connect_game() -> void:
@@ -149,6 +219,7 @@ func _connect_game() -> void:
 	hs.phase_used.connect(_on_phase_used)
 
 	collectibles.picked.connect(_on_picked)
+	collectibles.chain_done.connect(_on_chain_done)
 	collectibles.powerup_picked.connect(_on_powerup_picked)
 	collectibles.orbs_changed.connect(func(bank: int) -> void: hud.set_orbs(bank))
 	powerups.activated.connect(_on_bonus_started)
@@ -165,9 +236,13 @@ func _connect_game() -> void:
 	world.mechanic.connect(_on_mechanic)
 	world.hint.connect(func(text: String, c: Color) -> void: hud.tip(text, c))
 	for g in get_tree().get_nodes_in_group(&"obstacles"):
-		if g is EnergyGate:
-			(g as EnergyGate).opened.connect(func() -> void:
-				hud.popup("ВОРОТА ОТКРЫТЫ", Color("b45cff"), _screen(player.global_position) + Vector2(0, -140), 34))
+		_hook_gate(g)
+
+
+func _hook_gate(g: Node) -> void:
+	if g is EnergyGate:
+		(g as EnergyGate).opened.connect(func() -> void:
+			hud.popup("ВОРОТА ОТКРЫТЫ", Color("b45cff"), _screen(player.global_position) + Vector2(0, -140), 34))
 
 
 ## Точка трассы → экран (для HUD).
@@ -181,7 +256,12 @@ func _physics_process(delta: float) -> void:
 	if not _running or get_tree().paused:
 		return
 	_time += delta
-	hud.set_progress((player.global_position - _start).dot(player.forward_dir) / _track_length)
+	if _mode == "endless":
+		_update_endless()
+	else:
+		hud.set_progress((player.global_position - _start).dot(player.forward_dir) / _track_length)
+	if _mode == "daily" and Engine.get_physics_frames() % 15 == 0:
+		_update_daily_goal()
 	if Engine.get_physics_frames() % 10 == 0:
 		_update_music()
 	hud.update_bonus_timers(powerups)
@@ -191,6 +271,7 @@ func _physics_process(delta: float) -> void:
 		_inverted = inv
 		hud.set_inverted(_inverted)
 	_update_status()
+	_update_clean(delta)
 	_precise_cd = maxf(0.0, _precise_cd - delta)
 	if not _precise.is_empty():
 		_precise["t"] = float(_precise["t"]) - delta
@@ -199,6 +280,83 @@ func _physics_process(delta: float) -> void:
 		elif float(_precise["t"]) <= 0.0:
 			combo.add("precise", player.global_position)
 			_precise = {}
+
+
+# --- v8: бесконечный забег и задание дня ----------------------------------------------
+
+func _update_endless() -> void:
+	var d := (player.global_position - _start).dot(player.forward_dir)
+	player.forward_speed = RunModes.endless_speed(d)
+	if _ext_step > 0 or level.length - d < ENDLESS_AHEAD:
+		_extend_endless(d)
+	var m := RunModes.meters(d)
+	hud.set_distance(m)
+	if _endless_best > 0 and m > _endless_best and not _endless_record_shown:
+		_endless_record_shown = true
+		hud.endless_record()
+		AudioManager.play("star", -4.0, 1.2)
+	if _endless_goal > 0 and m >= _endless_goal and _autoplay:
+		_endless_goal = 0
+		print("AUTOPLAY: ENDLESS GOAL m=%d time=%.2f hp=%d blocks=%d speed=%.0f nodes=%d items=%d extend_worst=%.1fms steps_us=%s" % [m, _time,
+				player.health.hp, _gen.n, player.forward_speed, get_tree().get_node_count(), collectibles.item_count(),
+				_ext_worst_us / 1000.0, _ext_us])
+		print("AUTOPLAY: PERF ", _bot.call("perf_line") if _bot else "")
+		if _qa_quit:
+			GameManager.quit(0)
+
+
+## Достроить блок впереди и убрать пройденное позади (узлы, предметы, пол и декор).
+var _ext_worst_us := 0
+var _ext_step := 0
+var _ext_d := 0.0
+var _ext_us := [0, 0, 0, 0]
+
+
+## Достройка разбита на три кадра (блок → уборка позади → пол и декор), чтобы на телефоне
+## не было рывка: каждый шаг — несколько миллисекунд.
+func _extend_endless(d: float) -> void:
+	if _ext_step == 0:
+		_ext_step = 1
+		_ext_d = d
+	var t0 := Time.get_ticks_usec()
+	match _ext_step:
+		1:
+			var first := level.get_child_count()
+			var evs := level.append_blocks([_gen.next()])
+			if not evs.is_empty():
+				events.append(evs)
+			for i in range(first, level.get_child_count()):
+				_hook_gate(level.get_child(i))
+		2:
+			level.prune_behind(_ext_d - ENDLESS_KEEP)
+			collectibles.prune_behind(player.global_position.y + 900.0)
+			collectibles.finalize()
+		3:
+			stage.extend_track(player.global_position.y + ENDLESS_KEEP, _start.y - level.length)
+	var dt := Time.get_ticks_usec() - t0
+	_ext_us[_ext_step] = maxi(int(_ext_us[_ext_step]), dt)
+	_ext_worst_us = maxi(_ext_worst_us, dt)
+	_ext_step = 0 if _ext_step >= 3 else _ext_step + 1
+
+
+## Задание дня: прогресс цели под полосой прогресса.
+func _update_daily_goal() -> void:
+	var res := _stats()
+	var g := RunModes.goal_progress(_daily, res)
+	var ok := RunModes.goal_met(_daily, res)
+	var text := RunModes.goal_text(_daily)
+	match str(_daily.get("goal", "")):
+		"nohit":
+			text = "БЕЗ УДАРОВ" + ("" if g.x == 0 else " — не вышло")
+		"coins":
+			text = "МОНЕТЫ %d%% / %d%%" % [g.x, g.y]
+		"combo":
+			text = "КОМБО %d / %d" % [mini(g.x, g.y), g.y]
+		"near":
+			text = "NEAR MISS %d / %d" % [mini(g.x, g.y), g.y]
+		"chains":
+			text = "ЦЕПОЧКИ %d / %d" % [mini(g.x, g.y), g.y]
+	hud.set_goal(text, ok and str(_daily.get("goal", "")) != "nohit" and str(_daily.get("goal", "")) != "coins")
 
 
 ## Динамическая музыка: слой «напряжения» растёт с комбо и во время события мира,
@@ -265,6 +423,8 @@ func _on_damaged(hp: int, reason: String) -> void:
 	camera.shake(0.55)
 	combo.break_combo()
 	_precise = {}
+	_clean_t = 0.0
+	_clean_n = 0
 	hud.popup("-1 HP", Color("ff3b5c"), _screen(player.global_position) + Vector2(0, -80), 38)
 	if world.comic_words():
 		hud.crash_panel()
@@ -291,9 +451,54 @@ func _on_picked(kind: String, value: int, at: Vector2) -> void:
 		get_tree().create_timer(0.45, false).timeout.connect(func() -> void: hud.bump_coins(collectibles.coins))
 
 
+## v8 риск и награда: цепочка монет собрана целиком.
+func _on_chain_done(count: int, bonus: int, at: Vector2) -> void:
+	combo.add("coin_chain", at, count)
+	hud.popup("ЦЕПОЧКА x%d  +%d" % [count, bonus], Color("ffd23f"), _screen(at) + Vector2(0, -100), 40)
+	get_tree().create_timer(0.3, false).timeout.connect(func() -> void: hud.bump_coins(collectibles.coins))
+
+
+## v8: серия без ошибок — каждые CLEAN_STEP секунд без урона растущий бонус очков и монет.
+const CLEAN_STEP := 10.0
+var _clean_t := 0.0
+var _clean_n := 0
+var best_clean := 0.0
+
+
+func _update_clean(delta: float) -> void:
+	_clean_t += delta
+	best_clean = maxf(best_clean, _clean_t)
+	if _clean_t >= CLEAN_STEP * (_clean_n + 1):
+		_clean_n += 1
+		var pts := 100 * _clean_n
+		var coins_bonus := 2 * _clean_n
+		combo.add_score(pts)
+		collectibles.award_coins(coins_bonus, player.global_position)
+		hud.popup("БЕЗ ОШИБОК %d С  +%d" % [int(CLEAN_STEP * _clean_n), pts], Color("7dffb2"),
+				_screen(player.global_position) + Vector2(0, -150), 36)
+
+
+## Первая встреча с бонусом: короткое пояснение, что он делает (один раз на сохранение).
+const BONUS_TIPS := {
+	"shield": "Щит: следующий удар не отнимет сердце",
+	"magnet": "Магнит: монеты сами летят к шару",
+	"slowmo": "Замедление: препятствия двигаются медленнее",
+	"double": "x2: каждая монета считается за две",
+	"phase": "Фаза: шар пролетает сквозь опасности",
+	"speed": "Ускорение: быстрее к финишу, больше очков",
+	"pulse": "Импульс: расталкивает всё вокруг",
+	"health": "+1 сердце",
+}
+
+
 func _on_powerup_picked(kind: String, at: Vector2) -> void:
 	combo.add("powerup", at)
 	powerups.activate(kind)
+	var seen: Array = SaveManager.data.get("bonus_seen", [])
+	if kind not in seen and BONUS_TIPS.has(kind):
+		seen.append(kind)
+		SaveManager.data["bonus_seen"] = seen
+		hud.tip(BONUS_TIPS[kind], CollectibleManager.powerup_color(stage.theme, kind) if Stage3D.current else Color.WHITE)
 
 
 func _on_bonus_started(kind: String, duration: float) -> void:
@@ -377,6 +582,10 @@ func _stats() -> Dictionary:
 		"near_misses": combo.near_misses,
 		"precise": combo.precise_switches,
 		"time": _time,
+		"chains": collectibles.chains_done,
+		"coins_total": collectibles.coins_total,
+		"coins_picked": collectibles.coins_total - collectibles.count_alive("coin"),
+		"meters": RunModes.meters((player.global_position - _start).dot(player.forward_dir)),
 	}
 
 
@@ -395,19 +604,33 @@ func _on_player_died(reason: String) -> void:
 	AudioManager.set_intensity(0.0)
 	AudioManager.set_danger(false)
 	_result = _stats()
+	if _mode == "endless":
+		_result["committed"] = SaveManager.commit_endless(GameManager.run_token, TrackStyles.current().id, _result)
+	elif _mode == "daily":
+		_daily_result(_result, false)
+	if _autoplay and _mode == "endless":
+		print("AUTOPLAY: ENDLESS DIED blocks=%d nodes=%d items=%d extend_worst=%.1fms bonus=%s record=%s" % [_gen.n,
+				get_tree().get_node_count(), collectibles.item_count(), _ext_worst_us / 1000.0, _result.get("bonus_coins"), _result.get("record")])
 	if _autoplay:
-		print("AUTOPLAY: DIED reason=%s pos=%s time=%.2f switches=%d hp_lost=%d progress=%.2f" % [
-			reason, player.global_position, _time, player.switch_count, player.health.hp_lost, float(_result["progress"])])
+		print("AUTOPLAY: DIED reason=%s pos=%s time=%.2f switches=%d hp_lost=%d progress=%.2f meters=%d" % [
+			reason, player.global_position, _time, player.switch_count, player.health.hp_lost, float(_result["progress"]),
+			int(_result["meters"])])
 		if _qa_quit:
 			GameManager.quit(1)
 			return
 	# Короткое замедление — поражение читается, а не просто «мигает»
 	Engine.time_scale = death_slowmo
 	await get_tree().create_timer(0.4, true, false, true).timeout
+	await RenderingServer.frame_post_draw
+	_snap = ShareCard.grab(get_viewport())   # кадр поражения — для картинки «Поделиться»
 	Engine.time_scale = 1.0
 	AudioManager.play("game_over", -2.0)
 	await get_tree().create_timer(0.35, true, false, true).timeout
-	hud.show_game_over(reason, _result, false)
+	if _mode == "endless":
+		hud.show_endless_over(reason, _result)
+	else:
+		hud.show_game_over(reason, _result, false)
+	_qa_share()
 
 
 func _on_finished() -> void:
@@ -430,7 +653,11 @@ func _on_finished() -> void:
 	_result = res
 	GameManager.on_level_finished()
 	SaveManager.record_attempt(false, res)
-	res["committed"] = SaveManager.commit_run(GameManager.run_token, GameManager.current_level_id, res)
+	if _mode == "daily":
+		_daily_result(res, true)
+		res["committed"] = SaveManager.commit_daily(GameManager.run_token, res, bool(res["goal_ok"]))
+	else:
+		res["committed"] = SaveManager.commit_run(GameManager.run_token, GameManager.current_level_id, res)
 	hud.set_progress(1.0)
 	camera.shake(0.4)
 	if perfect:
@@ -445,8 +672,73 @@ func _on_finished() -> void:
 		if _qa_quit:
 			GameManager.quit(0)
 			return
+	await RenderingServer.frame_post_draw
+	_snap = ShareCard.grab(get_viewport())   # кадр финиша — для картинки «Поделиться»
 	await get_tree().create_timer(1.1, true, false, true).timeout
 	hud.show_victory(res, GameManager.has_next_level())
+	_qa_share()
+
+
+## Итоги задания дня: выполнена ли цель (для экрана итогов и награды).
+func _daily_result(res: Dictionary, finished: bool) -> void:
+	res["daily"] = true
+	res["goal_text"] = RunModes.goal_text(_daily)
+	# Цель засчитывается только на финише; поражение показывает, что было нужно
+	res["goal_ok"] = finished and RunModes.goal_met(_daily, res)
+	if _autoplay:
+		print("AUTOPLAY: DAILY style=%s goal=%s ok=%s progress=%s" % [_daily.get("style", ""), _daily.get("goal", ""),
+				res["goal_ok"], RunModes.goal_progress(_daily, res)])
+
+
+func _qa_share() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--qa-share="):
+			await get_tree().create_timer(0.3, true, false, true).timeout
+			await _share()
+			if not "--qa-share-stay" in OS.get_cmdline_user_args():
+				GameManager.quit(0)
+
+
+## «Поделиться»: картинка с итогом (ShareCard) — меню «Поделиться» в браузере или файл.
+func _share() -> void:
+	var r := _result
+	var st := TrackStyles.current()
+	var info := {"world": st.title, "url": ShareCard.game_url()}
+	var text := ""
+	match _mode:
+		"endless":
+			info["line"] = "Бесконечный забег"
+			info["big"] = "%d м" % int(r.get("meters", 0))
+			info["big_label"] = "ПРОЙДЕНО"
+			info["badge"] = "НОВЫЙ РЕКОРД!" if bool(r.get("record", false)) else ""
+			text = "Magnetix: %d м в бесконечном забеге (%s). Сможешь дальше?" % [int(r.get("meters", 0)), st.title]
+		"daily":
+			info["line"] = "Задание дня " + RunModes.date_key()
+			info["big"] = str(r.get("score", 0))
+			info["big_label"] = "ОЧКОВ"
+			info["stars"] = int(r.get("stars", 0))
+			info["badge"] = "ЦЕЛЬ ВЫПОЛНЕНА" if bool(r.get("goal_ok", false)) else ""
+			text = "Magnetix: задание дня — %d очков. Сможешь лучше?" % int(r.get("score", 0))
+		_:
+			info["line"] = "Уровень %d · %s" % [GameManager.level_index + 1, GameManager.current_level_title]
+			info["big"] = str(r.get("score", 0))
+			info["big_label"] = "ОЧКОВ"
+			if r.has("stars"):
+				info["stars"] = int(r["stars"])
+			info["badge"] = "PERFECT RUN" if bool(r.get("perfect", false)) else ""
+			text = "Magnetix: %d очков на уровне «%s». Сможешь лучше?" % [int(r.get("score", 0)), GameManager.current_level_title]
+	info["stats"] = [["Комбо", r.get("max_combo", 0)], ["Монеты", r.get("coins", 0)], ["Время", "%.0f с" % float(r.get("time", 0.0))]]
+	var img: Image = await ShareCard.render(hud, info, _snap)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--qa-share="):   # QA: сохранить карточку и не открывать папку
+			img.save_png(a.trim_prefix("--qa-share="))
+			print("AUTOPLAY: SHARE CARD %dx%d" % [img.get_width(), img.get_height()])
+			return
+	var where := ShareCard.share(img, text)
+	if where != "shared":
+		hud.tip("Картинка сохранена: " + where.get_file(), Color("29ffd1"))
+	if _autoplay:
+		print("AUTOPLAY: SHARE %s %dx%d" % [where, img.get_width(), img.get_height()])
 
 
 # --- Пауза и переходы -----------------------------------------------------------------
@@ -481,7 +773,10 @@ func _next() -> void:
 
 func _home() -> void:
 	await hud.fade_out(0.2).finished
-	GameManager.open_level_select(GameManager.style_id)
+	if _mode == "daily":
+		GameManager.go_to_menu()
+	else:
+		GameManager.open_level_select(GameManager.style_id)
 
 
 func _notification(what: int) -> void:
@@ -504,6 +799,8 @@ func _back() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	if not _running and not _ended:   # уровень ещё собирается под экраном загрузки
 		return
 	match (event as InputEventKey).keycode:
 		KEY_ESCAPE, KEY_P:

@@ -26,6 +26,10 @@
       "block": "cargo_drop"
     },
     {
+      "block": "magnet_cross",
+      "mirror": true
+    },
+    {
       "block": "secret_route"
     },
     {

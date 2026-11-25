@@ -23,6 +23,7 @@ func _ready() -> void:
 	scroll.custom_minimum_size = Vector2(0, 820)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(scroll)
+	UIKit.drag_scroll(scroll)
 	var rows := VBoxContainer.new()
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rows.add_theme_constant_override("separation", 8)

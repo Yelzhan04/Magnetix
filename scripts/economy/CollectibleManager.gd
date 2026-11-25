@@ -8,6 +8,10 @@ extends Node
 signal picked(kind: String, value: int, at: Vector2)
 signal powerup_picked(kind: String, at: Vector2)
 signal orbs_changed(bank: int)
+## v8: цепочка монет собрана целиком (ни одной не пропущено). bonus — монеты сверху.
+signal chain_done(count: int, bonus: int, at: Vector2)
+## Цепочка оборвалась (монета осталась позади) — для подсказок и статистики.
+signal chain_broken(got: int, count: int)
 
 const PICK_R := {"coin": 34.0, "orb": 38.0, "crystal": 42.0, "powerup": 44.0}
 const POWERUPS := ["health", "shield", "magnet", "speed", "slowmo", "double", "phase", "pulse"]
@@ -40,20 +44,55 @@ func clear() -> void:
 		if it.has("view") and is_instance_valid(it["view"]):
 			it["view"].queue_free()
 	_items.clear()
+	chains.clear()
+	chains_done = 0
 	_cursor = 0
 	_free_chunks()
 	_chunked = false
 
 
+## Цепочки монет: id → {"n": сколько, "got": собрано, "broken": пропущена ли}.
+var chains: Array[Dictionary] = []
+var chains_done := 0
+
+
+## Новая цепочка из n монет (фигура «coins» в уровне). Возвращает её номер.
+func new_chain(n: int) -> int:
+	chains.append({"n": n, "got": 0, "broken": false})
+	return chains.size() - 1
+
+
+## Бонус за цепочку: половина её монет сверху, не меньше 2. [ДОГАДКА]
+static func chain_bonus(n: int) -> int:
+	return maxi(2, n / 2)
+
+
 ## Добавить предмет. kind: coin / orb / crystal / powerup (тогда sub — вид бонуса).
-func add_item(kind: String, pos: Vector2, sub: String = "") -> void:
+## chain ≥ 0 — монета из цепочки (см. new_chain).
+func add_item(kind: String, pos: Vector2, sub: String = "", chain: int = -1) -> void:
 	var it := {"kind": kind, "pos": pos, "sub": sub, "alive": true}
+	if chain >= 0:
+		it["chain"] = chain
 	if kind == "coin":
 		coins_total += 1
 	# Монеты до finalize() собираются в MultiMesh-куски; поздние — отдельным видом
 	if Stage3D.current and (kind != "coin" or _chunked):
 		it["view"] = _make_view(kind, sub, pos)
 	_items.append(it)
+
+
+## Бесконечный забег: забыть предметы позади y_behind (2D, позади шара — больше y).
+## После этого нужен finalize() — он пересоберёт куски монет.
+func prune_behind(y_behind: float) -> void:
+	var keep: Array[Dictionary] = []
+	for it in _items:
+		if it["pos"].y > y_behind:
+			_miss(it)
+			if it.has("view") and is_instance_valid(it["view"]):
+				it["view"].queue_free()
+		else:
+			keep.append(it)
+	_items = keep
 
 
 ## Отсортировать по ходу трассы (вызывается после сборки уровня).
@@ -117,6 +156,11 @@ func _set_chunk_pos(it: Dictionary, pos: Vector2, hidden: bool = false) -> void:
 		return
 	var b := Basis.from_scale(Vector3.ZERO) if hidden else Basis.IDENTITY
 	mmi.multimesh.set_instance_transform(int(it["ci"]), Transform3D(b, Theme3D.to3d(pos, 0.05)))
+
+
+## Сколько предметов в списке (QA: бесконечный забег должен их убирать).
+func item_count() -> int:
+	return _items.size()
 
 
 func count_alive(kind: String) -> int:
@@ -392,6 +436,7 @@ func _physics_process(delta: float) -> void:
 	var pp := player.global_position
 	# Предметы далеко позади больше не проверяем
 	while _cursor < _items.size() and _items[_cursor]["pos"].y > pp.y + 400.0:
+		_miss(_items[_cursor])
 		_cursor += 1
 	var i := _cursor
 	while i < _items.size():
@@ -415,6 +460,17 @@ func _physics_process(delta: float) -> void:
 				_set_chunk_pos(it, pos)
 		if d < PICK_R[it["kind"]] + player.radius * 0.5:
 			_pick(it)
+
+
+## Предмет остался позади живым: монета из цепочки рвёт цепочку.
+func _miss(it: Dictionary) -> void:
+	if not it["alive"] or not it.has("chain"):
+		return
+	var ch: Dictionary = chains[int(it["chain"])]
+	if not ch["broken"]:
+		ch["broken"] = true
+		if int(ch["got"]) > 0:
+			chain_broken.emit(int(ch["got"]), int(ch["n"]))
 
 
 func _pick(it: Dictionary) -> void:
@@ -449,8 +505,23 @@ func _pick(it: Dictionary) -> void:
 	match it["kind"]:
 		"coin":
 			coins += coin_mult
-			AudioManager.play("coin", -6.0, 1.0, 0.02)
+			# Звон монеты чуть выше с каждой монетой цепочки — слышно, что она «копится»
+			var pitch := 1.0
+			if it.has("chain"):
+				var ch: Dictionary = chains[int(it["chain"])]
+				ch["got"] = int(ch["got"]) + 1
+				if not ch["broken"]:
+					pitch = 1.0 + 0.04 * minf(12.0, float(ch["got"]))
+			AudioManager.play("coin", -6.0, pitch, 0.02)
 			picked.emit("coin", coin_mult, pos)
+			if it.has("chain"):
+				var c2: Dictionary = chains[int(it["chain"])]
+				if not c2["broken"] and int(c2["got"]) >= int(c2["n"]):
+					var bonus := chain_bonus(int(c2["n"])) * coin_mult
+					coins += bonus
+					chains_done += 1
+					AudioManager.play("star", -6.0, 1.3)
+					chain_done.emit(int(c2["n"]), bonus, pos)
 		"orb":
 			orbs += 1
 			orb_bank += 1

@@ -1,17 +1,161 @@
 {
-  "_comment": "12 скинов шара. Скины меняют только вид, не характеристики. pattern — режим шейдера shaders/energy_core.gdshader; particles/switch_fx/appear — см. scripts/view3d/BallView3D.gd",
-  "skins": [
-    {"id": "default",   "name": "Стандарт",      "price": 0,    "pattern": 0,  "core": "c8fbff", "glow": "19e6ff", "particles": "spark",  "switch_fx": "ring",   "appear": "pop"},
-    {"id": "plasma",    "name": "Плазма",        "price": 150,  "pattern": 1,  "core": "ffd1ff", "glow": "e040fb", "particles": "spark",  "switch_fx": "double", "appear": "implode"},
-    {"id": "fire",      "name": "Огонь",         "price": 200,  "pattern": 2,  "core": "fff3b0", "glow": "ff6a00", "particles": "ember",  "switch_fx": "nova",   "appear": "beam"},
-    {"id": "ice",       "name": "Лёд",           "price": 200,  "pattern": 3,  "core": "f0ffff", "glow": "7fd8ff", "particles": "flake",  "switch_fx": "shards", "appear": "pop"},
-    {"id": "toxic",     "name": "Токсик",        "price": 250,  "pattern": 4,  "core": "eaffc0", "glow": "6dff2a", "particles": "bubble", "switch_fx": "nova",   "appear": "implode"},
-    {"id": "galaxy",    "name": "Галактика",     "price": 350,  "pattern": 5,  "core": "e8d8ff", "glow": "7b4dff", "particles": "star",   "switch_fx": "double", "appear": "implode"},
-    {"id": "electric",  "name": "Электро",       "price": 350,  "pattern": 6,  "core": "ffffff", "glow": "4dc3ff", "particles": "bolt",   "switch_fx": "nova",   "appear": "beam"},
-    {"id": "golden",    "name": "Золотой",       "price": 500,  "pattern": 7,  "core": "fff1b8", "glow": "ffc535", "particles": "glitter","switch_fx": "ring",   "appear": "pop"},
-    {"id": "blackhole", "name": "Чёрная дыра",   "price": 600,  "pattern": 8,  "core": "050208", "glow": "ff8a3d", "particles": "void",   "switch_fx": "implode","appear": "implode"},
-    {"id": "quantum",   "name": "Квант",         "price": 700,  "pattern": 9,  "core": "e0fff8", "glow": "00ffc8", "particles": "glitch", "switch_fx": "double", "appear": "beam"},
-    {"id": "cyber",     "name": "Кибер",         "price": 800,  "pattern": 10, "core": "d0f8ff", "glow": "00ff9c", "particles": "pixel",  "switch_fx": "shards", "appear": "beam"},
-    {"id": "diamond",   "name": "Алмаз",         "price": 1000, "pattern": 11, "core": "ffffff", "glow": "b8f4ff", "particles": "glitter","switch_fx": "shards", "appear": "pop"}
-  ]
+ "_comment": "12 скинов шара. Скины меняют только вид, не характеристики. pattern — режим шейдера shaders/energy_core.gdshader; particles/switch_fx/appear — см. scripts/view3d/BallView3D.gd",
+ "skins": [
+  {
+   "id": "default",
+   "name": "Стандарт",
+   "price": 0,
+   "pattern": 0,
+   "core": "c8fbff",
+   "glow": "19e6ff",
+   "particles": "spark",
+   "switch_fx": "ring",
+   "appear": "pop"
+  },
+  {
+   "id": "plasma",
+   "name": "Плазма",
+   "price": 150,
+   "pattern": 1,
+   "core": "ffd1ff",
+   "glow": "e040fb",
+   "particles": "spark",
+   "switch_fx": "double",
+   "appear": "implode"
+  },
+  {
+   "id": "fire",
+   "name": "Огонь",
+   "price": 200,
+   "pattern": 2,
+   "core": "fff3b0",
+   "glow": "ff6a00",
+   "particles": "ember",
+   "switch_fx": "nova",
+   "appear": "beam"
+  },
+  {
+   "id": "ice",
+   "name": "Лёд",
+   "price": 200,
+   "pattern": 3,
+   "core": "f0ffff",
+   "glow": "7fd8ff",
+   "particles": "flake",
+   "switch_fx": "shards",
+   "appear": "pop"
+  },
+  {
+   "id": "toxic",
+   "name": "Токсик",
+   "price": 250,
+   "pattern": 4,
+   "core": "eaffc0",
+   "glow": "6dff2a",
+   "particles": "bubble",
+   "switch_fx": "nova",
+   "appear": "implode"
+  },
+  {
+   "id": "galaxy",
+   "name": "Галактика",
+   "price": 350,
+   "pattern": 5,
+   "core": "e8d8ff",
+   "glow": "7b4dff",
+   "particles": "star",
+   "switch_fx": "double",
+   "appear": "implode"
+  },
+  {
+   "id": "electric",
+   "name": "Электро",
+   "price": 350,
+   "pattern": 6,
+   "core": "ffffff",
+   "glow": "4dc3ff",
+   "particles": "bolt",
+   "switch_fx": "nova",
+   "appear": "beam"
+  },
+  {
+   "id": "golden",
+   "name": "Золотой",
+   "price": 500,
+   "pattern": 7,
+   "core": "fff1b8",
+   "glow": "ffc535",
+   "particles": "glitter",
+   "switch_fx": "ring",
+   "appear": "pop"
+  },
+  {
+   "id": "blackhole",
+   "name": "Чёрная дыра",
+   "price": 600,
+   "pattern": 8,
+   "core": "050208",
+   "glow": "ff8a3d",
+   "particles": "void",
+   "switch_fx": "implode",
+   "appear": "implode"
+  },
+  {
+   "id": "quantum",
+   "name": "Квант",
+   "price": 700,
+   "pattern": 9,
+   "core": "e0fff8",
+   "glow": "00ffc8",
+   "particles": "glitch",
+   "switch_fx": "double",
+   "appear": "beam"
+  },
+  {
+   "id": "cyber",
+   "name": "Кибер",
+   "price": 800,
+   "pattern": 10,
+   "core": "d0f8ff",
+   "glow": "00ff9c",
+   "particles": "pixel",
+   "switch_fx": "shards",
+   "appear": "beam"
+  },
+  {
+   "id": "rainbow",
+   "name": "Радуга",
+   "price": 900,
+   "pattern": 12,
+   "core": "ffffff",
+   "glow": "ff5fd2",
+   "particles": "glitter",
+   "switch_fx": "nova",
+   "appear": "pop",
+   "anim": "rainbow"
+  },
+  {
+   "id": "diamond",
+   "name": "Алмаз",
+   "price": 1000,
+   "pattern": 11,
+   "core": "ffffff",
+   "glow": "b8f4ff",
+   "particles": "glitter",
+   "switch_fx": "shards",
+   "appear": "pop"
+  },
+  {
+   "id": "pulsar",
+   "name": "Пульсар",
+   "price": 1200,
+   "pattern": 13,
+   "core": "fff0f6",
+   "glow": "ff2e6e",
+   "particles": "star",
+   "switch_fx": "double",
+   "appear": "implode",
+   "anim": "pulse"
+  }
+ ]
 }

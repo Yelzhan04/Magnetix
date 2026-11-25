@@ -32,6 +32,18 @@ const CHUNK := 640.0
 
 signal crumbled
 
+## Стена-перевёртыш (v8): раз в flip_period секунд меняет цвет; за FLIP_WARN до смены
+## мигает и щёлкает. 0 — обычная стена. flip_offset сдвигает такт (волна по участкам).
+@export var flip_period: float = 0.0
+@export var flip_offset: float = 0.0
+const FLIP_WARN := 0.9
+## Подсказка мира при первой встрече («flip», «island»), пусто — без подсказки.
+var hint_kind := ""
+var _flip_clock := 0.0
+var _hinted := false
+var _player: Node2D
+var _marks: Array[Node3D] = []
+
 ## 3D-вид (режим 2.5D). Двигающиеся поверхности обновляют его каждый кадр.
 var view: SurfaceView3D
 var moving := false
@@ -65,6 +77,8 @@ func _ready() -> void:
 		Stage3D.current.add_view(view)
 		if crumble_after > 0.0:
 			_add_cracks()
+		if flip_period > 0.0:
+			_add_flip_marks()
 		sync_view()
 		return
 	_base_root = Node2D.new()
@@ -145,6 +159,8 @@ func _do_swap() -> void:
 		Stage3D.current.add_view(view)
 		sync_view()
 		old.queue_free()
+		if flip_period > 0.0:
+			_add_flip_marks()
 		var c := Stage3D.current.theme.pole_color(pole)
 		Vfx.burst(view.global_position + Vector3(0, 0, 0.4), c, 14, 2.5, 0.4, 0.08)
 	if was_target:
@@ -168,6 +184,34 @@ func _add_cracks() -> void:
 		var y := -L * 0.5 + (i + 0.5) * L / n
 		var c := th.mi(th.box_mesh(Vector3(0.3, 0.025, 0.01)), mat, Vector3(0, y, Theme3D.FLOOR_Z + Theme3D.WALL_H + 0.02), view.inner)
 		c.rotation.z = 0.6 if i % 2 == 0 else -0.5
+
+
+## Поверхность убрали с трассы (бесконечный забег убирает пройденное) — убираем и 3D-вид.
+func _exit_tree() -> void:
+	if view and is_instance_valid(view):
+		view.queue_free()
+
+
+## Перевёртыш: ромбы двух цветов на крышке стены — видно, что цвет будет меняться.
+func _add_flip_marks() -> void:
+	var th := Stage3D.current.theme
+	var L := maxf(size.x, size.y) * Theme3D.U
+	var n := maxi(2, int(L / 0.7))
+	var cols := [th.pole_color(Magnetism.Pole.BLUE), th.pole_color(Magnetism.Pole.RED)]
+	for i in n:
+		var y := -L * 0.5 + (i + 0.5) * L / n
+		var m := th.mi(th.box_mesh(Vector3(0.13, 0.13, 0.03)), th.mat_neon(cols[i % 2], 1.6),
+				Vector3(0, y, Theme3D.FLOOR_Z + Theme3D.WALL_H + 0.03), view.inner)
+		m.rotation.z = PI * 0.25
+
+
+## Сколько секунд до смены цвета (для бота и подсказок); INF — не меняется.
+func time_to_flip() -> float:
+	if _swap_t > 0.0:
+		return _swap_t
+	if flip_period <= 0.0:
+		return INF
+	return flip_period - fmod(_flip_clock + flip_offset, flip_period)
 
 
 func _crumble() -> void:
@@ -215,6 +259,21 @@ func closest_point(global_point: Vector2) -> Vector2:
 
 
 func _physics_process(delta: float) -> void:
+	if flip_period > 0.0 and not _gone:
+		var warn_at := flip_period - FLIP_WARN
+		var before := fmod(_flip_clock + flip_offset, flip_period)
+		_flip_clock += delta * Obstacle.speed_scale
+		var after := fmod(_flip_clock + flip_offset, flip_period)
+		if (before < warn_at and after >= warn_at) or (after < before and before < warn_at):
+			begin_swap(FLIP_WARN)
+			if Stage3D.current and Stage3D.current.is_near_view(global_position.y, 200.0):
+				AudioManager.play("laser_warn", -14.0, 1.5)
+	if hint_kind != "" and not _hinted:
+		if _player == null:
+			_player = get_tree().get_first_node_in_group(&"player") as Node2D
+		if _player and _player.global_position.y - (global_position.y + size.y * 0.5) < 900.0:
+			_hinted = true
+			WorldManager.notice(hint_kind)
 	if _swap_t > 0.0:
 		_swap_t -= delta
 		if _swap_t <= 0.0:

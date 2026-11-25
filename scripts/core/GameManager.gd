@@ -28,6 +28,10 @@ var attempts := 0
 ## Жетон текущего забега: награда за один забег начисляется один раз.
 var run_token := ""
 var _runs := 0
+## v8: режим забега — "level" (уровень мира), "endless" (бесконечный), "daily" (задание дня).
+var mode := "level"
+## Данные режима: зерно бесконечного забега, задание дня и т. п.
+var run_data := {}
 var _skins_return := ""
 var _quitting := false
 
@@ -40,6 +44,20 @@ func _ready() -> void:
 	style_id = saved if levels.has(saved) else "classic"
 	TrackStyles.set_current(style_id)
 	_select(style_id, 0)
+
+
+## Веб: сообщить странице (web/shell.html), что первый экран нарисован, и она убрала
+## свой экран загрузки. Если игра не позовёт, страница уберёт его сама через 12 с.
+var _web_ready_sent := false
+
+
+func notify_web_ready() -> void:
+	if _web_ready_sent or not OS.has_feature("web"):
+		return
+	_web_ready_sent = true
+	await get_tree().process_frame
+	await get_tree().process_frame
+	JavaScriptBridge.eval("window.mxReady && window.mxReady()", true)
 
 
 func _load_index() -> void:
@@ -155,17 +173,70 @@ func play_style(id: String) -> void:
 
 
 func play_level(style: String, idx: int) -> void:
+	mode = "level"
+	run_data = {}
 	select_style(style)
 	_select(style, idx)
 	attempts = 0
-	AudioManager.play_music(TrackStyles.current().music_path)
 	Engine.time_scale = 1.0
+	await _cover(false)
+	AudioManager.play_music(TrackStyles.current().music_path)
 	get_tree().paused = false
 	get_tree().change_scene_to_file(GAME_SCENE)
 
 
+## Бесконечный забег в мире style: трасса достраивается по ходу, конец — потеря всех сердец.
+func play_endless(style: String) -> void:
+	mode = "endless"
+	select_style(style)
+	run_data = {"seed": randi()}
+	current_level_id = "endless_" + style
+	current_level_title = "Бесконечный забег"
+	current_level_path = ""
+	attempts = 0
+	Engine.time_scale = 1.0
+	await _cover(false)
+	AudioManager.play_music(TrackStyles.current().music_path)
+	get_tree().paused = false
+	get_tree().change_scene_to_file(GAME_SCENE)
+
+
+## Задание дня: одна трасса на день, цель и награда (RunModes.daily_info).
+func play_daily() -> void:
+	mode = "daily"
+	var info := RunModes.daily_info()
+	select_style(str(info["style"]))
+	run_data = {"info": info, "level": RunModes.daily_level(info)}
+	current_level_id = "daily_" + str(info["date"])
+	current_level_title = "Задание дня"
+	current_level_path = ""
+	attempts = 0
+	Engine.time_scale = 1.0
+	await _cover(false)
+	AudioManager.play_music(TrackStyles.current().music_path)
+	get_tree().paused = false
+	get_tree().change_scene_to_file(GAME_SCENE)
+
+
+## Экран загрузки уровня (Loading) закрывает экран до смены сцены, поэтому
+## застывшего кадра меню, пока строится уровень, больше не видно.
+func _cover(quick: bool) -> void:
+	var st := TrackStyles.current()
+	var line: String
+	match mode:
+		"endless":
+			var best := SaveManager.endless_best(st.id)
+			line = "Бесконечный забег" + (" · рекорд %d м" % best if best > 0 else "")
+		"daily":
+			line = "Задание дня · " + RunModes.goal_text(run_data.get("info", {}))
+		_:
+			line = ("Уровень %d · %s" % [level_index + 1, current_level_title]) if current_level_title != "" else ("Уровень %d" % (level_index + 1))
+	await Loading.cover(st, st.title, line, quick)
+
+
 ## QA: запустить уровень по пути к файлу (`-- --level=res://data/levels/x.json`).
 func play_path(path: String) -> void:
+	mode = "level"
 	current_level_path = path
 	current_level_id = path.get_file().get_basename()
 	current_level_title = ""
@@ -180,7 +251,7 @@ func play_path(path: String) -> void:
 
 
 func has_next_level() -> bool:
-	return level_index + 1 < level_count(style_id)
+	return mode == "level" and level_index + 1 < level_count(style_id)
 
 
 func next_level() -> void:
@@ -191,7 +262,9 @@ func next_level() -> void:
 
 
 func go_to_menu() -> void:
+	mode = "level"
 	Engine.time_scale = 1.0
+	Loading.hide_now()
 	get_tree().paused = false
 	attempts = 0
 	get_tree().change_scene_to_file(MENU_SCENE)
@@ -219,6 +292,9 @@ func on_level_finished() -> void:
 
 func restart() -> void:
 	Engine.time_scale = 1.0
+	if mode == "endless":
+		run_data["seed"] = randi()   # новый забег — новая трасса
+	await _cover(true)
 	get_tree().paused = false
 	get_tree().reload_current_scene()
 

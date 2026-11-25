@@ -5,14 +5,36 @@
   "theme": "Electric Overload",
   "tagline": "Стены под напряжением",
   "accent": "2ea8ff",
-  "mechanics": ["panel", "mine", "turret", "laser", "electric"],
+  "mechanics": [
+    "panel",
+    "mine",
+    "turret",
+    "laser",
+    "electric"
+  ],
   "world_event": "electric_storm",
-  "combo_tiers": [[25, 5], [12, 3], [5, 2]],
+  "combo_tiers": [
+    [
+      25,
+      5
+    ],
+    [
+      12,
+      3
+    ],
+    [
+      5,
+      2
+    ]
+  ],
   "comic_words": false,
   "hud_plate": 0.35,
   "hints": {
     "panel": "Стена под напряжением — уйди на другую сторону!",
     "mine": "Энергомина! Мигает — сейчас рванёт",
-    "turret": "Магнитная турель меняет полярность шара"
+    "turret": "Магнитная турель меняет полярность шара",
+    "flip": "Стена мигает — сейчас сменит цвет! Переключись вовремя",
+    "island": "Магнитный остров: смени цвет и перелети на него",
+    "slide_spikes": "Шипы ездят вдоль стены — уходи на другую сторону"
   }
 }

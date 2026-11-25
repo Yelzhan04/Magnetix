@@ -13,7 +13,9 @@ signal tier_up(mult: int, at: Vector2)
 
 const WINDOW := 2.5
 const POINTS := {"coin": 10, "orb": 25, "crystal": 150, "near_miss": 60, "precise": 30, "powerup": 40,
-	"smash": 40, "chain": 30, "gate_pass": 50, "bounce": 15, "portal": 25, "wall_break": 60}
+	"smash": 40, "chain": 30, "gate_pass": 50, "bounce": 15, "portal": 25, "wall_break": 60,
+	# v8: цепочка монет целиком — за каждую монету цепочки
+	"coin_chain": 15}
 const THRESHOLDS := [[25, 5], [12, 3], [5, 2]]
 
 ## Пороги текущего мира [[счёт, множитель], ...] по убыванию счёта.
