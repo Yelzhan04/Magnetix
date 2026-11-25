@@ -34,7 +34,7 @@ func _init() -> void:
 	music_path = "res://assets/audio/music/music_scifi.ogg"
 
 
-func _hexes(ci: CanvasItem, s: Vector2, col: Color) -> void:
+func _hexes(ci, s: Vector2, col: Color) -> void:
 	var r := s.x * 0.32
 	var dy := r * 1.732
 	var y := -s.y * 0.5 + dy * 0.5
@@ -50,7 +50,7 @@ func _hexes(ci: CanvasItem, s: Vector2, col: Color) -> void:
 		i += 1
 
 
-func draw_surface(ci: CanvasItem, s: Vector2, rot: float, pole: int, energy: float, flash: float, t: float) -> void:
+func draw_surface(ci, s: Vector2, rot: float, pole: int, energy: float, flash: float, t: float) -> void:
 	var c := pole_color(pole)
 	var r := Rect2(-s * 0.5, s)
 	# Тёмный кристалл: грани с градиентом
@@ -63,7 +63,7 @@ func draw_surface(ci: CanvasItem, s: Vector2, rot: float, pole: int, energy: flo
 		return
 	# Руны: магический круг с буквой полюса
 	var txt := Magnetism.pole_letter(pole)
-	letters(ci, s, rot, 240.0, func(c2: CanvasItem) -> void:
+	letters(ci, s, rot, 240.0, func(c2) -> void:
 		var rr := 15.0
 		c2.draw_arc(Vector2.ZERO, rr, 0.0, TAU, 32, Color(c, 0.8), 1.5, true)
 		var spin := t * (0.6 + energy)
@@ -73,7 +73,7 @@ func draw_surface(ci: CanvasItem, s: Vector2, rot: float, pole: int, energy: flo
 		text_center(c2, txt, Vector2.ZERO, 15, c.lightened(0.5), 400))
 
 
-func draw_surface_overlay(ci: CanvasItem, s: Vector2, pole: int, energy: float, flash: float, t: float) -> void:
+func draw_surface_overlay(ci, s: Vector2, pole: int, energy: float, flash: float, t: float) -> void:
 	if pole == Magnetism.Pole.NEUTRAL:
 		return
 	var c := pole_color(pole)
@@ -81,7 +81,7 @@ func draw_surface_overlay(ci: CanvasItem, s: Vector2, pole: int, energy: float, 
 	ci.draw_rect(Rect2(-s * 0.5, s), Color(c, 0.06 * energy + 0.3 * flash))
 
 
-func draw_surface_fx(ci: CanvasItem, s: Vector2, pole: int, energy: float, flash: float, t: float) -> void:
+func draw_surface_fx(ci, s: Vector2, pole: int, energy: float, flash: float, t: float) -> void:
 	if pole == Magnetism.Pole.NEUTRAL:
 		return
 	var c := pole_color(pole)
@@ -101,7 +101,7 @@ func draw_surface_fx(ci: CanvasItem, s: Vector2, pole: int, energy: float, flash
 		ci.draw_texture_rect(g, Rect2(Vector2(x, y) - Vector2(6, 6), Vector2(12, 12)), false, Color(c.lightened(0.4), a))
 
 
-func draw_spikes(ci: CanvasItem, size: Vector2, spike_w: float, t: float) -> void:
+func draw_spikes(ci, size: Vector2, spike_w: float, t: float) -> void:
 	var c := color_hazard
 	var n := maxi(1, roundi(size.x / spike_w))
 	var w := size.x / n
@@ -118,7 +118,7 @@ func draw_spikes(ci: CanvasItem, size: Vector2, spike_w: float, t: float) -> voi
 	ci.draw_rect(Rect2(-size.x * 0.5, -3.0, size.x, 6.0), c.darkened(0.7))
 
 
-func draw_ball(ci: CanvasItem, r: float, c: Color, letter: String, t: float, xf: Transform2D) -> void:
+func draw_ball(ci, r: float, c: Color, letter: String, t: float, xf: Transform2D) -> void:
 	local(ci, xf)
 	ci.draw_circle(Vector2.ZERO, r, c.darkened(0.75))
 	ci.draw_circle(Vector2.ZERO, r * 0.7, c.darkened(0.3))
@@ -140,20 +140,20 @@ func draw_ball(ci: CanvasItem, r: float, c: Color, letter: String, t: float, xf:
 	restore(ci)
 
 
-func draw_ball_fx(ci: CanvasItem, r: float, c: Color, t: float) -> void:
+func draw_ball_fx(ci, r: float, c: Color, t: float) -> void:
 	var g := Magnetism.glow_texture()
 	var glow := r * (4.6 + 0.6 * sin(t * 4.0))
 	ci.draw_texture_rect(g, Rect2(-glow, -glow, glow * 2.0, glow * 2.0), false, Color(c, 0.5))
 	ci.draw_texture_rect(g, Rect2(-r * 1.3, -r * 1.3, r * 2.6, r * 2.6), false, Color(c.lightened(0.6), 0.5))
 
 
-func draw_world_bg(ci: CanvasItem, center: Vector2, half: Vector2, t: float) -> void:
+func draw_world_bg(ci, center: Vector2, half: Vector2, t: float) -> void:
 	# Мелкие звёзды рисует шейдер фона; здесь только крупные, с параллаксом
 	draw_dust(ci, center, half, 0.45, 0.9, 1.8, 200.0, t, 0.6)
 	draw_dust(ci, center, half, 0.8, 0.5, 2.6, 260.0, t, 0.3)
 
 
-func draw_finish(ci: CanvasItem, size: Vector2, t: float) -> void:
+func draw_finish(ci, size: Vector2, t: float) -> void:
 	# Портал: линия с ромбами-рунами
 	var c := color_hazard
 	ci.draw_rect(Rect2(-size * 0.5, size), Color(0.05, 0.02, 0.12, 0.8))
@@ -166,7 +166,7 @@ func draw_finish(ci: CanvasItem, size: Vector2, t: float) -> void:
 	text_center(ci, "ПОРТАЛ", Vector2(0, -size.y * 0.5 - 34), 36, c.lightened(0.3), 400)
 
 
-func draw_finish_fx(ci: CanvasItem, size: Vector2, t: float) -> void:
+func draw_finish_fx(ci, size: Vector2, t: float) -> void:
 	var h := 320.0
 	local(ci, Transform2D(PI * 0.5, Vector2(0, -size.y * 0.5 - h * 0.4)))
 	ci.draw_texture_rect(Magnetism.band_texture(), Rect2(-h * 0.5, -size.x * 0.5, h, size.x), false, Color(color_hazard, 0.18 + 0.08 * sin(t * 3.0)))

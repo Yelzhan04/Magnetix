@@ -42,14 +42,14 @@ func _init() -> void:
 
 
 ## Один пластиковый кирпич с фаской.
-func _brick(ci: CanvasItem, r: Rect2, c: Color) -> void:
+func _brick(ci, r: Rect2, c: Color) -> void:
 	box(ci, r, c, 5, c.darkened(0.35), 2)
 	ci.draw_line(r.position + Vector2(5, 3), Vector2(r.end.x - 5, r.position.y + 3), c.lightened(0.35), 2.0)
 	ci.draw_line(Vector2(r.position.x + 3, r.position.y + 5), Vector2(r.position.x + 3, r.end.y - 5), c.lightened(0.25), 2.0)
 
 
 ## «Пупырка»-шип сбоку кирпича (вид сбоку — выступ).
-func _stud(ci: CanvasItem, p: Vector2, side: float, c: Color) -> void:
+func _stud(ci, p: Vector2, side: float, c: Color) -> void:
 	# Простые прямоугольники вместо скруглённых StyleBox — в 5 раз меньше геометрии
 	var r := Rect2(p.x if side > 0.0 else p.x - 7.0, p.y - 9.0, 7.0, 18.0)
 	ci.draw_rect(r, c.darkened(0.4))
@@ -57,7 +57,7 @@ func _stud(ci: CanvasItem, p: Vector2, side: float, c: Color) -> void:
 	ci.draw_line(Vector2(r.position.x + 2, r.position.y + 3), Vector2(r.position.x + 2, r.end.y - 3), c.lightened(0.3), 1.5)
 
 
-func draw_surface(ci: CanvasItem, s: Vector2, rot: float, pole: int, energy: float, flash: float, t: float) -> void:
+func draw_surface(ci, s: Vector2, rot: float, pole: int, energy: float, flash: float, t: float) -> void:
 	var c := pole_color(pole)
 	# Тень на пластину
 	ci.draw_rect(Rect2(-s.x * 0.5 + 6, -s.y * 0.5 + 8, s.x, s.y), Color(0, 0, 0, 0.22))
@@ -72,23 +72,23 @@ func draw_surface(ci: CanvasItem, s: Vector2, rot: float, pole: int, energy: flo
 	if pole == Magnetism.Pole.NEUTRAL:
 		return
 	var txt := Magnetism.pole_letter(pole)
-	letters(ci, s, rot, 200.0, func(c2: CanvasItem) -> void:
+	letters(ci, s, rot, 200.0, func(c2) -> void:
 		text_center(c2, txt, Vector2(1, 2), 20, c.darkened(0.45), 800)
 		text_center(c2, txt, Vector2.ZERO, 20, c.lightened(0.45), 800))
 
 
-func draw_surface_overlay(ci: CanvasItem, s: Vector2, pole: int, energy: float, flash: float, t: float) -> void:
+func draw_surface_overlay(ci, s: Vector2, pole: int, energy: float, flash: float, t: float) -> void:
 	if pole == Magnetism.Pole.NEUTRAL:
 		return
 	var a := 0.1 * energy * (0.75 + 0.25 * sin(t * 6.0)) + 0.5 * flash
 	ci.draw_rect(Rect2(-s * 0.5, s), Color(1, 1, 1, a))
 
 
-func draw_surface_fx(ci: CanvasItem, s: Vector2, pole: int, energy: float, flash: float, t: float) -> void:
+func draw_surface_fx(ci, s: Vector2, pole: int, energy: float, flash: float, t: float) -> void:
 	pass
 
 
-func draw_spikes(ci: CanvasItem, size: Vector2, spike_w: float, t: float) -> void:
+func draw_spikes(ci, size: Vector2, spike_w: float, t: float) -> void:
 	var c := color_hazard
 	var n := maxi(1, roundi(size.x / spike_w))
 	var w := size.x / n
@@ -104,11 +104,11 @@ func draw_spikes(ci: CanvasItem, size: Vector2, spike_w: float, t: float) -> voi
 		box(ci, Rect2(x0 + w * 0.32, -size.y, w * 0.36, 6), c.lightened(0.1), 2, c.darkened(0.5), 1)
 
 
-func draw_spikes_fx(ci: CanvasItem, size: Vector2, spike_w: float, t: float) -> void:
+func draw_spikes_fx(ci, size: Vector2, spike_w: float, t: float) -> void:
 	pass
 
 
-func draw_ball(ci: CanvasItem, r: float, c: Color, letter: String, t: float, xf: Transform2D) -> void:
+func draw_ball(ci, r: float, c: Color, letter: String, t: float, xf: Transform2D) -> void:
 	local(ci, Transform2D(0.0, Vector2(4, 6)))
 	ci.draw_circle(Vector2.ZERO, r, Color(0, 0, 0, 0.25))
 	local(ci, xf)
@@ -124,11 +124,11 @@ func draw_ball(ci: CanvasItem, r: float, c: Color, letter: String, t: float, xf:
 	restore(ci)
 
 
-func draw_ball_fx(ci: CanvasItem, r: float, c: Color, t: float) -> void:
+func draw_ball_fx(ci, r: float, c: Color, t: float) -> void:
 	pass
 
 
-func draw_switch_ring(ci: CanvasItem, r: float, c: Color, e: float, fade: float) -> void:
+func draw_switch_ring(ci, r: float, c: Color, e: float, fade: float) -> void:
 	# Кольцо из маленьких «пупырок»
 	var rr := r * (1.2 + 2.6 * e)
 	for i in 12:
@@ -138,16 +138,16 @@ func draw_switch_ring(ci: CanvasItem, r: float, c: Color, e: float, fade: float)
 		ci.draw_circle(p - Vector2(1, 1), 2.0 * fade, Color(1, 1, 1, fade * 0.7))
 
 
-func draw_field_mote(ci: CanvasItem, p: Vector2, c: Color, a: float) -> void:
+func draw_field_mote(ci, p: Vector2, c: Color, a: float) -> void:
 	ci.draw_circle(p, 4.0, Color(c, a))
 	ci.draw_circle(p - Vector2(1, 1), 1.5, Color(1, 1, 1, a))
 
 
-func draw_world_bg(ci: CanvasItem, center: Vector2, half: Vector2, t: float) -> void:
+func draw_world_bg(ci, center: Vector2, half: Vector2, t: float) -> void:
 	pass
 
 
-func draw_finish(ci: CanvasItem, size: Vector2, t: float) -> void:
+func draw_finish(ci, size: Vector2, t: float) -> void:
 	var cell := 40.0
 	var origin := -size * 0.5
 	for x in int(size.x / cell):
@@ -159,5 +159,5 @@ func draw_finish(ci: CanvasItem, size: Vector2, t: float) -> void:
 	text_center(ci, "ФИНИШ", Vector2(0, origin.y - 42), 40, Color("f7c613"), 900, 6, Color("1d1d24"))
 
 
-func draw_finish_fx(ci: CanvasItem, size: Vector2, t: float) -> void:
+func draw_finish_fx(ci, size: Vector2, t: float) -> void:
 	pass

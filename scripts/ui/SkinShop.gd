@@ -42,13 +42,18 @@ class PreviewFrame extends Control:
 		queue_redraw()
 
 	func _draw() -> void:
+		_paint(self)
+
+
+	## Рисунок на любом холсте: на экране (self) или в SVG (SvgPen, пак графики).
+	func _paint(ci) -> void:
 		var col := color()
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = SkinPreview.BG
 		sb.set_corner_radius_all(26)
 		sb.shadow_color = Color(col, 0.32 + 0.08 * sin(_t * 3.0) + 0.4 * gold)
 		sb.shadow_size = 26 + int(16 * gold)
-		draw_style_box(sb, Rect2(Vector2.ZERO, size))
+		ci.draw_style_box(sb, Rect2(Vector2.ZERO, size))
 
 
 ## Неоновый контур поверх картинки превью.
@@ -59,6 +64,11 @@ class FrameBorder extends Control:
 		queue_redraw()
 
 	func _draw() -> void:
+		_paint(self)
+
+
+	## Рисунок на любом холсте: на экране (self) или в SVG (SvgPen, пак графики).
+	func _paint(ci) -> void:
 		var col := frame.color()
 		var r := Rect2(Vector2.ZERO, size)
 		var sb := StyleBoxFlat.new()
@@ -66,17 +76,17 @@ class FrameBorder extends Control:
 		sb.set_corner_radius_all(26)
 		sb.set_border_width_all(4)
 		sb.border_color = col.lightened(0.3)
-		draw_style_box(sb, r)
+		ci.draw_style_box(sb, r)
 		var inner := StyleBoxFlat.new()
 		inner.draw_center = false
 		inner.set_corner_radius_all(20)
 		inner.set_border_width_all(2)
 		inner.border_color = Color(col, 0.45)
-		draw_style_box(inner, r.grow(-7))
+		ci.draw_style_box(inner, r.grow(-7))
 		# Бегущий блик по верхней кромке
 		var k := fmod(frame._t * 0.35, 1.0)
 		var x := lerpf(40.0, size.x - 40.0, k)
-		draw_texture_rect(Magnetism.glow_texture(), Rect2(x - 70, -22, 140, 44), false, Color(col.lightened(0.5), 0.6))
+		ci.draw_texture_rect(Magnetism.glow_texture(), Rect2(x - 70, -22, 140, 44), false, Color(col.lightened(0.5), 0.6))
 
 
 ## Плитка скина: шар в цветах скина, цена или отметка «выбран».
@@ -100,6 +110,11 @@ class SkinTile extends Button:
 		queue_redraw()
 
 	func _draw() -> void:
+		_paint(self)
+
+
+	## Рисунок на любом холсте: на экране (self) или в SVG (SvgPen, пак графики).
+	func _paint(ci) -> void:
 		var r := Rect2(Vector2.ZERO, size)
 		var glow: Color = skin["glow_c"]
 		var core: Color = skin["core_c"]
@@ -115,50 +130,54 @@ class SkinTile extends Button:
 			sb.set_border_width_all(4)
 			sb.shadow_color = Color(glow, 0.45)
 			sb.shadow_size = 12
-		draw_style_box(sb, r)
+		ci.draw_style_box(sb, r)
 		var owned := SaveManager.owns_skin(skin["id"])
 		var c := Vector2(size.x * 0.5, 70)
 		var pulse := 0.85 + 0.15 * sin(_t * 3.0)
-		draw_texture_rect(Magnetism.glow_texture(), Rect2(c - Vector2(66, 66), Vector2(132, 132)), false, Color(glow, 0.55 * pulse))
-		draw_circle(c, 34 * beat, glow.darkened(0.35))
-		draw_circle(c, 28 * beat, glow)
-		draw_circle(c, 17 * beat, core)
-		# Частицы скина кружат вокруг шара
-		for i in 3:
-			var a := _t * (1.6 + i * 0.4) + i * TAU / 3.0
-			draw_circle(c + Vector2(cos(a), sin(a) * 0.6) * (48.0 + 4.0 * sin(_t * 2.0 + i)), 3.0, Color(glow.lightened(0.4), 0.85))
-		draw_circle(c + Vector2(-9, -10), 6, Color(1, 1, 1, 0.75))
-		draw_arc(c, 42, _t * 2.0, _t * 2.0 + PI * 1.3, 24, Color(glow.lightened(0.3), 0.9), 4.0, true)
+		var art := ArtPack.texture("skins/skin_%s.svg" % skin["id"])   # v9: свой рисунок скина из art/
+		if art:
+			ArtPack.draw_fit(ci, art, Rect2(c - Vector2(56, 56) * beat, Vector2(112, 112) * beat))
+		else:
+			ci.draw_texture_rect(Magnetism.glow_texture(), Rect2(c - Vector2(66, 66), Vector2(132, 132)), false, Color(glow, 0.55 * pulse))
+			ci.draw_circle(c, 34 * beat, glow.darkened(0.35))
+			ci.draw_circle(c, 28 * beat, glow)
+			ci.draw_circle(c, 17 * beat, core)
+			# Частицы скина кружат вокруг шара
+			for i in 3:
+				var a := _t * (1.6 + i * 0.4) + i * TAU / 3.0
+				ci.draw_circle(c + Vector2(cos(a), sin(a) * 0.6) * (48.0 + 4.0 * sin(_t * 2.0 + i)), 3.0, Color(glow.lightened(0.4), 0.85))
+			ci.draw_circle(c + Vector2(-9, -10), 6, Color(1, 1, 1, 0.75))
+			ci.draw_arc(c, 42, _t * 2.0, _t * 2.0 + PI * 1.3, 24, Color(glow.lightened(0.3), 0.9), 4.0, true)
 		var can_buy := not owned and SaveManager.coins() >= int(skin.get("price", 0))
 		if not owned and not can_buy:
-			draw_circle(c, 36, Color(0, 0, 0, 0.45))
-			UIKit.draw_icon(self, "lock", Rect2(c - Vector2(16, 16), Vector2(32, 32)), Color(1, 1, 1, 0.85))
+			ci.draw_circle(c, 36, Color(0, 0, 0, 0.45))
+			UIKit.draw_icon(ci, "lock", Rect2(c - Vector2(16, 16), Vector2(32, 32)), Color(1, 1, 1, 0.85))
 		# Значки: «можно купить» (хватает монет) и «анимированный»
 		if can_buy:
 			var k := 0.75 + 0.25 * sin(_t * 4.0)
-			st.box(self, Rect2(8, 8, 74, 24), Color(0.12, 0.75, 0.42, k), 12)
-			draw_string(Magnetism.font(800), Vector2(16, 26), "КУПИ", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
+			st.box(ci, Rect2(8, 8, 74, 24), Color(0.12, 0.75, 0.42, k), 12)
+			ci.draw_string(Magnetism.font(800), Vector2(16, 26), "КУПИ", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
 		if anim != "":
-			st.box(self, Rect2(size.x - 70, 8, 62, 24), Color(0.55, 0.25, 0.95, 0.9), 12)
-			draw_string(Magnetism.font(800), Vector2(size.x - 62, 26), "АНИМ", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
+			st.box(ci, Rect2(size.x - 70, 8, 62, 24), Color(0.55, 0.25, 0.95, 0.9), 12)
+			ci.draw_string(Magnetism.font(800), Vector2(size.x - 62, 26), "АНИМ", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
 		var f := st.font(800)
 		var fs := int(20 * st.font_size_scale)
 		var nm := str(skin["name"])
 		var ns := f.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
-		draw_string(f, Vector2((size.x - ns.x) * 0.5, 136), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, st.ui_text)
+		ci.draw_string(f, Vector2((size.x - ns.x) * 0.5, 136), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, st.ui_text)
 		if SaveManager.current_skin() == skin["id"]:
-			UIKit.draw_icon(self, "check", Rect2(size.x - 40, 8, 32, 32), glow.lightened(0.3))
+			UIKit.draw_icon(ci, "check", Rect2(size.x - 40, 8, 32, 32), glow.lightened(0.3))
 		elif not owned:
 			var price := str(int(skin.get("price", 0)))
 			var ps := f.get_string_size(price, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 			var x0 := (size.x - ps.x - 26) * 0.5
 			var can := SaveManager.coins() >= int(skin.get("price", 0))
-			draw_string(f, Vector2(x0, 164), price, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, GOLD if can else Color(GOLD, 0.45))
-			UIKit.draw_icon(self, "coin", Rect2(x0 + ps.x + 4, 146, 22, 22), Color("ffc535") if can else Color("ffc535", 0.45))
+			ci.draw_string(f, Vector2(x0, 164), price, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, GOLD if can else Color(GOLD, 0.45))
+			UIKit.draw_icon(ci, "coin", Rect2(x0 + ps.x + 4, 146, 22, 22), Color("ffc535") if can else Color("ffc535", 0.45))
 		else:
 			var own := "есть"
 			var os := f.get_string_size(own, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
-			draw_string(f, Vector2((size.x - os.x) * 0.5, 164), own, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(st.ui_text, 0.55))
+			ci.draw_string(f, Vector2((size.x - os.x) * 0.5, 164), own, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(st.ui_text, 0.55))
 
 
 func _ready() -> void:

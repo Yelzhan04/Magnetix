@@ -65,14 +65,16 @@ static func style_button(b: Button, size: int = 30, accent: bool = false) -> voi
 	pressed.bg_color = s.ui_bg.lerp(s.ui_accent, 0.55)
 	var disabled := panel_style(Color(s.ui_border, 0.3), 30)
 	disabled.bg_color = Color(s.ui_bg, s.ui_bg.a * 0.6)
+	_art_button(b, normal, disabled, accent)
 	var txt := s.ui_text
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(k, txt)
 	b.add_theme_color_override("font_disabled_color", Color(txt, 0.4))
-	b.add_theme_stylebox_override("normal", normal)
-	b.add_theme_stylebox_override("hover", hover)
-	b.add_theme_stylebox_override("pressed", pressed)
-	b.add_theme_stylebox_override("disabled", disabled)
+	if not b.has_meta("art_bg"):
+		b.add_theme_stylebox_override("normal", normal)
+		b.add_theme_stylebox_override("hover", hover)
+		b.add_theme_stylebox_override("pressed", pressed)
+		b.add_theme_stylebox_override("disabled", disabled)
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	b.button_down.connect(func() -> void:
 		b.pivot_offset = b.size * 0.5
@@ -98,15 +100,27 @@ class Icon extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
-		UIKit.draw_icon(self, kind, Rect2(Vector2.ZERO, size), color, fill, glow)
+		_paint(self)
 
 
-static func draw_icon(ci: CanvasItem, kind: String, r: Rect2, c: Color, fill: float = 1.0, glow: float = 0.0) -> void:
+	## Рисунок на любом холсте: на экране (self) или в SVG (SvgPen, пак графики).
+	func _paint(ci) -> void:
+		UIKit.draw_icon(ci, kind, Rect2(Vector2.ZERO, size), color, fill, glow)
+
+
+static func draw_icon(ci, kind: String, r: Rect2, c: Color, fill: float = 1.0, glow: float = 0.0) -> void:
 	var ctr := r.get_center()
 	var s := minf(r.size.x, r.size.y)
 	var ink := Color(0.04, 0.04, 0.08, 0.85)
 	if glow > 0.0:
 		ci.draw_texture_rect(Magnetism.glow_texture(), Rect2(ctr - Vector2(s, s), Vector2(s, s) * 2.0), false, Color(c, glow))
+	# v9: свой рисунок из art/…/icons/icon_<kind>.svg (пак графики) вместо нарисованного кодом
+	var art := ArtPack.texture("icons/icon_%s.svg" % kind)
+	if art:
+		ArtPack.draw_fit(ci, art, r, Color(1, 1, 1, c.a))
+		if fill < 1.0:
+			ci.draw_arc(ctr, s * 0.52, -PI * 0.5, -PI * 0.5 + TAU * fill, 32, Color(c, 0.95), maxf(3.0, s * 0.08), true)
+		return
 	match kind:
 		"heart", "heart_empty":
 			var pts := PackedVector2Array()
@@ -203,9 +217,14 @@ static func draw_icon(ci: CanvasItem, kind: String, r: Rect2, c: Color, fill: fl
 		ci.draw_arc(ctr, s * 0.52, -PI * 0.5, -PI * 0.5 + TAU * fill, 32, Color(c, 0.95), maxf(3.0, s * 0.08), true)
 
 
-static func _bonus_icon(ci: CanvasItem, kind: String, ctr: Vector2, s: float, c: Color) -> void:
+static func _bonus_icon(ci, kind: String, ctr: Vector2, s: float, c: Color) -> void:
 	ci.draw_circle(ctr, s * 0.46, Color(c.darkened(0.6), 0.85))
 	ci.draw_arc(ctr, s * 0.46, 0, TAU, 32, c, maxf(2.0, s * 0.05), true)
+	bonus_glyph(ci, kind, ctr, s, c)
+
+
+## Только знак бонуса, без диска (корпуса бонусов в паке графики рисуют его поверх своего корпуса).
+static func bonus_glyph(ci, kind: String, ctr: Vector2, s: float, c: Color) -> void:
 	var w := maxf(2.5, s * 0.09)
 	match kind:
 		"health":
@@ -238,10 +257,32 @@ static func _bonus_icon(ci: CanvasItem, kind: String, ctr: Vector2, s: float, c:
 				ci.draw_arc(ctr, s * (0.1 + k * 0.1), 0, TAU, 24, Color(c, 1.0 - k * 0.25), w * 0.6, true)
 
 
+## v9: фон кнопки из art/…/ui/button_bg.svg (button_accent_bg, button_disabled_bg), если он есть.
+static func _art_button(b: Button, normal: StyleBox, disabled: StyleBox, accent: bool) -> void:
+	var tn := ArtPack.stylebox("ui/button_accent_bg.svg" if accent else "ui/button_bg.svg", normal)
+	if tn == null:
+		return
+	var hover := tn.duplicate() as StyleBoxTexture
+	hover.modulate_color = Color(1.12, 1.12, 1.12)
+	var pressed := tn.duplicate() as StyleBoxTexture
+	pressed.modulate_color = Color(0.82, 0.82, 0.82)
+	var td := ArtPack.stylebox("ui/button_disabled_bg.svg", disabled)
+	if td == null:
+		td = tn.duplicate() as StyleBoxTexture
+		td.modulate_color = Color(1, 1, 1, 0.45)
+	b.add_theme_stylebox_override("normal", tn)
+	b.add_theme_stylebox_override("hover", hover)
+	b.add_theme_stylebox_override("pressed", pressed)
+	b.add_theme_stylebox_override("disabled", td)
+	b.set_meta("art_bg", true)
+
+
 ## Карточка-панель по центру экрана.
 static func center_panel(parent: Control, width: float) -> VBoxContainer:
 	var pc := PanelContainer.new()
-	pc.add_theme_stylebox_override("panel", panel_style(st().ui_accent, 34, maxf(st().ui_bg.a, 0.92)))
+	var psb := panel_style(st().ui_accent, 34, maxf(st().ui_bg.a, 0.92))
+	var art := ArtPack.stylebox("ui/panel_center_bg.svg", psb, 36.0)   # v9: свой фон окна из art/
+	pc.add_theme_stylebox_override("panel", art if art else psb)
 	pc.set_anchors_preset(Control.PRESET_CENTER)
 	pc.custom_minimum_size = Vector2(width, 0)
 	pc.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -415,9 +456,14 @@ class Badge extends Control:
 		queue_redraw()
 
 	func _draw() -> void:
+		_paint(self)
+
+
+	## Рисунок на любом холсте: на экране (self) или в SVG (SvgPen, пак графики).
+	func _paint(ci) -> void:
 		var k := 1.0 + 0.15 * sin(_t * 5.0)
-		draw_circle(Vector2(10, 10), 12 * k, Color(0.02, 0.02, 0.06, 0.8))
-		draw_circle(Vector2(10, 10), 9 * k, Color("2bd96b"))
+		ci.draw_circle(Vector2(10, 10), 12 * k, Color(0.02, 0.02, 0.06, 0.8))
+		ci.draw_circle(Vector2(10, 10), 9 * k, Color("2bd96b"))
 
 
 static func add_badge(b: Control) -> void:

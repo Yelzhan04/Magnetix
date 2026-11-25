@@ -38,29 +38,34 @@ class LevelCard extends Button:
 			create_tween().tween_property(self, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK))
 
 	func _draw() -> void:
+		_paint(self)
+
+
+	## Рисунок на любом холсте: на экране (self) или в SVG (SvgPen, пак графики).
+	func _paint(ci) -> void:
 		var r := Rect2(Vector2.ZERO, size)
 		var sb := UIKit.panel_style(st.ui_accent if (is_hovered() and not locked) else st.ui_border, 28)
 		sb.bg_color = Color(st.ui_bg, 0.92 if not locked else 0.6)
-		draw_style_box(sb, r)
+		ci.draw_style_box(sb, r)
 		# Номер в круге
 		var c := Vector2(72, size.y * 0.5)
-		draw_circle(c, 44, Color(st.ui_accent, 0.25 if not locked else 0.08))
-		draw_arc(c, 44, 0, TAU, 40, Color(st.ui_accent, 0.9 if not locked else 0.3), 4.0, true)
+		ci.draw_circle(c, 44, Color(st.ui_accent, 0.25 if not locked else 0.08))
+		ci.draw_arc(c, 44, 0, TAU, 40, Color(st.ui_accent, 0.9 if not locked else 0.3), 4.0, true)
 		var f := st.font(900)
 		if locked:
-			UIKit.draw_icon(self, "lock", Rect2(c - Vector2(26, 26), Vector2(52, 52)), Color(st.ui_text, 0.6))
+			UIKit.draw_icon(ci, "lock", Rect2(c - Vector2(26, 26), Vector2(52, 52)), Color(st.ui_text, 0.6))
 		else:
 			var ns := str(num)
 			var fs := int(46 * st.font_size_scale)
 			var tsz := f.get_string_size(ns, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
-			draw_string(f, c + Vector2(-tsz.x * 0.5, fs * 0.36), ns, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, st.ui_title)
+			ci.draw_string(f, c + Vector2(-tsz.x * 0.5, fs * 0.36), ns, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, st.ui_title)
 		var x := 140.0
 		var text_col := Color(st.ui_text, 1.0 if not locked else 0.45)
-		draw_string(st.font(800), Vector2(x, 54), title, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 20, int(32 * st.font_size_scale), text_col)
+		ci.draw_string(st.font(800), Vector2(x, 54), title, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 20, int(32 * st.font_size_scale), text_col)
 		for i in 3:
-			UIKit.draw_icon(self, "star" if i < stars else "star_empty", Rect2(x + i * 42, 70, 36, 36), Color("ffd34d") if not locked else Color(st.ui_text, 0.25))
+			UIKit.draw_icon(ci, "star" if i < stars else "star_empty", Rect2(x + i * 42, 70, 36, 36), Color("ffd34d") if not locked else Color(st.ui_text, 0.25))
 		var sub: String = "Пройди уровень %d" % (num - 1) if locked else ("Рекорд: %d" % best if best > 0 else KIND[clampi(num - 1, 0, 4)])
-		draw_string(st.font(600), Vector2(x + 140, 98), sub, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 160, int(22 * st.font_size_scale), Color(text_col, 0.7))
+		ci.draw_string(st.font(600), Vector2(x + 140, 98), sub, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 160, int(22 * st.font_size_scale), Color(text_col, 0.7))
 
 
 ## v8: «Бесконечный забег» этого мира — после списка уровней. Открывается после уровня 1.
@@ -93,27 +98,32 @@ class EndlessCard extends Button:
 			queue_redraw()
 
 	func _draw() -> void:
+		_paint(self)
+
+
+	## Рисунок на любом холсте: на экране (self) или в SVG (SvgPen, пак графики).
+	func _paint(ci) -> void:
 		var r := Rect2(Vector2.ZERO, size)
 		var sb := UIKit.panel_style(st.ui_accent if not locked else st.ui_border, 28)
 		sb.bg_color = Color(st.ui_bg.darkened(0.2), 0.95 if not locked else 0.6)
 		sb.set_border_width_all(3)
-		draw_style_box(sb, r)
+		ci.draw_style_box(sb, r)
 		# Бегущие полосы — «дорога без конца»
 		if not locked:
 			for i in 6:
 				var y := fmod(_t * 160.0 + i * 40.0, size.y + 40.0) - 10.0
 				var a := 0.22 * (1.0 - absf(y - size.y * 0.5) / (size.y * 0.6))
-				draw_line(Vector2(30, size.y - y), Vector2(114, size.y - y - 20), Color(st.ui_accent, maxf(0.0, a)), 6.0, true)
+				ci.draw_line(Vector2(30, size.y - y), Vector2(114, size.y - y - 20), Color(st.ui_accent, maxf(0.0, a)), 6.0, true)
 		var c := Vector2(72, size.y * 0.5)
-		draw_circle(c, 44, Color(st.ui_accent, 0.25 if not locked else 0.08))
-		UIKit.draw_icon(self, "lock" if locked else "bolt", Rect2(c - Vector2(28, 28), Vector2(56, 56)),
+		ci.draw_circle(c, 44, Color(st.ui_accent, 0.25 if not locked else 0.08))
+		UIKit.draw_icon(ci, "lock" if locked else "bolt", Rect2(c - Vector2(28, 28), Vector2(56, 56)),
 				Color(st.ui_text, 0.6) if locked else st.ui_title)
 		var x := 140.0
 		var text_col := Color(st.ui_text, 1.0 if not locked else 0.45)
-		draw_string(st.font(900), Vector2(x, 54), "БЕСКОНЕЧНЫЙ ЗАБЕГ", HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 20,
+		ci.draw_string(st.font(900), Vector2(x, 54), "БЕСКОНЕЧНЫЙ ЗАБЕГ", HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 20,
 				int(30 * st.font_size_scale), st.ui_title if not locked else text_col)
 		var sub := "Пройди уровень 1" if locked else ("Рекорд: %d м" % best if best > 0 else "Беги, пока есть сердца. Монеты сохраняются")
-		draw_string(st.font(600), Vector2(x, 96), sub, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 20, int(22 * st.font_size_scale), Color(text_col, 0.8))
+		ci.draw_string(st.font(600), Vector2(x, 96), sub, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 20, int(22 * st.font_size_scale), Color(text_col, 0.8))
 
 
 func _ready() -> void:

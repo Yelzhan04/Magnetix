@@ -42,7 +42,7 @@ func _init() -> void:
 	music_path = "res://assets/audio/music/music_artdeco.ogg"
 
 
-func draw_surface(ci: CanvasItem, s: Vector2, rot: float, pole: int, energy: float, flash: float, t: float) -> void:
+func draw_surface(ci, s: Vector2, rot: float, pole: int, energy: float, flash: float, t: float) -> void:
 	var c := pole_color(pole)
 	var r := Rect2(-s * 0.5, s)
 	ci.draw_rect(r, BLACK)
@@ -63,20 +63,20 @@ func draw_surface(ci: CanvasItem, s: Vector2, rot: float, pole: int, energy: flo
 	ci.draw_rect(Rect2(-4, -s.y * 0.5 + 10, 8, s.y - 20), c)
 	ci.draw_rect(Rect2(-4, -s.y * 0.5 + 10, 3, s.y - 20), Color(1, 1, 1, 0.25))
 	var txt := Magnetism.pole_letter(pole)
-	letters(ci, s, rot, 260.0, func(c2: CanvasItem) -> void:
+	letters(ci, s, rot, 260.0, func(c2) -> void:
 		var d := 15.0
 		c2.draw_colored_polygon(PackedVector2Array([Vector2(0, -d), Vector2(d, 0), Vector2(0, d), Vector2(-d, 0)]), BLACK)
 		c2.draw_polyline(PackedVector2Array([Vector2(0, -d), Vector2(d, 0), Vector2(0, d), Vector2(-d, 0), Vector2(0, -d)]), GOLD, 1.5, true)
 		text_center(c2, txt, Vector2.ZERO, 16, GOLD.lightened(0.3), 800))
 
 
-func draw_surface_overlay(ci: CanvasItem, s: Vector2, pole: int, energy: float, flash: float, t: float) -> void:
+func draw_surface_overlay(ci, s: Vector2, pole: int, energy: float, flash: float, t: float) -> void:
 	if pole == Magnetism.Pole.NEUTRAL:
 		return
 	ci.draw_rect(Rect2(-4, -s.y * 0.5 + 10, 8, s.y - 20), Color(1, 1, 1, 0.2 * energy + 0.5 * flash))
 
 
-func draw_surface_fx(ci: CanvasItem, s: Vector2, pole: int, energy: float, flash: float, t: float) -> void:
+func draw_surface_fx(ci, s: Vector2, pole: int, energy: float, flash: float, t: float) -> void:
 	if pole == Magnetism.Pole.NEUTRAL:
 		return
 	var c := pole_color(pole)
@@ -86,7 +86,7 @@ func draw_surface_fx(ci: CanvasItem, s: Vector2, pole: int, energy: float, flash
 	ci.draw_texture_rect(Magnetism.glow_texture(), Rect2(-s.x, y - 60, s.x * 2.0, 120), false, Color(GOLD, 0.25 + 0.3 * energy))
 
 
-func draw_spikes(ci: CanvasItem, size: Vector2, spike_w: float, t: float) -> void:
+func draw_spikes(ci, size: Vector2, spike_w: float, t: float) -> void:
 	var c := color_hazard
 	var n := maxi(1, roundi(size.x / spike_w))
 	var w := size.x / n
@@ -105,7 +105,7 @@ func draw_spikes(ci: CanvasItem, size: Vector2, spike_w: float, t: float) -> voi
 		ci.draw_polyline(pts, GOLD_DARK, 1.0, true)
 
 
-func draw_spikes_fx(ci: CanvasItem, size: Vector2, spike_w: float, t: float) -> void:
+func draw_spikes_fx(ci, size: Vector2, spike_w: float, t: float) -> void:
 	var n := maxi(1, roundi(size.x / spike_w))
 	var w := size.x / n
 	var i := int(fposmod(t * 6.0, float(n)))
@@ -113,7 +113,7 @@ func draw_spikes_fx(ci: CanvasItem, size: Vector2, spike_w: float, t: float) -> 
 	ci.draw_texture_rect(Magnetism.glow_texture(), Rect2(tip - Vector2(14, 14), Vector2(28, 28)), false, Color(1, 1, 1, 0.6))
 
 
-func draw_ball(ci: CanvasItem, r: float, c: Color, letter: String, t: float, xf: Transform2D) -> void:
+func draw_ball(ci, r: float, c: Color, letter: String, t: float, xf: Transform2D) -> void:
 	local(ci, xf)
 	ci.draw_circle(Vector2.ZERO, r + 3.0, GOLD)
 	ci.draw_circle(Vector2.ZERO, r, c.darkened(0.35))
@@ -135,7 +135,7 @@ func draw_ball(ci: CanvasItem, r: float, c: Color, letter: String, t: float, xf:
 	restore(ci)
 
 
-func draw_ball_fx(ci: CanvasItem, r: float, c: Color, t: float) -> void:
+func draw_ball_fx(ci, r: float, c: Color, t: float) -> void:
 	var g := Magnetism.glow_texture()
 	ci.draw_texture_rect(g, Rect2(-r * 3.2, -r * 3.2, r * 6.4, r * 6.4), false, Color(c, 0.35))
 	# Искра-звёздочка на грани
@@ -146,7 +146,7 @@ func draw_ball_fx(ci: CanvasItem, r: float, c: Color, t: float) -> void:
 	ci.draw_line(p - Vector2(0, 8) * k, p + Vector2(0, 8) * k, Color(1, 1, 1, 0.8), 1.5)
 
 
-func draw_switch_ring(ci: CanvasItem, r: float, c: Color, e: float, fade: float) -> void:
+func draw_switch_ring(ci, r: float, c: Color, e: float, fade: float) -> void:
 	var rr := r * (1.2 + 3.0 * e)
 	var pts := PackedVector2Array()
 	for i in 9:
@@ -155,7 +155,7 @@ func draw_switch_ring(ci: CanvasItem, r: float, c: Color, e: float, fade: float)
 	ci.draw_polyline(pts, Color(GOLD, fade), 3.0 * fade + 1.0, true)
 
 
-func draw_world_bg(ci: CanvasItem, center: Vector2, half: Vector2, t: float) -> void:
+func draw_world_bg(ci, center: Vector2, half: Vector2, t: float) -> void:
 	# Тонкая золотая ромбическая решётка
 	var cell := 120.0
 	var col := Color(GOLD, 0.06)
@@ -169,7 +169,7 @@ func draw_world_bg(ci: CanvasItem, center: Vector2, half: Vector2, t: float) -> 
 	draw_dust(ci, center, half, 0.5, 0.35, 1.5, 180.0, t, 0.7)
 
 
-func draw_finish(ci: CanvasItem, size: Vector2, t: float) -> void:
+func draw_finish(ci, size: Vector2, t: float) -> void:
 	var cell := 20.0
 	var origin := -size * 0.5
 	for y in maxi(1, int(size.y / cell)):
@@ -185,6 +185,6 @@ func draw_finish(ci: CanvasItem, size: Vector2, t: float) -> void:
 	text_center(ci, "ФИНИШ", Vector2(0, origin.y - 140), 42, GOLD, 800)
 
 
-func draw_finish_fx(ci: CanvasItem, size: Vector2, t: float) -> void:
+func draw_finish_fx(ci, size: Vector2, t: float) -> void:
 	var x := fmod(t * 300.0, size.x + 200.0) - size.x * 0.5 - 100.0
 	ci.draw_texture_rect(Magnetism.glow_texture(), Rect2(x - 70, -40, 140, 80), false, Color(GOLD, 0.45))

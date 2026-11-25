@@ -146,6 +146,11 @@ class _Art extends Control:
 		queue_redraw()
 
 	func _draw() -> void:
+		_paint(self)
+
+
+	## Рисунок на любом холсте: на экране (self) или в SVG (SvgPen, пак графики).
+	func _paint(ci) -> void:
 		if style == null:
 			return
 		var sz := size
@@ -153,18 +158,18 @@ class _Art extends Control:
 		# Небо: вертикальный градиент цветов мира и два мягких пятна дымки
 		var top := style.sky_top
 		var bot := style.sky_bottom
-		draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(sz.x, 0), sz, Vector2(0, sz.y)]),
+		ci.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(sz.x, 0), sz, Vector2(0, sz.y)]),
 			PackedColorArray([top, top, bot, bot]))
 		var g := Magnetism.glow_texture()
 		var ha := Color(style.haze_a, clampf(style.haze_strength * 2.6, 0.18, 0.55))
 		var hb := Color(style.haze_b, clampf(style.haze_strength * 2.2, 0.15, 0.5))
 		var wob := sin(_t * 0.9) * 30.0
-		draw_texture_rect(g, Rect2(Vector2(-260 + wob, sz.y * 0.18) , Vector2(760, 760)), false, ha)
-		draw_texture_rect(g, Rect2(Vector2(sz.x - 520 - wob, sz.y * 0.5), Vector2(780, 780)), false, hb)
+		ci.draw_texture_rect(g, Rect2(Vector2(-260 + wob, sz.y * 0.18) , Vector2(760, 760)), false, ha)
+		ci.draw_texture_rect(g, Rect2(Vector2(sz.x - 520 - wob, sz.y * 0.5), Vector2(780, 780)), false, hb)
 		# Сетка мира едет вниз, как трасса
 		var grid_c := Vector2(c.x, c.y - fmod(_scroll, style.grid_cell))
-		style.draw_grid(self, grid_c, sz * 0.5 + Vector2(0, style.grid_cell))
-		style.draw_dust(self, Vector2(c.x, c.y - _scroll * 0.6), sz * 0.5, 0.35, 0.5 * style.dust_alpha, 1.6, 150.0, _t, 0.4)
+		style.draw_grid(ci, grid_c, sz * 0.5 + Vector2(0, style.grid_cell))
+		style.draw_dust(ci, Vector2(c.x, c.y - _scroll * 0.6), sz * 0.5, 0.35, 0.5 * style.dust_alpha, 1.6, 150.0, _t, 0.4)
 
 		# Эмблема: синяя и красная стены, шар перелетает от одной к другой
 		var ey := sz.y * 0.36
@@ -173,11 +178,11 @@ class _Art extends Control:
 		var ph := fmod(_t / 1.5, 1.0)
 		var k := smoothstep(0.08, 0.42, ph) - smoothstep(0.58, 0.92, ph)   # 0 у синей, 1 у красной
 		var to_red := ph >= 0.25 and ph < 0.75
-		style.set_frame(self, Transform2D(0.0, Vector2.ONE, 0.0, Vector2(c.x - half_w, ey)))
-		style.draw_surface(self, Vector2(34, wall_h), 0.0, Magnetism.Pole.BLUE, 1.0 - k, 0.0, _t)
-		style.set_frame(self, Transform2D(0.0, Vector2.ONE, 0.0, Vector2(c.x + half_w, ey)))
-		style.draw_surface(self, Vector2(34, wall_h), 0.0, Magnetism.Pole.RED, k, 0.0, _t)
-		style.set_frame(self, Transform2D.IDENTITY)
+		style.set_frame(ci, Transform2D(0.0, Vector2.ONE, 0.0, Vector2(c.x - half_w, ey)))
+		style.draw_surface(ci, Vector2(34, wall_h), 0.0, Magnetism.Pole.BLUE, 1.0 - k, 0.0, _t)
+		style.set_frame(ci, Transform2D(0.0, Vector2.ONE, 0.0, Vector2(c.x + half_w, ey)))
+		style.draw_surface(ci, Vector2(34, wall_h), 0.0, Magnetism.Pole.RED, k, 0.0, _t)
+		style.set_frame(ci, Transform2D.IDENTITY)
 		var bx := lerpf(c.x - half_w + 48.0, c.x + half_w - 48.0, k)
 		var by := ey + sin(_t * 2.2) * 10.0
 		var pole: int = Magnetism.Pole.RED if to_red else Magnetism.Pole.BLUE
@@ -186,22 +191,22 @@ class _Art extends Control:
 		for i in 6:
 			var kk := clampf(k + (0.05 * (i + 1)) * (-1.0 if to_red else 1.0), 0.0, 1.0)
 			var tx := lerpf(c.x - half_w + 48.0, c.x + half_w - 48.0, kk)
-			draw_circle(Vector2(tx, by + i * 4.0), 26.0 - i * 3.5, Color(bc, 0.16 - i * 0.022))
+			ci.draw_circle(Vector2(tx, by + i * 4.0), 26.0 - i * 3.5, Color(bc, 0.16 - i * 0.022))
 		if style.additive_fx:
-			draw_texture_rect(g, Rect2(Vector2(bx, by) - Vector2(110, 110), Vector2(220, 220)), false, Color(bc, 0.5))
-		style.draw_ball(self, 34.0, bc, Magnetism.pole_letter(pole), _t, Transform2D(0.0, Vector2(bx, by)))
-		style.restore(self)
+			ci.draw_texture_rect(g, Rect2(Vector2(bx, by) - Vector2(110, 110), Vector2(220, 220)), false, Color(bc, 0.5))
+		style.draw_ball(ci, 34.0, bc, Magnetism.pole_letter(pole), _t, Transform2D(0.0, Vector2(bx, by)))
+		style.restore(ci)
 
 		# Подписи
 		var f := style.font(900)
 		var fs := int(64 * style.font_size_scale)
-		_text_c(world_title.to_upper(), Vector2(c.x, sz.y * 0.56), fs, style.ui_title, f, 10)
-		_text_c(level_line, Vector2(c.x, sz.y * 0.56 + 70), int(32 * style.font_size_scale), Color(style.ui_text, 0.92), style.font(700), 6)
+		_text_c(ci, world_title.to_upper(), Vector2(c.x, sz.y * 0.56), fs, style.ui_title, f, 10)
+		_text_c(ci, level_line, Vector2(c.x, sz.y * 0.56 + 70), int(32 * style.font_size_scale), Color(style.ui_text, 0.92), style.font(700), 6)
 
 		# Полоса загрузки в цветах полюсов
 		var bw := minf(sz.x - 140.0, 480.0)
 		var br := Rect2(Vector2(c.x - bw * 0.5, sz.y * 0.69), Vector2(bw, 20))
-		style.box(self, br.grow(4), Color(0, 0, 0, 0.35), 14, Color(style.ui_border, 0.6), 2)
+		style.box(ci, br.grow(4), Color(0, 0, 0, 0.35), 14, Color(style.ui_border, 0.6), 2)
 		var fw := maxf(20.0, bw * progress)
 		var n := 24
 		var pts := PackedVector2Array()
@@ -215,17 +220,17 @@ class _Art extends Control:
 			var x := br.position.x + fw * float(i) / n
 			pts.append(Vector2(x, br.end.y))
 			cols.append(style.color_red.lerp(style.color_blue, float(i) / n))
-		draw_polygon(pts, cols)
+		ci.draw_polygon(pts, cols)
 		# Блик, бегущий по заполненной части
 		var sx := br.position.x + fmod(_t * 380.0, fw + 120.0) - 60.0
 		if sx > br.position.x and sx < br.position.x + fw:
-			draw_rect(Rect2(Vector2(sx - 14, br.position.y + 3), Vector2(28, br.size.y - 6)), Color(1, 1, 1, 0.35))
+			ci.draw_rect(Rect2(Vector2(sx - 14, br.position.y + 3), Vector2(28, br.size.y - 6)), Color(1, 1, 1, 0.35))
 		var pct := "%d%%" % int(round(progress * 100.0))
-		_text_c(pct, Vector2(br.position.x, br.end.y + 40), int(30 * style.font_size_scale), style.ui_text, style.font(800), 6, false)
+		_text_c(ci, pct, Vector2(br.position.x, br.end.y + 40), int(30 * style.font_size_scale), style.ui_text, style.font(800), 6, false)
 		var lf := style.font(600)
 		var lfs := int(24 * style.font_size_scale)
 		var lw := lf.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, lfs).x
-		_text_c(label, Vector2(br.end.x - lw * 0.5, br.end.y + 40), lfs, Color(style.ui_text, 0.75), lf, 5)
+		_text_c(ci, label, Vector2(br.end.x - lw * 0.5, br.end.y + 40), lfs, Color(style.ui_text, 0.75), lf, 5)
 
 		# Подсказка
 		if tip != "":
@@ -235,16 +240,16 @@ class _Art extends Control:
 			var lines := _wrap(tip, tf, tfs, tw)
 			var ty := sz.y * 0.84
 			var box_h := lines.size() * (tfs + 10) + 34
-			style.box(self, Rect2(Vector2(c.x - tw * 0.5 - 24, ty - 26), Vector2(tw + 48, box_h)), Color(style.ui_bg, 0.8), 22, style.ui_border, style.ui_border_width)
+			style.box(ci, Rect2(Vector2(c.x - tw * 0.5 - 24, ty - 26), Vector2(tw + 48, box_h)), Color(style.ui_bg, 0.8), 22, style.ui_border, style.ui_border_width)
 			for i in lines.size():
-				_text_c(lines[i], Vector2(c.x, ty + i * (tfs + 10) + tfs * 0.35), tfs, style.ui_text, tf, 4)
+				_text_c(ci, lines[i], Vector2(c.x, ty + i * (tfs + 10) + tfs * 0.35), tfs, style.ui_text, tf, 4)
 
-	func _text_c(s: String, p: Vector2, fs: int, col: Color, f: Font, outline: int, center: bool = true) -> void:
+	func _text_c(ci, s: String, p: Vector2, fs: int, col: Color, f: Font, outline: int, center: bool = true) -> void:
 		var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var pos := Vector2(p.x - w * 0.5, p.y) if center else p
 		if style.ui_outline.a > 0.0 and outline > 0:
-			draw_string_outline(f, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, style.ui_outline)
-		draw_string(f, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+			ci.draw_string_outline(f, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, style.ui_outline)
+		ci.draw_string(f, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 
 	func _wrap(s: String, f: Font, fs: int, w: float) -> PackedStringArray:
 		var out := PackedStringArray()

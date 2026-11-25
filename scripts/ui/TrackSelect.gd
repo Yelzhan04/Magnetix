@@ -44,14 +44,19 @@ class TrackCard extends Button:
 		queue_redraw()
 
 	func _draw() -> void:
+		_paint(self)
+
+
+	## Рисунок на любом холсте: на экране (self) или в SVG (SvgPen, пак графики).
+	func _paint(ci) -> void:
 		var st := style
 		var r := Rect2(Vector2.ZERO, size)
 		# Фон в цветах стиля (вертикальный градиент неба)
-		st.box(self, r, st.sky_top.lerp(st.sky_bottom, 0.35), 26)
-		_bottom_fade(st.sky_bottom, 26.0)
+		st.box(ci, r, st.sky_top.lerp(st.sky_bottom, 0.35), 26)
+		_bottom_fade(ci, st.sky_bottom, 26.0)
 		# Превью слева
 		var pv := Rect2(16, 10, 230, size.y - 20)
-		st.draw_preview(self, pv, _t)
+		st.draw_preview(ci, pv, _t)
 		# Текст
 		var x := 272.0
 		var tf := st.font(800)
@@ -67,59 +72,59 @@ class TrackCard extends Button:
 			outline = 10
 			info_col = Color(0.08, 0.04, 0.14)
 		if locked:
-			_draw_locked(st, r, x, tf)
+			_draw_locked(ci, st, r, x, tf)
 			return
 		if outline > 0:
-			draw_string_outline(tf, Vector2(x, 78), st.title, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 20, tfs, outline, oc)
-		draw_string(tf, Vector2(x, 78), st.title, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 20, tfs, title_col)
+			ci.draw_string_outline(tf, Vector2(x, 78), st.title, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 20, tfs, outline, oc)
+		ci.draw_string(tf, Vector2(x, 78), st.title, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 20, tfs, title_col)
 		# Прогресс мира: 5 делений (пройденные уровни) и звёзды — вместо длинного описания
 		var seg_w := 42.0
 		for i in total:
 			var rr := Rect2(x + i * (seg_w + 6), 102, seg_w, 12)
-			st.box(self, rr, Color(st.ui_accent, 0.95) if i < done else Color(0, 0, 0, 0.35), 6)
-		draw_string(st.font(800), Vector2(x + total * (seg_w + 6) + 8, 116), "%d/%d" % [done, total],
+			st.box(ci, rr, Color(st.ui_accent, 0.95) if i < done else Color(0, 0, 0, 0.35), 6)
+		ci.draw_string(st.font(800), Vector2(x + total * (seg_w + 6) + 8, 116), "%d/%d" % [done, total],
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(info_col, 0.9))
 		if stars.y > 0:
-			UIKit.draw_icon(self, "star", Rect2(x, 126, 30, 30), Color("ffd34d"))
+			UIKit.draw_icon(ci, "star", Rect2(x, 126, 30, 30), Color("ffd34d"))
 			if st.id == "popart":
-				draw_string_outline(st.font(800), Vector2(x + 36, 150), "%d/%d" % [stars.x, stars.y],
+				ci.draw_string_outline(st.font(800), Vector2(x + 36, 150), "%d/%d" % [stars.x, stars.y],
 						HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 4, Color(1, 1, 1, 0.7))
-			draw_string(st.font(800), Vector2(x + 36, 150), "%d/%d" % [stars.x, stars.y],
+			ci.draw_string(st.font(800), Vector2(x + 36, 150), "%d/%d" % [stars.x, stars.y],
 					HORIZONTAL_ALIGNMENT_LEFT, -1, 22, info_col)
 		if last_played and not locked:
-			st.box(self, Rect2(x + 130, 128, 150, 28), Color(st.ui_accent, 0.9), 14)
-			draw_string(Magnetism.font(700), Vector2(x + 144, 149), "ПОСЛЕДНИЙ", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(0.05, 0.05, 0.1))
+			st.box(ci, Rect2(x + 130, 128, 150, 28), Color(st.ui_accent, 0.9), 14)
+			ci.draw_string(Magnetism.font(700), Vector2(x + 144, 149), "ПОСЛЕДНИЙ", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(0.05, 0.05, 0.1))
 		# Номер мира
-		draw_string(st.font(900), Vector2(size.x - 52, 50), "%d" % (index + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(info_col, 0.45))
-		_frame()
+		ci.draw_string(st.font(900), Vector2(size.x - 52, 50), "%d" % (index + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(info_col, 0.45))
+		_frame(ci)
 
 	## Закрытый мир: тёмная вуаль, большой замок, название и условие открытия в две строки.
-	func _draw_locked(st: TrackStyle, r: Rect2, x: float, tf: Font) -> void:
+	func _draw_locked(ci, st: TrackStyle, r: Rect2, x: float, tf: Font) -> void:
 		var veil := StyleBoxFlat.new()
 		veil.bg_color = Color(0.02, 0.02, 0.05, 0.72)
 		veil.set_corner_radius_all(26)
 		veil.anti_aliasing = true
-		draw_style_box(veil, r)
+		ci.draw_style_box(veil, r)
 		var lc := Vector2(size.x - 80, size.y * 0.5)
-		draw_circle(lc, 40, Color(1, 1, 1, 0.12))
-		UIKit.draw_icon(self, "lock", Rect2(lc - Vector2(28, 28), Vector2(56, 56)), Color(1, 1, 1, 0.9))
+		ci.draw_circle(lc, 40, Color(1, 1, 1, 0.12))
+		UIKit.draw_icon(ci, "lock", Rect2(lc - Vector2(28, 28), Vector2(56, 56)), Color(1, 1, 1, 0.9))
 		var w := size.x - x - 140
 		var fs := int(34 * st.font_size_scale)
 		while fs > 22 and tf.get_string_size(st.title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w:
 			fs -= 2
-		draw_string(tf, Vector2(x, 72), st.title, HORIZONTAL_ALIGNMENT_LEFT, w, fs, Color(1, 1, 1, 0.6))
+		ci.draw_string(tf, Vector2(x, 72), st.title, HORIZONTAL_ALIGNMENT_LEFT, w, fs, Color(1, 1, 1, 0.6))
 		var lines := lock_hint.split("\n")
 		var hf := Magnetism.font(600)
 		for i in lines.size():
 			var hs := 21
 			while hs > 15 and hf.get_string_size(lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, hs).x > w + 30:
 				hs -= 1
-			draw_string(hf, Vector2(x, 114 + i * 28), lines[i], HORIZONTAL_ALIGNMENT_LEFT, w + 30, hs, Color(1, 1, 1, 0.82))
-		draw_string(st.font(900), Vector2(size.x - 52, 50), "%d" % (index + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(1, 1, 1, 0.3))
-		_frame()
+			ci.draw_string(hf, Vector2(x, 114 + i * 28), lines[i], HORIZONTAL_ALIGNMENT_LEFT, w + 30, hs, Color(1, 1, 1, 0.82))
+		ci.draw_string(st.font(900), Vector2(size.x - 52, 50), "%d" % (index + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(1, 1, 1, 0.3))
+		_frame(ci)
 
 	## Нижнее затемнение карточки по форме скруглённого прямоугольника (без торчащих углов).
-	func _bottom_fade(c: Color, rad: float) -> void:
+	func _bottom_fade(ci, c: Color, rad: float) -> void:
 		var w := size.x
 		var h := size.y
 		var pts := PackedVector2Array([Vector2(0, h * 0.5), Vector2(w, h * 0.5)])
@@ -132,9 +137,9 @@ class TrackCard extends Button:
 		var cols := PackedColorArray()
 		for p in pts:
 			cols.append(Color(c, 0.8 * clampf((p.y - h * 0.5) / (h * 0.5), 0.0, 1.0)))
-		draw_polygon(pts, cols)
+		ci.draw_polygon(pts, cols)
 
-	func _frame() -> void:
+	func _frame(ci) -> void:
 		var st := style
 		var r := Rect2(Vector2.ZERO, size)
 		var sb := StyleBoxFlat.new()
@@ -143,7 +148,7 @@ class TrackCard extends Button:
 		sb.set_border_width_all(3)
 		sb.border_color = Color(1, 1, 1, 0.15) if locked else (Color(st.ui_accent, 0.9) if is_hovered() else Color(st.ui_border, 0.9 if st.ui_border_width > 2 else 0.55))
 		sb.anti_aliasing = true
-		draw_style_box(sb, r)
+		ci.draw_style_box(sb, r)
 
 
 ## v8: «Задание дня» — карточка над мирами: мир дня, цель, награда, серия дней.
@@ -171,6 +176,11 @@ class DailyCard extends Button:
 		queue_redraw()
 
 	func _draw() -> void:
+		_paint(self)
+
+
+	## Рисунок на любом холсте: на экране (self) или в SVG (SvgPen, пак графики).
+	func _paint(ci) -> void:
 		var r := Rect2(Vector2.ZERO, size)
 		var done := bool(info.get("done", false))
 		var gold := Color("ffd34d")
@@ -178,43 +188,43 @@ class DailyCard extends Button:
 		bg.bg_color = Color(0.12, 0.08, 0.02, 0.92) if not locked else Color(0.05, 0.05, 0.08, 0.85)
 		bg.set_corner_radius_all(26)
 		bg.anti_aliasing = true
-		draw_style_box(bg, r)
+		ci.draw_style_box(bg, r)
 		# Мир дня — полоска его неба слева
 		if st and not locked:
-			st.box(self, Rect2(0, 0, 150, size.y), st.sky_top.lerp(st.sky_bottom, 0.4), 26)
+			st.box(ci, Rect2(0, 0, 150, size.y), st.sky_top.lerp(st.sky_bottom, 0.4), 26)
 			var c := Vector2(75, size.y * 0.5)
 			var pulse := 1.0 + 0.06 * sin(_t * 3.0)
-			draw_circle(c, 46 * pulse, Color(gold, 0.18))
-			UIKit.draw_icon(self, "check" if done else "flag", Rect2(c - Vector2(30, 30), Vector2(60, 60)),
+			ci.draw_circle(c, 46 * pulse, Color(gold, 0.18))
+			UIKit.draw_icon(ci, "check" if done else "flag", Rect2(c - Vector2(30, 30), Vector2(60, 60)),
 					Color("29ffd1") if done else gold, 1.0, 0.3)
 		var x := 172.0 if not locked else 32.0
 		var f := Magnetism.font(900)
-		draw_string(f, Vector2(x, 48), "ЗАДАНИЕ ДНЯ", HORIZONTAL_ALIGNMENT_LEFT, -1, 32, gold if not locked else Color(1, 1, 1, 0.6))
+		ci.draw_string(f, Vector2(x, 48), "ЗАДАНИЕ ДНЯ", HORIZONTAL_ALIGNMENT_LEFT, -1, 32, gold if not locked else Color(1, 1, 1, 0.6))
 		if locked:
-			UIKit.draw_icon(self, "lock", Rect2(size.x - 92, size.y * 0.5 - 28, 56, 56), Color(1, 1, 1, 0.8))
-			draw_string(Magnetism.font(600), Vector2(x, 92), "Откроется после первого уровня", HORIZONTAL_ALIGNMENT_LEFT,
+			UIKit.draw_icon(ci, "lock", Rect2(size.x - 92, size.y * 0.5 - 28, 56, 56), Color(1, 1, 1, 0.8))
+			ci.draw_string(Magnetism.font(600), Vector2(x, 92), "Откроется после первого уровня", HORIZONTAL_ALIGNMENT_LEFT,
 					size.x - x - 110, 22, Color(1, 1, 1, 0.75))
 		else:
 			var world: String = st.title if st else ""
-			draw_string(Magnetism.font(700), Vector2(x, 84), world + " · " + RunModes.goal_text(info),
+			ci.draw_string(Magnetism.font(700), Vector2(x, 84), world + " · " + RunModes.goal_text(info),
 					HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 24, 22, Color(1, 1, 1, 0.9))
 			var line := "Выполнено! Завтра новое задание" if done else "Награда +%d" % RunModes.daily_reward(info)
-			draw_string(Magnetism.font(800), Vector2(x, 122), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 24,
+			ci.draw_string(Magnetism.font(800), Vector2(x, 122), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 24,
 					Color("29ffd1") if done else gold)
 			if not done:
 				var lw := Magnetism.font(800).get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
-				UIKit.draw_icon(self, "coin", Rect2(x + lw + 8, 100, 28, 28), Color("ffc535"))
+				UIKit.draw_icon(ci, "coin", Rect2(x + lw + 8, 100, 28, 28), Color("ffc535"))
 			var streak := int(info.get("streak", 0))
 			if streak > 0:
-				UIKit.draw_icon(self, "fire", Rect2(size.x - 104, 20, 30, 30), Color("ff8a3d"))
-				draw_string(Magnetism.font(900), Vector2(size.x - 70, 45), str(streak), HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color("ff8a3d"))
+				UIKit.draw_icon(ci, "fire", Rect2(size.x - 104, 20, 30, 30), Color("ff8a3d"))
+				ci.draw_string(Magnetism.font(900), Vector2(size.x - 70, 45), str(streak), HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color("ff8a3d"))
 		var fr := StyleBoxFlat.new()
 		fr.draw_center = false
 		fr.set_corner_radius_all(26)
 		fr.set_border_width_all(3)
 		fr.border_color = Color(gold, 0.35 + 0.25 * (0.5 + 0.5 * sin(_t * 2.5))) if not locked else Color(1, 1, 1, 0.15)
 		fr.anti_aliasing = true
-		draw_style_box(fr, r)
+		ci.draw_style_box(fr, r)
 
 
 func _ready() -> void:
@@ -276,6 +286,16 @@ func _ready() -> void:
 	_title.add_theme_constant_override("outline_size", 14)
 	_title.add_theme_color_override("font_outline_color", Color(0.18, 0.4, 1.0, 0.55))
 	box.add_child(_title)
+	var logo_art := ArtPack.texture("logo.svg")   # v9: свой логотип из art/common/logo.svg
+	if logo_art:
+		_title.text = " "
+		var lr := TextureRect.new()
+		lr.texture = logo_art
+		lr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		lr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		lr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		lr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_title.add_child(lr)
 
 	var sub := Label.new()
 	sub.text = "Выбери трассу"

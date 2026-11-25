@@ -17,11 +17,16 @@ class _Card extends Control:
 	var st: TrackStyle
 
 	func _draw() -> void:
+		_paint(self)
+
+
+	## Рисунок на любом холсте: на экране (self) или в SVG (SvgPen, пак графики).
+	func _paint(ci) -> void:
 		var top := st.sky_top
 		var bot := st.sky_bottom
 		var n := 40
 		for i in n:
-			draw_rect(Rect2(0, H * i / float(n), W, H / float(n) + 1.0), top.lerp(bot, i / float(n - 1)))
+			ci.draw_rect(Rect2(0, H * i / float(n), W, H / float(n) + 1.0), top.lerp(bot, i / float(n - 1)))
 		# Снимок трассы (обрезка по центру), снизу уходит в фон
 		var sr := Rect2(36, 120, W - 72, 430)
 		if snap:
@@ -29,11 +34,11 @@ class _Card extends Control:
 			var k := maxf(sr.size.x / ts.x, sr.size.y / ts.y)
 			var src := Rect2((ts - sr.size / k) * 0.5, sr.size / k)
 			src.position.y = clampf(ts.y * 0.42 - src.size.y * 0.5, 0.0, ts.y - src.size.y)
-			draw_texture_rect_region(snap, sr, src)
+			ci.draw_texture_rect_region(snap, sr, src)
 		else:
-			st.draw_preview(self, sr.grow(-60), 1.0)
+			st.draw_preview(ci, sr.grow(-60), 1.0)
 		var fade := PackedColorArray([Color(bot, 0.0), Color(bot, 0.0), Color(bot, 0.95), Color(bot, 0.95)])
-		draw_polygon(PackedVector2Array([sr.position + Vector2(0, sr.size.y * 0.45), sr.position + Vector2(sr.size.x, sr.size.y * 0.45),
+		ci.draw_polygon(PackedVector2Array([sr.position + Vector2(0, sr.size.y * 0.45), sr.position + Vector2(sr.size.x, sr.size.y * 0.45),
 				sr.end, Vector2(sr.position.x, sr.end.y)]), fade)
 		var frame := StyleBoxFlat.new()
 		frame.draw_center = false
@@ -41,43 +46,45 @@ class _Card extends Control:
 		frame.border_color = Color(st.ui_accent, 0.8)
 		frame.set_corner_radius_all(22)
 		frame.anti_aliasing = true
-		draw_style_box(frame, sr)
+		ci.draw_style_box(frame, sr)
 		# Логотип
 		var brand := TrackStyles.by_id("classic").font(900)
-		_center(brand, "MAGNETIX", 86, 64, Color.WHITE, 12, Color(0.18, 0.4, 1.0, 0.8))
+		_center(ci, brand, "MAGNETIX", 86, 64, Color.WHITE, 12, Color(0.18, 0.4, 1.0, 0.8))
 		var f9 := st.font(900)
 		var f7 := st.font(700)
 		var title_c := Color.WHITE
-		_center(f7, str(info.get("world", "")) + "  ·  " + str(info.get("line", "")), 596, 28, title_c, 6, Color(0, 0, 0, 0.6))
+		_center(ci, f7, str(info.get("world", "")) + "  ·  " + str(info.get("line", "")), 596, 28, title_c, 6, Color(0, 0, 0, 0.6))
 		# Главный результат
-		_center(f9, str(info.get("big", "")), 690, 92, Color("ffd34d"), 12, Color(0, 0, 0, 0.65))
-		_center(f7, str(info.get("big_label", "")), 730, 24, Color(1, 1, 1, 0.85), 5, Color(0, 0, 0, 0.6))
+		_center(ci, f9, str(info.get("big", "")), 684, 92, Color("ffd34d"), 12, Color(0, 0, 0, 0.65))
+		_center(ci, f7, str(info.get("big_label", "")), 722, 24, Color(1, 1, 1, 0.85), 5, Color(0, 0, 0, 0.6))
 		var stars := int(info.get("stars", -1))
-		var y := 748.0
+		var y := 736.0
 		if stars >= 0:
 			for i in 3:
-				UIKit.draw_icon(self, "star" if i < stars else "star_empty", Rect2(W * 0.5 - 87 + i * 60, y, 54, 54), Color("ffd34d"), 1.0, 0.3)
-			y += 64
+				UIKit.draw_icon(ci, "star" if i < stars else "star_empty", Rect2(W * 0.5 - 87 + i * 60, y, 54, 54), Color("ffd34d"), 1.0, 0.3)
+			y += 58
 		var badge := str(info.get("badge", ""))
 		if badge != "":
-			_center(f9, badge, y + 30, 30, Color("29ffd1"), 6, Color(0, 0, 0, 0.6))
-			y += 40
+			_center(ci, f9, badge, y + 28, 30, Color("29ffd1"), 6, Color(0, 0, 0, 0.6))
+			y += 36
 		# Статистика строкой
 		var parts: Array[String] = []
 		for s in info.get("stats", []):
 			parts.append("%s %s" % [s[0], s[1]])
-		_center(f7, "   ".join(parts), maxf(y + 30, 838.0), 24, Color(1, 1, 1, 0.9), 5, Color(0, 0, 0, 0.6))
+		# v9: звёзды + надпись (PERFECT RUN) больше не наезжают на статистику и адрес
+		var stats_y := maxf(y + 26, 838.0)
+		_center(ci, f7, "   ".join(parts), stats_y, 24, Color(1, 1, 1, 0.9), 5, Color(0, 0, 0, 0.6))
 		var url := str(info.get("url", ""))
-		_center(f7, ("Сможешь лучше?  " + url) if url != "" else "Сможешь лучше?", 884, 22, Color(st.ui_accent.lightened(0.3), 0.95), 5, Color(0, 0, 0, 0.6))
+		_center(ci, f7, ("Сможешь лучше?  " + url) if url != "" else "Сможешь лучше?", maxf(884.0, stats_y + 30), 22, Color(st.ui_accent.lightened(0.3), 0.95), 5, Color(0, 0, 0, 0.6))
 
-	func _center(f: Font, text: String, baseline: float, fs: int, c: Color, outline: int = 0, oc: Color = Color.BLACK) -> void:
+	func _center(ci, f: Font, text: String, baseline: float, fs: int, c: Color, outline: int = 0, oc: Color = Color.BLACK) -> void:
 		while fs > 14 and f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > W - 60:
 			fs -= 1
 		var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var p := Vector2((W - w) * 0.5, baseline)
 		if outline > 0:
-			draw_string_outline(f, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, oc)
-		draw_string(f, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, c)
+			ci.draw_string_outline(f, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, oc)
+		ci.draw_string(f, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, c)
 
 
 ## Нарисовать карточку. parent — любой узел в дереве (на время отрисовки). Корутина: await.

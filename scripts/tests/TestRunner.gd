@@ -26,6 +26,7 @@ func _ready() -> void:
 	await _run("прогресс: открытие уровней", _test_unlock)
 	await _run("бесконечный забег: блоки, достройка и уборка, награда", _test_endless)
 	await _run("задание дня: одно на день, трасса, награда один раз", _test_daily)
+	await _run("пак графики: SVG из кода игры, без своих рисунков — прежний вид", _test_art)
 	for f in ["test_save.json", "test_save.bak", "test_save.tmp"]:
 		DirAccess.remove_absolute("user://" + f)
 	print("TESTS: %d passed, %d failed" % [_pass, _fail])
@@ -524,3 +525,36 @@ func _test_daily(e: Array[String]) -> void:
 	_check(e, int(t["streak"]) == 1 and RunModes.daily_reward(t) == RunModes.DAILY_REWARD + RunModes.DAILY_STREAK_STEP,
 			"серия дней не продолжилась")
 	RunModes.qa_date = ""
+
+
+## v9: SvgPen записывает рисунки кода в корректный SVG; без файлов в art/ игра рисует кодом (ArtPack → null).
+func _test_art(e: Array[String]) -> void:
+	ArtPack.clear_cache()
+	for kind in ["icons/icon_heart.svg", "items/coin.svg", "items/powerup_magnet.svg", "ui/button_bg.svg", "logo.svg"]:
+		_check(e, ArtPack.texture(kind) == null, "без файла в art/ найден рисунок: " + kind)
+	for id in ["classic", "popart"]:
+		TrackStyles.set_current(id)
+		var st := TrackStyles.current()
+		var pen := SvgPen.new()
+		pen.begin("test", Rect2(0, 0, 128, 128))
+		UIKit.draw_icon(pen, "heart", Rect2(0, 0, 128, 128), Color("ff3b5c"))
+		UIKit.draw_icon(pen, "double", Rect2(0, 0, 128, 128), Color("ffe14d"))
+		st.set_frame(pen, Transform2D(0.0, Vector2(64, 64)))
+		st.draw_ball(pen, 40.0, st.color_blue, "N", 0.5, Transform2D.IDENTITY)
+		st.set_frame(pen, Transform2D.IDENTITY)
+		pen.draw_style_box(UIKit.panel_style(), Rect2(0, 0, 120, 60))
+		pen.end()
+		var svg := pen.to_svg(128, 128)
+		_check(e, svg.contains("<polygon") and svg.contains("<text") and svg.contains("<circle"), "%s: в SVG нет фигур или текста" % id)
+		var xp := XMLParser.new()
+		_check(e, xp.open_buffer(svg.to_utf8_buffer()) == OK, "%s: SVG не открывается" % id)
+		var n := 0
+		var err := OK
+		while true:
+			err = xp.read()
+			if err != OK:
+				break
+			n += 1
+		_check(e, err == ERR_FILE_EOF and n > 10, "%s: SVG испорчен (узлов %d, ошибка %d)" % [id, n, err])
+		_check(e, not svg.contains('fill="none" fill="none"'), "%s: повтор атрибута в SVG" % id)
+	TrackStyles.set_current("classic")

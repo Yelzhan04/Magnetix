@@ -140,6 +140,13 @@ func _make_chunk(group: Array[Dictionary]) -> void:
 	mmi.multimesh = mm
 	mmi.material_override = th.mat_coin()
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var art := ArtPack.texture("items/coin.svg")   # v9: своя монета из art/ — спрайты лицом к камере
+	if art:
+		var spr := ArtPack.sprite3d(art, 0.46)
+		mm.mesh = spr.mesh
+		mmi.material_override = spr.material_override
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		spr.free()
 	mmi.set_meta("kind", "Coin")
 	for i in group.size():
 		var it := group[i]
@@ -207,6 +214,14 @@ func _make_view(kind: String, sub: String, pos: Vector2) -> Node3D:
 	var root := Node3D.new()
 	root.position = Theme3D.to3d(pos, 0.05)
 	root.set_meta("kind", kind.capitalize())
+	# v9: свой рисунок предмета из art/…/items/<kind>.svg (пак графики) — плоский спрайт лицом к камере
+	var art := ArtPack.texture("items/%s.svg" % (("powerup_" + sub) if kind == "powerup" else kind))
+	if art:
+		var sp := ArtPack.sprite3d(art, {"coin": 0.46, "orb": 0.62, "crystal": 0.62}.get(kind, 0.95))
+		sp.name = "Art"
+		root.add_child(sp)
+		Stage3D.current.add_view(root)
+		return root
 	match kind:
 		"coin":
 			var m := th.mi(th.cyl_mesh(0.18, 0.18, 0.05, 20), th.mat_coin(), Vector3.ZERO, root)
@@ -554,6 +569,11 @@ func _process(_delta: float) -> void:
 			continue
 		var v: Node3D = it["view"]
 		v.position.z = 0.05 + 0.06 * sin(_t * 3.0 + it["pos"].y * 0.01)
+		var art := v.get_node_or_null("Art")
+		if art:   # v9: свой рисунок из art/ — лёгкая пульсация
+			var k := 1.0 + 0.05 * sin(_t * 4.0 + it["pos"].y * 0.01)
+			art.scale = Vector3(k, k, 1.0)
+			continue
 		match it["kind"]:
 			"orb":
 				v.get_node("Ring").rotation = Vector3(_t * 2.0, _t * 1.3, 0)

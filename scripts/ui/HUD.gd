@@ -67,14 +67,19 @@ class ProgressFill extends Control:
 	var color := Color.WHITE
 
 	func _draw() -> void:
+		_paint(self)
+
+
+	## Рисунок на любом холсте: на экране (self) или в SVG (SvgPen, пак графики).
+	func _paint(ci) -> void:
 		var r := Rect2(Vector2.ZERO, size)
 		var st := TrackStyles.current()
 		var rad := size.y * 0.5
-		draw_rect(r, Color(st.ui_text, 0.15))
+		ci.draw_rect(r, Color(st.ui_text, 0.15))
 		var w := size.x * clampf(value, 0.0, 1.0)
 		if w > 0.0:
-			draw_rect(Rect2(0, 0, w, size.y), color)
-			draw_texture_rect(Magnetism.glow_texture(), Rect2(w - 10, -8, 20, size.y + 16), false, Color(1, 1, 1, 0.8))
+			ci.draw_rect(Rect2(0, 0, w, size.y), color)
+			ci.draw_texture_rect(Magnetism.glow_texture(), Rect2(w - 10, -8, 20, size.y + 16), false, Color(1, 1, 1, 0.8))
 		rad = rad
 
 
@@ -98,6 +103,11 @@ class PolarityIndicator extends Control:
 		queue_redraw()
 
 	func _draw() -> void:
+		_paint(self)
+
+
+	## Рисунок на любом холсте: на экране (self) или в SVG (SvgPen, пак графики).
+	func _paint(ci) -> void:
 		var h := size.y
 		var w := size.x
 		var rad := h * 0.5
@@ -112,12 +122,12 @@ class PolarityIndicator extends Control:
 		sb.set_border_width_all(maxi(2, st.ui_border_width) + (2 if inverted else 0))
 		sb.shadow_color = Color(col, 0.35)
 		sb.shadow_size = int(10 + 10 * _bump)
-		draw_style_box(sb, Rect2(0, 0, w, h))
+		ci.draw_style_box(sb, Rect2(0, 0, w, h))
 		var knob_r := rad - 6.0
 		var x := lerpf(rad, w - rad, _pos)
-		draw_texture_rect(Magnetism.glow_texture(), Rect2(x - knob_r * 2.2, h * 0.5 - knob_r * 2.2, knob_r * 4.4, knob_r * 4.4), false, Color(col, 0.5))
-		draw_circle(Vector2(x, h * 0.5), knob_r * (1.0 + 0.08 * _bump), col)
-		draw_circle(Vector2(x, h * 0.5), knob_r * 0.55, col.lightened(0.6))
+		ci.draw_texture_rect(Magnetism.glow_texture(), Rect2(x - knob_r * 2.2, h * 0.5 - knob_r * 2.2, knob_r * 4.4, knob_r * 4.4), false, Color(col, 0.5))
+		ci.draw_circle(Vector2(x, h * 0.5), knob_r * (1.0 + 0.08 * _bump), col)
+		ci.draw_circle(Vector2(x, h * 0.5), knob_r * 0.55, col.lightened(0.6))
 		var font := Magnetism.font(900)
 		for i in 2:
 			var p := Magnetism.Pole.BLUE if i == 0 else Magnetism.Pole.RED
@@ -126,11 +136,11 @@ class PolarityIndicator extends Control:
 			var txt := Magnetism.pole_letter(p)
 			var ts := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 30)
 			var tc := Color(0.04, 0.04, 0.1) if active else Color(cn if i == 0 else cs, 0.75)
-			draw_string(font, Vector2(cx - ts.x * 0.5, h * 0.5 + 11), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, tc)
+			ci.draw_string(font, Vector2(cx - ts.x * 0.5, h * 0.5 + 11), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, tc)
 		var small := Magnetism.font(600)
 		var label := "ИНВЕРСИЯ" if inverted else "ПОЛЯРНОСТЬ"
 		var ls := small.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15)
-		draw_string(small, Vector2(w * 0.5 - ls.x * 0.5, h * 0.5 + 5), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15,
+		ci.draw_string(small, Vector2(w * 0.5 - ls.x * 0.5, h * 0.5 + 5), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15,
 				Color("d9b3ff") if inverted else Color(st.ui_text, 0.45))
 
 
@@ -143,6 +153,11 @@ class ComicBurst extends Control:
 	var spikes := 14
 
 	func _draw() -> void:
+		_paint(self)
+
+
+	## Рисунок на любом холсте: на экране (self) или в SVG (SvgPen, пак графики).
+	func _paint(ci) -> void:
 		var font := Magnetism.font(900)
 		var ts := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 		var rx := ts.x * 0.5 + 34.0
@@ -155,15 +170,15 @@ class ComicBurst extends Control:
 			pts.append(c + Vector2(cos(a) * rx, sin(a) * ry) * k)
 		var outline := pts.duplicate()
 		outline.append(pts[0])
-		draw_colored_polygon(pts, ink)
+		ci.draw_colored_polygon(pts, ink)
 		var inner := PackedVector2Array()
 		for p in pts:
 			inner.append(c + (p - c) * 0.9)
-		draw_colored_polygon(inner, fill)
-		draw_polyline(outline, ink, 5.0, true)
+		ci.draw_colored_polygon(inner, fill)
+		ci.draw_polyline(outline, ink, 5.0, true)
 		var pos := c + Vector2(-ts.x * 0.5, font.get_ascent(font_size) * 0.5 - 4.0)
-		draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 10, ink)
-		draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color.WHITE)
+		ci.draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 10, ink)
+		ci.draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color.WHITE)
 
 
 func _ready() -> void:
@@ -1112,12 +1127,17 @@ class ShareIcon extends Control:
 	var color := Color.WHITE
 
 	func _draw() -> void:
+		_paint(self)
+
+
+	## Рисунок на любом холсте: на экране (self) или в SVG (SvgPen, пак графики).
+	func _paint(ci) -> void:
 		var s := minf(size.x, size.y)
 		var c := size * 0.5
 		var a := c + Vector2(s * 0.17, -s * 0.2)
 		var b := c + Vector2(-s * 0.19, 0)
 		var d := c + Vector2(s * 0.17, s * 0.2)
-		draw_line(a, b, color, s * 0.05, true)
-		draw_line(b, d, color, s * 0.05, true)
+		ci.draw_line(a, b, color, s * 0.05, true)
+		ci.draw_line(b, d, color, s * 0.05, true)
 		for p in [a, b, d]:
-			draw_circle(p, s * 0.085, color)
+			ci.draw_circle(p, s * 0.085, color)

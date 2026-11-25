@@ -40,7 +40,7 @@ func _init() -> void:
 	music_path = "res://assets/audio/music/music_popart.ogg"
 
 
-func _halftone(ci: CanvasItem, r: Rect2, col: Color, step: float) -> void:
+func _halftone(ci, r: Rect2, col: Color, step: float) -> void:
 	var y := r.position.y + step * 0.5
 	var row := 0
 	while y < r.end.y:
@@ -53,7 +53,7 @@ func _halftone(ci: CanvasItem, r: Rect2, col: Color, step: float) -> void:
 		row += 1
 
 
-func draw_surface(ci: CanvasItem, s: Vector2, rot: float, pole: int, energy: float, flash: float, t: float) -> void:
+func draw_surface(ci, s: Vector2, rot: float, pole: int, energy: float, flash: float, t: float) -> void:
 	var c := pole_color(pole)
 	var r := Rect2(-s * 0.5, s)
 	ci.draw_rect(r, c)
@@ -64,11 +64,11 @@ func draw_surface(ci: CanvasItem, s: Vector2, rot: float, pole: int, energy: flo
 	if pole == Magnetism.Pole.NEUTRAL:
 		return
 	var txt := Magnetism.pole_letter(pole)
-	letters(ci, s, rot, 200.0, func(c2: CanvasItem) -> void:
+	letters(ci, s, rot, 200.0, func(c2) -> void:
 		text_center(c2, txt, Vector2.ZERO, 26, Color.WHITE, 400, 8, OUTLINE))
 
 
-func draw_surface_overlay(ci: CanvasItem, s: Vector2, pole: int, energy: float, flash: float, t: float) -> void:
+func draw_surface_overlay(ci, s: Vector2, pole: int, energy: float, flash: float, t: float) -> void:
 	if flash > 0.0:
 		ci.draw_rect(Rect2(-s * 0.5, s).grow(-3), Color(1, 1, 1, 0.8 * flash))
 	# «Линии действия», когда стена тянет шар
@@ -82,11 +82,11 @@ func draw_surface_overlay(ci: CanvasItem, s: Vector2, pole: int, energy: float, 
 				ci.draw_line(Vector2(x0, y), Vector2(x0 + side * 18.0 * flick * energy, y - 6.0), OUTLINE, 3.0)
 
 
-func draw_surface_fx(ci: CanvasItem, s: Vector2, pole: int, energy: float, flash: float, t: float) -> void:
+func draw_surface_fx(ci, s: Vector2, pole: int, energy: float, flash: float, t: float) -> void:
 	pass
 
 
-func draw_spikes(ci: CanvasItem, size: Vector2, spike_w: float, t: float) -> void:
+func draw_spikes(ci, size: Vector2, spike_w: float, t: float) -> void:
 	var n := maxi(1, roundi(size.x / spike_w))
 	var w := size.x / n
 	var bounce := 1.0
@@ -100,11 +100,11 @@ func draw_spikes(ci: CanvasItem, size: Vector2, spike_w: float, t: float) -> voi
 	ci.draw_line(Vector2(-size.x * 0.5, 0), Vector2(size.x * 0.5, 0), OUTLINE, 5.0)
 
 
-func draw_spikes_fx(ci: CanvasItem, size: Vector2, spike_w: float, t: float) -> void:
+func draw_spikes_fx(ci, size: Vector2, spike_w: float, t: float) -> void:
 	pass
 
 
-func draw_ball(ci: CanvasItem, r: float, c: Color, letter: String, t: float, xf: Transform2D) -> void:
+func draw_ball(ci, r: float, c: Color, letter: String, t: float, xf: Transform2D) -> void:
 	local(ci, xf)
 	ci.draw_circle(Vector2.ZERO, r + 4.0, OUTLINE)
 	ci.draw_circle(Vector2.ZERO, r, c)
@@ -119,7 +119,7 @@ func draw_ball(ci: CanvasItem, r: float, c: Color, letter: String, t: float, xf:
 	restore(ci)
 
 
-func draw_ball_fx(ci: CanvasItem, r: float, c: Color, t: float) -> void:
+func draw_ball_fx(ci, r: float, c: Color, t: float) -> void:
 	# Комикс-«взрывные» лучи вокруг шара
 	var n := 10
 	for i in n:
@@ -128,7 +128,7 @@ func draw_ball_fx(ci: CanvasItem, r: float, c: Color, t: float) -> void:
 		ci.draw_line(Vector2(cos(a), sin(a)) * r * 1.3, Vector2(cos(a), sin(a)) * l, Color(OUTLINE, 0.35), 3.0)
 
 
-func draw_switch_ring(ci: CanvasItem, r: float, c: Color, e: float, fade: float) -> void:
+func draw_switch_ring(ci, r: float, c: Color, e: float, fade: float) -> void:
 	var rr := r * (1.1 + 3.0 * e)
 	var pts := PackedVector2Array()
 	for i in 25:
@@ -138,12 +138,12 @@ func draw_switch_ring(ci: CanvasItem, r: float, c: Color, e: float, fade: float)
 	ci.draw_polyline(pts, Color(c, fade), 2.5 * fade + 0.5, true)
 
 
-func draw_field_mote(ci: CanvasItem, p: Vector2, c: Color, a: float) -> void:
+func draw_field_mote(ci, p: Vector2, c: Color, a: float) -> void:
 	ci.draw_circle(p, 5.0, Color(OUTLINE, a))
 	ci.draw_circle(p, 3.0, Color(Color.WHITE, a))
 
 
-func draw_world_bg(ci: CanvasItem, center: Vector2, half: Vector2, t: float) -> void:
+func draw_world_bg(ci, center: Vector2, half: Vector2, t: float) -> void:
 	# Аниме-линии скорости, проносящиеся мимо
 	var v := center * 1.0
 	var grid := 120.0
@@ -156,7 +156,7 @@ func draw_world_bg(ci: CanvasItem, center: Vector2, half: Vector2, t: float) -> 
 			ci.draw_line(Vector2(x, y), Vector2(x, y + l), Color(1, 1, 1, 0.55), 2.0 + 3.0 * h)
 
 
-func draw_finish(ci: CanvasItem, size: Vector2, t: float) -> void:
+func draw_finish(ci, size: Vector2, t: float) -> void:
 	var cell := 20.0
 	var origin := -size * 0.5
 	for y in maxi(1, int(size.y / cell)):
@@ -175,5 +175,5 @@ func draw_finish(ci: CanvasItem, size: Vector2, t: float) -> void:
 	text_center(ci, "ФИНИШ!", c, 34, Color("ff2e4d"), 400, 6, OUTLINE)
 
 
-func draw_finish_fx(ci: CanvasItem, size: Vector2, t: float) -> void:
+func draw_finish_fx(ci, size: Vector2, t: float) -> void:
 	pass

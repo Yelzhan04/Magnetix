@@ -94,26 +94,26 @@ func fx_material() -> Material:
 # --- Помощники ----------------------------------------------------------------
 
 ## Задать базовый кадр: все draw_* рисуют относительно него.
-func set_frame(ci: CanvasItem, xf: Transform2D) -> void:
+func set_frame(ci, xf: Transform2D) -> void:
 	_frame = xf
 	ci.draw_set_transform_matrix(xf)
 
 
 ## Локальное преобразование внутри кадра.
-func local(ci: CanvasItem, xf: Transform2D) -> void:
+func local(ci, xf: Transform2D) -> void:
 	ci.draw_set_transform_matrix(_frame * xf)
 
 
 ## Перейти в точку p кадра, но без поворота (для «прямого» текста).
-func upright(ci: CanvasItem, p: Vector2) -> void:
+func upright(ci, p: Vector2) -> void:
 	ci.draw_set_transform_matrix(Transform2D(0.0, _frame.get_scale(), 0.0, _frame * p))
 
 
-func restore(ci: CanvasItem) -> void:
+func restore(ci) -> void:
 	ci.draw_set_transform_matrix(_frame)
 
 
-func text_center(ci: CanvasItem, txt: String, pos: Vector2, fs: int, col: Color, weight: int = 800,
+func text_center(ci, txt: String, pos: Vector2, fs: int, col: Color, weight: int = 800,
 		outline: int = 0, outline_col: Color = Color.BLACK) -> void:
 	var f := font(weight)
 	fs = int(fs * font_size_scale)
@@ -127,7 +127,7 @@ func text_center(ci: CanvasItem, txt: String, pos: Vector2, fs: int, col: Color,
 var _box_cache := {}
 
 
-func box(ci: CanvasItem, r: Rect2, bg: Color, radius: int = 0, border: Color = Color(0, 0, 0, 0), bw: int = 0) -> void:
+func box(ci, r: Rect2, bg: Color, radius: int = 0, border: Color = Color(0, 0, 0, 0), bw: int = 0) -> void:
 	# StyleBox кэшируется: раньше создавался новый на каждый кирпичик в каждом кадре
 	var key := [bg, radius, border, bw]
 	var sb: StyleBoxFlat = _box_cache.get(key)
@@ -150,7 +150,7 @@ func hash01(n: int) -> float:
 
 
 ## Буквы полюса вдоль длинной стороны (кадр уже «вертикальный»; rot — поворот кадра).
-func letters(ci: CanvasItem, s: Vector2, rot: float, every: float, draw_one: Callable) -> void:
+func letters(ci, s: Vector2, rot: float, every: float, draw_one: Callable) -> void:
 	var count := maxi(1, int(s.y / every))
 	for i in count:
 		upright(ci, Vector2(0, ((i + 0.5) / count - 0.5) * s.y))
@@ -161,7 +161,7 @@ func letters(ci: CanvasItem, s: Vector2, rot: float, every: float, draw_one: Cal
 # --- Хуки отрисовки (по умолчанию — классический неон) --------------------------
 # Кадр поверхности: длинная сторона по Y, центр в (0,0), s — размер в этом кадре.
 
-func draw_surface(ci: CanvasItem, s: Vector2, rot: float, pole: int, energy: float, flash: float, t: float) -> void:
+func draw_surface(ci, s: Vector2, rot: float, pole: int, energy: float, flash: float, t: float) -> void:
 	var c := pole_color(pole)
 	var r := Rect2(-s * 0.5, s)
 	ci.draw_rect(r, c.darkened(0.86))
@@ -180,17 +180,17 @@ func draw_surface(ci: CanvasItem, s: Vector2, rot: float, pole: int, energy: flo
 	ci.draw_line(Vector2(-s.x * 0.5, -s.y * 0.5), Vector2(-s.x * 0.5, s.y * 0.5), c.lightened(0.15), 3.0)
 	ci.draw_line(Vector2(s.x * 0.5, -s.y * 0.5), Vector2(s.x * 0.5, s.y * 0.5), c.lightened(0.15), 3.0)
 	var txt := Magnetism.pole_letter(pole)
-	letters(ci, s, rot, 220.0, func(c2: CanvasItem) -> void:
+	letters(ci, s, rot, 220.0, func(c2) -> void:
 		text_center(c2, txt, Vector2.ZERO, 20, Color(c.lightened(0.3), 0.8), 800))
 
 
 ## Лёгкий динамический слой поверх статичной стены: подсветка цели и вспышка.
 ## Перерисовывается каждый кадр, пока стена активна, поэтому — только простые фигуры.
-func draw_surface_overlay(ci: CanvasItem, s: Vector2, pole: int, energy: float, flash: float, t: float) -> void:
+func draw_surface_overlay(ci, s: Vector2, pole: int, energy: float, flash: float, t: float) -> void:
 	pass
 
 
-func draw_surface_fx(ci: CanvasItem, s: Vector2, pole: int, energy: float, flash: float, t: float) -> void:
+func draw_surface_fx(ci, s: Vector2, pole: int, energy: float, flash: float, t: float) -> void:
 	if pole == Magnetism.Pole.NEUTRAL:
 		return
 	var c := pole_color(pole)
@@ -207,7 +207,7 @@ func draw_surface_fx(ci: CanvasItem, s: Vector2, pole: int, energy: float, flash
 
 
 ## Бегущие по кромкам огоньки.
-func flow_dashes(ci: CanvasItem, s: Vector2, col: Color, a: float, width: float, dash: float, gap: float, speed: float, t: float) -> void:
+func flow_dashes(ci, s: Vector2, col: Color, a: float, width: float, dash: float, gap: float, speed: float, t: float) -> void:
 	var off := fmod(t * speed, gap)
 	for side in [-1.0, 1.0]:
 		var x: float = side * s.x * 0.5
@@ -221,7 +221,7 @@ func flow_dashes(ci: CanvasItem, s: Vector2, col: Color, a: float, width: float,
 
 
 ## Шипы: начало координат — середина основания, острия в -Y.
-func draw_spikes(ci: CanvasItem, size: Vector2, spike_w: float, t: float) -> void:
+func draw_spikes(ci, size: Vector2, spike_w: float, t: float) -> void:
 	var c := color_hazard
 	var n := maxi(1, roundi(size.x / spike_w))
 	var w := size.x / n
@@ -237,7 +237,7 @@ func draw_spikes(ci: CanvasItem, size: Vector2, spike_w: float, t: float) -> voi
 	ci.draw_line(Vector2(-size.x * 0.5, 0), Vector2(size.x * 0.5, 0), c, 3.0)
 
 
-func draw_spikes_fx(ci: CanvasItem, size: Vector2, spike_w: float, t: float) -> void:
+func draw_spikes_fx(ci, size: Vector2, spike_w: float, t: float) -> void:
 	var c := color_hazard
 	var pulse := 0.75 + 0.25 * sin(t * 5.0)
 	local(ci, Transform2D(PI * 0.5, Vector2(0, -size.y * 0.4)))
@@ -252,8 +252,14 @@ func draw_spikes_fx(ci: CanvasItem, size: Vector2, spike_w: float, t: float) -> 
 
 
 ## Шар. xf — растяжение/сплющивание, pulse 0..1 — импульс переключения.
-func draw_ball(ci: CanvasItem, r: float, c: Color, letter: String, t: float, xf: Transform2D) -> void:
+func draw_ball(ci, r: float, c: Color, letter: String, t: float, xf: Transform2D) -> void:
 	local(ci, xf)
+	# v9: свой рисунок шара из art/…/characters/ball_N.svg / ball_S.svg (карточки миров, загрузка)
+	var art := ArtPack.texture("characters/ball_%s.svg" % ("S" if letter == "S" else "N"))
+	if art:
+		ArtPack.draw_fit(ci, art, Rect2(-r * 1.45, -r * 1.45, r * 2.9, r * 2.9))
+		restore(ci)
+		return
 	ci.draw_circle(Vector2.ZERO, r, c.darkened(0.15))
 	ci.draw_circle(Vector2(-r * 0.12, -r * 0.12), r * 0.78, c)
 	ci.draw_circle(Vector2.ZERO, r * 0.5, c.lightened(0.65))
@@ -267,7 +273,7 @@ func draw_ball(ci: CanvasItem, r: float, c: Color, letter: String, t: float, xf:
 	restore(ci)
 
 
-func draw_ball_fx(ci: CanvasItem, r: float, c: Color, t: float) -> void:
+func draw_ball_fx(ci, r: float, c: Color, t: float) -> void:
 	var g := Magnetism.glow_texture()
 	var glow := r * (4.2 + 0.4 * sin(t * 6.0))
 	ci.draw_texture_rect(g, Rect2(-glow, -glow, glow * 2.0, glow * 2.0), false, Color(c, 0.55))
@@ -275,23 +281,23 @@ func draw_ball_fx(ci: CanvasItem, r: float, c: Color, t: float) -> void:
 
 
 ## Ударная волна при переключении (e — 0..1 прогресс).
-func draw_switch_ring(ci: CanvasItem, r: float, c: Color, e: float, fade: float) -> void:
+func draw_switch_ring(ci, r: float, c: Color, e: float, fade: float) -> void:
 	ci.draw_arc(Vector2.ZERO, r * (1.1 + 3.2 * e), 0.0, TAU, 64, Color(c, fade), 6.0 * fade + 1.0, true)
 
 
 ## Искра поля, бегущая к притягивающей стене.
-func draw_field_mote(ci: CanvasItem, p: Vector2, c: Color, a: float) -> void:
+func draw_field_mote(ci, p: Vector2, c: Color, a: float) -> void:
 	ci.draw_texture_rect(Magnetism.glow_texture(), Rect2(p - Vector2(7, 7), Vector2(14, 14)), false, Color(c, a))
 
 
 ## Сетка, пыль и прочее мировое оформление позади трассы.
-func draw_world_bg(ci: CanvasItem, center: Vector2, half: Vector2, t: float) -> void:
+func draw_world_bg(ci, center: Vector2, half: Vector2, t: float) -> void:
 	draw_grid(ci, center, half)
 	for layer in [[0.35, 0.35, 1.4, 140.0], [0.7, 0.6, 2.4, 190.0]]:
 		draw_dust(ci, center, half, layer[0], layer[1] * dust_alpha, layer[2], layer[3], t, 0.0)
 
 
-func draw_grid(ci: CanvasItem, center: Vector2, half: Vector2) -> void:
+func draw_grid(ci, center: Vector2, half: Vector2) -> void:
 	if grid_color.a <= 0.0:
 		return
 	var cell := grid_cell
@@ -306,7 +312,7 @@ func draw_grid(ci: CanvasItem, center: Vector2, half: Vector2) -> void:
 
 
 ## Пыль/звёзды с параллаксом. twinkle > 0 — мерцание.
-func draw_dust(ci: CanvasItem, center: Vector2, half: Vector2, parallax: float, alpha: float, size: float,
+func draw_dust(ci, center: Vector2, half: Vector2, parallax: float, alpha: float, size: float,
 		grid: float, t: float, twinkle: float) -> void:
 	var v := center * parallax
 	for gy in range(int(floorf((v.y - half.y) / grid)), int(ceilf((v.y + half.y) / grid)) + 1):
@@ -320,7 +326,7 @@ func draw_dust(ci: CanvasItem, center: Vector2, half: Vector2, parallax: float, 
 			ci.draw_circle(world, size * (0.6 + fmod(h * 3.7, 1.0)), Color(dust_color, a))
 
 
-func draw_finish(ci: CanvasItem, size: Vector2, t: float) -> void:
+func draw_finish(ci, size: Vector2, t: float) -> void:
 	var cell := 20.0
 	var origin := -size * 0.5
 	for y in maxi(1, int(size.y / cell)):
@@ -330,7 +336,7 @@ func draw_finish(ci: CanvasItem, size: Vector2, t: float) -> void:
 	text_center(ci, "FINISH", Vector2(0, origin.y - 34), 40, Color(1, 1, 1, 0.95), 800)
 
 
-func draw_finish_fx(ci: CanvasItem, size: Vector2, t: float) -> void:
+func draw_finish_fx(ci, size: Vector2, t: float) -> void:
 	var h := 260.0
 	local(ci, Transform2D(PI * 0.5, Vector2(0, -size.y * 0.5 - h * 0.5)))
 	ci.draw_texture_rect(Magnetism.band_texture(), Rect2(-h * 0.5, -size.x * 0.5, h, size.x), false, Color(0.5, 0.8, 1.0, 0.12 + 0.05 * sin(t * 3.0)))
@@ -340,7 +346,7 @@ func draw_finish_fx(ci: CanvasItem, size: Vector2, t: float) -> void:
 
 
 ## Карточка на экране выбора: маленькое превью стиля (рисуется в rect).
-func draw_preview(ci: CanvasItem, rect: Rect2, t: float) -> void:
+func draw_preview(ci, rect: Rect2, t: float) -> void:
 	var cy := rect.get_center().y
 	var h := rect.size.y * 1.3
 	set_frame(ci, Transform2D(0.0, Vector2(0.8, 0.8), 0.0, Vector2(rect.position.x + 22, cy)))

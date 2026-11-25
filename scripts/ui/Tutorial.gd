@@ -244,16 +244,21 @@ class _Overlay extends Control:
 		queue_redraw()
 
 	func _draw() -> void:
+		_paint(self)
+
+
+	## Рисунок на любом холсте: на экране (self) или в SVG (SvgPen, пак графики).
+	func _paint(ci) -> void:
 		var st := TrackStyles.current()
 		var p := tut.player
 		if not is_instance_valid(p):
 			return
 		if _arrow_a > 0.02:
-			_draw_arrows(st, p)
+			_draw_arrows(ci, st, p)
 		if _text_a > 0.02 and _title != "":
-			_draw_caption(st)
+			_draw_caption(ci, st)
 		if _tap_a > 0.02:
-			_draw_tap(st)
+			_draw_tap(ci, st)
 
 	func _wall_points(p: MagnetBall) -> Array:
 		# Ближайшая стена каждого цвета сбоку от шара
@@ -274,7 +279,7 @@ class _Overlay extends Control:
 				res[i] = cp
 		return res
 
-	func _draw_arrows(st: TrackStyle, p: MagnetBall) -> void:
+	func _draw_arrows(ci, st: TrackStyle, p: MagnetBall) -> void:
 		var stage := tut.stage
 		var b := stage.screen_pos(p.global_position, 0.0)
 		var pts := _wall_points(p)
@@ -285,16 +290,16 @@ class _Overlay extends Control:
 		if pts[0] != null:
 			var w: Vector2 = stage.screen_pos(pts[0], 0.0)
 			var c := st.pole_color(p.pole)
-			_chevrons(b, w, c, a, 1.0)
-			_label(f, "ТЯНЕТ", w + (b - w).normalized() * 70.0 + Vector2(0, -46), lbl_fs, c, a)
+			_chevrons(ci, b, w, c, a, 1.0)
+			_label(ci, f, "ТЯНЕТ", w + (b - w).normalized() * 70.0 + Vector2(0, -46), lbl_fs, c, a)
 		# Отталкивает: шевроны бегут от стены другого цвета к шару и дальше
 		if pts[1] != null:
 			var w2: Vector2 = stage.screen_pos(pts[1], 0.0)
 			var c2 := st.pole_color(Magnetism.opposite(p.pole))
-			_chevrons(w2, b, c2, a * 0.85, 1.0)
-			_label(f, "ОТТАЛКИВАЕТ", w2 + (b - w2).normalized() * 110.0 + Vector2(0, 52), lbl_fs - 2, c2, a * 0.9)
+			_chevrons(ci, w2, b, c2, a * 0.85, 1.0)
+			_label(ci, f, "ОТТАЛКИВАЕТ", w2 + (b - w2).normalized() * 110.0 + Vector2(0, 52), lbl_fs - 2, c2, a * 0.9)
 
-	func _chevrons(from: Vector2, to: Vector2, c: Color, a: float, _dir: float) -> void:
+	func _chevrons(ci, from: Vector2, to: Vector2, c: Color, a: float, _dir: float) -> void:
 		var v := to - from
 		var dist := v.length()
 		if dist < 60.0:
@@ -309,16 +314,16 @@ class _Overlay extends Control:
 			var edge := minf(1.0, minf(x - 30.0, dist - 30.0 - x) / 60.0)
 			var col := Color(c.lightened(0.25), a * clampf(edge, 0.0, 1.0))
 			var s := 15.0
-			draw_polyline(PackedVector2Array([pos - d * s + nrm * s, pos, pos - d * s - nrm * s]), Color(0, 0, 0, col.a * 0.45), 11.0, true)
-			draw_polyline(PackedVector2Array([pos - d * s + nrm * s, pos, pos - d * s - nrm * s]), col, 6.0, true)
+			ci.draw_polyline(PackedVector2Array([pos - d * s + nrm * s, pos, pos - d * s - nrm * s]), Color(0, 0, 0, col.a * 0.45), 11.0, true)
+			ci.draw_polyline(PackedVector2Array([pos - d * s + nrm * s, pos, pos - d * s - nrm * s]), col, 6.0, true)
 			x += gap
 
-	func _label(f: Font, s: String, center: Vector2, fs: int, c: Color, a: float) -> void:
+	func _label(ci, f: Font, s: String, center: Vector2, fs: int, c: Color, a: float) -> void:
 		var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var pos := Vector2(clampf(center.x - w * 0.5, 16.0, size.x - w - 16.0), center.y)
 		var r := Rect2(pos + Vector2(-12, -fs * 0.95), Vector2(w + 24, fs * 1.35))
-		draw_style_box(_pill(Color(0, 0, 0, 0.55 * a), Color(c, 0.8 * a)), r)
-		draw_string(f, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(c.lightened(0.35), a))
+		ci.draw_style_box(_pill(Color(0, 0, 0, 0.55 * a), Color(c, 0.8 * a)), r)
+		ci.draw_string(f, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(c.lightened(0.35), a))
 
 	func _pill(bg: Color, border: Color) -> StyleBoxFlat:
 		var sb := StyleBoxFlat.new()
@@ -329,7 +334,7 @@ class _Overlay extends Control:
 		sb.anti_aliasing = true
 		return sb
 
-	func _draw_caption(st: TrackStyle) -> void:
+	func _draw_caption(ci, st: TrackStyle) -> void:
 		var a := _text_a
 		var pop := clampf((real_t - _said_t) / 0.25, 0.0, 1.0)
 		var sc := lerpf(0.85, 1.0, ease(pop, 0.4))
@@ -348,27 +353,27 @@ class _Overlay extends Control:
 		w = minf(w + 64.0, size.x - 40.0)
 		var h := 128.0 if _sub != "" else 84.0
 		var c := Vector2(size.x * 0.5, 300.0)
-		draw_set_transform(c, 0.0, Vector2(sc, sc))
+		ci.draw_set_transform(c, 0.0, Vector2(sc, sc))
 		var r := Rect2(Vector2(-w * 0.5, -h * 0.5), Vector2(w, h))
-		draw_style_box(_pill(Color(0.02, 0.03, 0.08, 0.82 * a), Color(st.ui_accent, 0.75 * a)), r)
+		ci.draw_style_box(_pill(Color(0.02, 0.03, 0.08, 0.82 * a), Color(st.ui_accent, 0.75 * a)), r)
 		var tw := f.get_string_size(_title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		draw_string(f, Vector2(-tw * 0.5, -h * 0.5 + 54), _title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, a))
+		ci.draw_string(f, Vector2(-tw * 0.5, -h * 0.5 + 54), _title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, a))
 		if _sub != "":
 			var sw := minf(f2.get_string_size(_sub, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2).x, w - 30.0)
-			draw_string(f2, Vector2(-sw * 0.5, -h * 0.5 + 100), _sub, HORIZONTAL_ALIGNMENT_LEFT, w - 30.0, fs2, Color(0.85, 0.9, 1.0, a))
-		draw_set_transform(Vector2.ZERO)
+			ci.draw_string(f2, Vector2(-sw * 0.5, -h * 0.5 + 100), _sub, HORIZONTAL_ALIGNMENT_LEFT, w - 30.0, fs2, Color(0.85, 0.9, 1.0, a))
+		ci.draw_set_transform(Vector2.ZERO)
 
-	func _draw_tap(st: TrackStyle) -> void:
+	func _draw_tap(ci, st: TrackStyle) -> void:
 		var a := _tap_a
 		var c := Vector2(size.x * 0.5, size.y - 250.0)
 		var ph := fmod(real_t * 1.3, 1.0)
 		for i in 2:
 			var e := fmod(ph + i * 0.5, 1.0)
-			draw_arc(c, 34.0 + 70.0 * e, 0.0, TAU, 48, Color(1, 1, 1, a * (1.0 - e) * 0.8), 5.0, true)
+			ci.draw_arc(c, 34.0 + 70.0 * e, 0.0, TAU, 48, Color(1, 1, 1, a * (1.0 - e) * 0.8), 5.0, true)
 		var press := 0.5 + 0.5 * sin(real_t * TAU * 1.3)
-		draw_circle(c, 30.0 - 6.0 * press, Color(1, 1, 1, a * 0.9))
-		draw_circle(c, 20.0 - 4.0 * press, Color(st.ui_accent, a))
+		ci.draw_circle(c, 30.0 - 6.0 * press, Color(1, 1, 1, a * 0.9))
+		ci.draw_circle(c, 20.0 - 4.0 * press, Color(st.ui_accent, a))
 		var f := st.font(900)
 		var s := "ТАП"
 		var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
-		draw_string(f, c + Vector2(-w * 0.5, 96), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(1, 1, 1, a))
+		ci.draw_string(f, c + Vector2(-w * 0.5, 96), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(1, 1, 1, a))
