@@ -403,8 +403,16 @@ func _test_unlock(e: Array[String]) -> void:
 	_fresh_save()
 	_check(e, GameManager.is_unlocked("scifi", 0), "первый уровень закрыт")
 	_check(e, not GameManager.is_unlocked("scifi", 1), "второй уровень открыт без прохождения первого")
+	# Новая игра: мир 2 закрыт, а пока OPEN_ALL_WORLDS — открыты все миры (только первый уровень)
+	for st in TrackStyles.all():
+		_check(e, GameManager.is_world_unlocked(st.id) == (GameManager.OPEN_ALL_WORLDS or st.id == "classic"),
+				"мир %s: открыт=%s" % [st.id, GameManager.is_world_unlocked(st.id)])
+		_check(e, GameManager.is_unlocked(st.id, 0) and not GameManager.is_unlocked(st.id, 1),
+				"мир %s: на новой игре должен быть открыт только первый уровень" % st.id)
+	_check(e, not RunModes.daily_unlocked(), "задание дня открыто без пройденных уровней")
 	SaveManager.commit_run("unlock-1", GameManager.level_info("scifi", 0)["id"], {"stars": 1, "coins": 0})
 	_check(e, GameManager.is_unlocked("scifi", 1), "второй уровень не открылся после первого")
+	_check(e, RunModes.daily_unlocked(), "задание дня не открылось после первого уровня Sci-Fi")
 	_check(e, GameManager.levels_of("scifi").size() == 5, "в мире не 5 уровней")
 	_check(e, GameManager.style_stars("scifi") == Vector2i(1, GameManager.levels_of("scifi").size() * 3), "звёзды трассы посчитаны неверно")
 

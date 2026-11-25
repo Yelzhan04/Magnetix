@@ -106,10 +106,16 @@ func style_completed(style: String) -> int:
 
 ## Сколько уровней предыдущего мира нужно пройти, чтобы открылся следующий.
 const WORLD_UNLOCK_LEVELS := 2
+## Временно (по просьбе от 25.11.2026): все миры открыты сразу, в каждом доступен первый уровень,
+## следующие — по прохождению, как обычно. false — снова открывать миры по очереди.
+const OPEN_ALL_WORLDS := true
 
 
-## Мир открыт: первый всегда, остальные — когда в предыдущем пройдено WORLD_UNLOCK_LEVELS уровней.
+## Мир открыт: первый всегда, остальные — когда в предыдущем пройдено WORLD_UNLOCK_LEVELS уровней
+## (или все сразу, пока OPEN_ALL_WORLDS).
 func is_world_unlocked(style: String) -> bool:
+	if OPEN_ALL_WORLDS:
+		return true
 	var ids: Array[String] = []
 	for st in TrackStyles.all():
 		ids.append(st.id)

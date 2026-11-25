@@ -158,10 +158,14 @@ static func _open_worlds() -> Array[String]:
 	return out
 
 
-## Задание дня открывается после первого уровня первого мира (после обучения).
+## Задание дня открывается после первого пройденного уровня (любого мира: все они начинаются
+## с обучения).
 static func daily_unlocked() -> bool:
-	var first := GameManager.level_info("classic", 0)
-	return not first.is_empty() and bool(SaveManager.level_record(first["id"]).get("completed", false))
+	for st in TrackStyles.all():
+		var first := GameManager.level_info(st.id, 0)
+		if not first.is_empty() and bool(SaveManager.level_record(first["id"]).get("completed", false)):
+			return true
+	return false
 
 
 ## Задание дня: {date, style, goal, value, done, best, streak}. Мир и цель выбираются один раз

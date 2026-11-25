@@ -42,7 +42,8 @@ static func wanted() -> bool:
 		return true
 	if "--autoplay" in OS.get_cmdline_user_args():
 		return false
-	return GameManager.mode == "level" and GameManager.style_id == "classic" and GameManager.level_index == 0 \
+	# Первый уровень любого мира: пока все миры открыты, новичок может начать не с Классики
+	return GameManager.mode == "level" and GameManager.level_index == 0 \
 			and not bool(SaveManager.data.get("tutorial_done", false))
 
 
@@ -184,6 +185,12 @@ func _process(_delta: float) -> void:
 				_ov.fade_all()
 				_done = true
 	_ov.queue_redraw()
+
+
+## Полное обучение сейчас что-то показывает (подсказки мира в это время ждут, иначе плашки
+## накладываются друг на друга).
+func talking() -> bool:
+	return mode == Mode.FULL and not _done and _step != "run"
 
 
 func _finish(save: bool) -> void:
@@ -330,6 +337,12 @@ class _Overlay extends Control:
 		var f2 := st.font(600)
 		var fs := 42
 		var fs2 := 27
+		# У шрифтов некоторых миров (Sci-Fi) строка шире: уменьшаем, чтобы влезла в экран
+		var room := size.x - 40.0 - 64.0
+		while fs > 26 and f.get_string_size(_title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+			fs -= 1
+		while fs2 > 18 and f2.get_string_size(_sub, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2).x > room:
+			fs2 -= 1
 		var w := maxf(f.get_string_size(_title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x,
 				f2.get_string_size(_sub, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2).x)
 		w = minf(w + 64.0, size.x - 40.0)

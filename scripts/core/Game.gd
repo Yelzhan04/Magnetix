@@ -193,6 +193,23 @@ func _start_tutorial() -> void:
 	tut.obstacles = obstacles
 	tut.collectibles = collectibles
 	add_child(tut)
+	_tut = tut
+
+
+var _tut: Tutorial
+var _hint_seq := 0
+
+
+## Подсказка мира при первой встрече. Пока обучение говорит, она ждёт (показывается последняя).
+func _on_world_hint(text: String, c: Color) -> void:
+	_hint_seq += 1
+	var seq := _hint_seq
+	while is_instance_valid(_tut) and _tut.talking():
+		await get_tree().create_timer(0.25, false).timeout
+		if seq != _hint_seq:
+			return
+	if _running and player.alive:
+		hud.tip(text, c)
 
 
 func _connect_hud() -> void:
@@ -234,7 +251,7 @@ func _connect_game() -> void:
 	events.started.connect(_on_event_started)
 	combo.tier_up.connect(_on_tier_up)
 	world.mechanic.connect(_on_mechanic)
-	world.hint.connect(func(text: String, c: Color) -> void: hud.tip(text, c))
+	world.hint.connect(_on_world_hint)
 	for g in get_tree().get_nodes_in_group(&"obstacles"):
 		_hook_gate(g)
 
