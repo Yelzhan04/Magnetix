@@ -168,17 +168,17 @@ func draw_surface(ci, s: Vector2, rot: float, pole: int, energy: float, flash: f
 	ci.draw_rect(Rect2(r.position + Vector2(s.x * 0.18, 0), Vector2(s.x * 0.64, s.y)), c.darkened(0.78))
 	var y := -s.y * 0.5 + 56.0
 	while y < s.y * 0.5 - 4.0:
-		ci.draw_line(Vector2(-s.x * 0.5 + 6, y), Vector2(s.x * 0.5 - 6, y), Color(c, 0.18), 2.0)
+		ci.draw_line(Vector2(-s.x * 0.5 + 6, y), Vector2(s.x * 0.5 - 6, y), Color(c, 0.18), 2.0, true)
 		y += 56.0
 	if pole == Magnetism.Pole.NEUTRAL:
 		y = -s.y * 0.5 + 13.0
 		while y < s.y * 0.5:
-			ci.draw_line(Vector2(-s.x * 0.5 + 5, y + 6), Vector2(s.x * 0.5 - 5, y - 6), Color(c, 0.28), 2.0)
+			ci.draw_line(Vector2(-s.x * 0.5 + 5, y + 6), Vector2(s.x * 0.5 - 5, y - 6), Color(c, 0.28), 2.0, true)
 			y += 26.0
 		ci.draw_rect(r, Color(c, 0.6), false, 2.0)
 		return
-	ci.draw_line(Vector2(-s.x * 0.5, -s.y * 0.5), Vector2(-s.x * 0.5, s.y * 0.5), c.lightened(0.15), 3.0)
-	ci.draw_line(Vector2(s.x * 0.5, -s.y * 0.5), Vector2(s.x * 0.5, s.y * 0.5), c.lightened(0.15), 3.0)
+	ci.draw_line(Vector2(-s.x * 0.5, -s.y * 0.5), Vector2(-s.x * 0.5, s.y * 0.5), c.lightened(0.15), 3.0, true)
+	ci.draw_line(Vector2(s.x * 0.5, -s.y * 0.5), Vector2(s.x * 0.5, s.y * 0.5), c.lightened(0.15), 3.0, true)
 	var txt := Magnetism.pole_letter(pole)
 	letters(ci, s, rot, 220.0, func(c2) -> void:
 		text_center(c2, txt, Vector2.ZERO, 20, Color(c.lightened(0.3), 0.8), 800))
@@ -200,7 +200,7 @@ func draw_surface_fx(ci, s: Vector2, pole: int, energy: float, flash: float, t: 
 	for side in [-1.0, 1.0]:
 		var x: float = side * s.x * 0.5
 		ci.draw_texture_rect(band, Rect2(x - glow_w * 0.5, -s.y * 0.5, glow_w, s.y), false, Color(c, k * 0.55))
-		ci.draw_line(Vector2(x, -s.y * 0.5), Vector2(x, s.y * 0.5), Color(c, 0.35 + 0.4 * energy), 2.0)
+		ci.draw_line(Vector2(x, -s.y * 0.5), Vector2(x, s.y * 0.5), Color(c, 0.35 + 0.4 * energy), 2.0, true)
 	flow_dashes(ci, s, c.lightened(0.5), 0.35 + 0.55 * energy, 4.0, 34.0 + 20.0 * energy, 150.0, 160.0 * (1.0 + 1.5 * energy), t)
 	if flash > 0.0:
 		ci.draw_rect(Rect2(-s * 0.5, s), Color(c, 0.25 * flash))
@@ -216,7 +216,7 @@ func flow_dashes(ci, s: Vector2, col: Color, a: float, width: float, dash: float
 			var y0 := maxf(y, -s.y * 0.5)
 			var y1 := minf(y + dash, s.y * 0.5)
 			if y1 > y0:
-				ci.draw_line(Vector2(x, y0), Vector2(x, y1), Color(col, a), width)
+				ci.draw_line(Vector2(x, y0), Vector2(x, y1), Color(col, a), width, true)
 			y += gap
 
 
@@ -232,9 +232,9 @@ func draw_spikes(ci, size: Vector2, spike_w: float, t: float) -> void:
 		var tip := Vector2(x0 + w * 0.5, -size.y)
 		var r := Vector2(x0 + w - 1.5, 0)
 		var m := Vector2(x0 + w * 0.5, 0)
-		ci.draw_polygon(PackedVector2Array([l, tip, m]), PackedColorArray([c.darkened(0.75), c.lightened(0.2), c.darkened(0.55)]))
-		ci.draw_polygon(PackedVector2Array([m, tip, r]), PackedColorArray([c.darkened(0.35), Color.WHITE, c.darkened(0.15)]))
-	ci.draw_line(Vector2(-size.x * 0.5, 0), Vector2(size.x * 0.5, 0), c, 3.0)
+		UIKit.fill_poly_grad(ci, PackedVector2Array([l, tip, m]), PackedColorArray([c.darkened(0.75), c.lightened(0.2), c.darkened(0.55)]))
+		UIKit.fill_poly_grad(ci, PackedVector2Array([m, tip, r]), PackedColorArray([c.darkened(0.35), Color.WHITE, c.darkened(0.15)]))
+	ci.draw_line(Vector2(-size.x * 0.5, 0), Vector2(size.x * 0.5, 0), c, 3.0, true)
 
 
 func draw_spikes_fx(ci, size: Vector2, spike_w: float, t: float) -> void:
@@ -260,9 +260,9 @@ func draw_ball(ci, r: float, c: Color, letter: String, t: float, xf: Transform2D
 		ArtPack.draw_fit(ci, art, Rect2(-r * 1.45, -r * 1.45, r * 2.9, r * 2.9))
 		restore(ci)
 		return
-	ci.draw_circle(Vector2.ZERO, r, c.darkened(0.15))
-	ci.draw_circle(Vector2(-r * 0.12, -r * 0.12), r * 0.78, c)
-	ci.draw_circle(Vector2.ZERO, r * 0.5, c.lightened(0.65))
+	ci.draw_circle(Vector2.ZERO, r, c.darkened(0.15), true, -1.0, true)
+	ci.draw_circle(Vector2(-r * 0.12, -r * 0.12), r * 0.78, c, true, -1.0, true)
+	ci.draw_circle(Vector2.ZERO, r * 0.5, c.lightened(0.65), true, -1.0, true)
 	var spin := t * 5.0
 	for i in 3:
 		var a0 := spin + i * TAU / 3.0
@@ -303,11 +303,11 @@ func draw_grid(ci, center: Vector2, half: Vector2) -> void:
 	var cell := grid_cell
 	var x := floorf((center.x - half.x) / cell) * cell
 	while x < center.x + half.x:
-		ci.draw_line(Vector2(x, center.y - half.y), Vector2(x, center.y + half.y), grid_color, 1.0)
+		ci.draw_line(Vector2(x, center.y - half.y), Vector2(x, center.y + half.y), grid_color, 1.0, true)
 		x += cell
 	var y := floorf((center.y - half.y) / cell) * cell
 	while y < center.y + half.y:
-		ci.draw_line(Vector2(center.x - half.x, y), Vector2(center.x + half.x, y), grid_color, 1.0)
+		ci.draw_line(Vector2(center.x - half.x, y), Vector2(center.x + half.x, y), grid_color, 1.0, true)
 		y += cell
 
 
@@ -323,7 +323,7 @@ func draw_dust(ci, center: Vector2, half: Vector2, parallax: float, alpha: float
 			var a := alpha * (0.4 + 0.6 * fmod(h * 5.3, 1.0))
 			if twinkle > 0.0:
 				a *= 1.0 - twinkle * (0.5 + 0.5 * sin(t * (1.5 + h * 3.0) + h * 40.0))
-			ci.draw_circle(world, size * (0.6 + fmod(h * 3.7, 1.0)), Color(dust_color, a))
+			ci.draw_circle(world, size * (0.6 + fmod(h * 3.7, 1.0)), Color(dust_color, a), true, -1.0, true)
 
 
 func draw_finish(ci, size: Vector2, t: float) -> void:

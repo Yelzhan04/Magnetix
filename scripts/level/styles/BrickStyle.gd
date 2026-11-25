@@ -44,8 +44,8 @@ func _init() -> void:
 ## Один пластиковый кирпич с фаской.
 func _brick(ci, r: Rect2, c: Color) -> void:
 	box(ci, r, c, 5, c.darkened(0.35), 2)
-	ci.draw_line(r.position + Vector2(5, 3), Vector2(r.end.x - 5, r.position.y + 3), c.lightened(0.35), 2.0)
-	ci.draw_line(Vector2(r.position.x + 3, r.position.y + 5), Vector2(r.position.x + 3, r.end.y - 5), c.lightened(0.25), 2.0)
+	ci.draw_line(r.position + Vector2(5, 3), Vector2(r.end.x - 5, r.position.y + 3), c.lightened(0.35), 2.0, true)
+	ci.draw_line(Vector2(r.position.x + 3, r.position.y + 5), Vector2(r.position.x + 3, r.end.y - 5), c.lightened(0.25), 2.0, true)
 
 
 ## «Пупырка»-шип сбоку кирпича (вид сбоку — выступ).
@@ -54,7 +54,7 @@ func _stud(ci, p: Vector2, side: float, c: Color) -> void:
 	var r := Rect2(p.x if side > 0.0 else p.x - 7.0, p.y - 9.0, 7.0, 18.0)
 	ci.draw_rect(r, c.darkened(0.4))
 	ci.draw_rect(r.grow(-1.0), c.darkened(0.08))
-	ci.draw_line(Vector2(r.position.x + 2, r.position.y + 3), Vector2(r.position.x + 2, r.end.y - 3), c.lightened(0.3), 1.5)
+	ci.draw_line(Vector2(r.position.x + 2, r.position.y + 3), Vector2(r.position.x + 2, r.end.y - 3), c.lightened(0.3), 1.5, true)
 
 
 func draw_surface(ci, s: Vector2, rot: float, pole: int, energy: float, flash: float, t: float) -> void:
@@ -98,7 +98,7 @@ func draw_spikes(ci, size: Vector2, spike_w: float, t: float) -> void:
 		var x0 := -size.x * 0.5 + i * w
 		# Конус-деталь: трапеция + круглая шляпка
 		var pts := PackedVector2Array([Vector2(x0 + 2, -7), Vector2(x0 + w * 0.36, -size.y + 5), Vector2(x0 + w * 0.64, -size.y + 5), Vector2(x0 + w - 2, -7)])
-		ci.draw_polygon(pts, PackedColorArray([c.darkened(0.2), c.lightened(0.15), c.lightened(0.05), c.darkened(0.35)]))
+		UIKit.fill_poly_grad(ci, pts, PackedColorArray([c.darkened(0.2), c.lightened(0.15), c.lightened(0.05), c.darkened(0.35)]))
 		pts.append(pts[0])
 		ci.draw_polyline(pts, c.darkened(0.5), 1.5, true)
 		box(ci, Rect2(x0 + w * 0.32, -size.y, w * 0.36, 6), c.lightened(0.1), 2, c.darkened(0.5), 1)
@@ -110,15 +110,15 @@ func draw_spikes_fx(ci, size: Vector2, spike_w: float, t: float) -> void:
 
 func draw_ball(ci, r: float, c: Color, letter: String, t: float, xf: Transform2D) -> void:
 	local(ci, Transform2D(0.0, Vector2(4, 6)))
-	ci.draw_circle(Vector2.ZERO, r, Color(0, 0, 0, 0.25))
+	ci.draw_circle(Vector2.ZERO, r, Color(0, 0, 0, 0.25), true, -1.0, true)
 	local(ci, xf)
-	ci.draw_circle(Vector2.ZERO, r, c.darkened(0.3))
-	ci.draw_circle(Vector2(-1, -1), r - 3.0, c)
+	ci.draw_circle(Vector2.ZERO, r, c.darkened(0.3), true, -1.0, true)
+	ci.draw_circle(Vector2(-1, -1), r - 3.0, c, true, -1.0, true)
 	# Круглая «пупырка» по центру и глянец
-	ci.draw_circle(Vector2(1, 2), r * 0.55, c.darkened(0.3))
-	ci.draw_circle(Vector2.ZERO, r * 0.55, c.lightened(0.08))
+	ci.draw_circle(Vector2(1, 2), r * 0.55, c.darkened(0.3), true, -1.0, true)
+	ci.draw_circle(Vector2.ZERO, r * 0.55, c.lightened(0.08), true, -1.0, true)
 	ci.draw_arc(Vector2.ZERO, r * 0.55, PI * 1.05, PI * 1.6, 10, Color(1, 1, 1, 0.6), 2.5, true)
-	ci.draw_circle(Vector2(-r * 0.45, -r * 0.5), r * 0.14, Color(1, 1, 1, 0.75))
+	ci.draw_circle(Vector2(-r * 0.45, -r * 0.5), r * 0.14, Color(1, 1, 1, 0.75), true, -1.0, true)
 	upright(ci, Vector2.ZERO)
 	text_center(ci, letter, Vector2.ZERO, int(15 * r / 24.0), Color(1, 1, 1, 0.95), 900)
 	restore(ci)
@@ -134,13 +134,13 @@ func draw_switch_ring(ci, r: float, c: Color, e: float, fade: float) -> void:
 	for i in 12:
 		var a := TAU * i / 12.0
 		var p := Vector2(cos(a), sin(a)) * rr
-		ci.draw_circle(p, 5.0 * fade + 1.0, Color(c, fade))
-		ci.draw_circle(p - Vector2(1, 1), 2.0 * fade, Color(1, 1, 1, fade * 0.7))
+		ci.draw_circle(p, 5.0 * fade + 1.0, Color(c, fade), true, -1.0, true)
+		ci.draw_circle(p - Vector2(1, 1), 2.0 * fade, Color(1, 1, 1, fade * 0.7), true, -1.0, true)
 
 
 func draw_field_mote(ci, p: Vector2, c: Color, a: float) -> void:
-	ci.draw_circle(p, 4.0, Color(c, a))
-	ci.draw_circle(p - Vector2(1, 1), 1.5, Color(1, 1, 1, a))
+	ci.draw_circle(p, 4.0, Color(c, a), true, -1.0, true)
+	ci.draw_circle(p - Vector2(1, 1), 1.5, Color(1, 1, 1, a), true, -1.0, true)
 
 
 func draw_world_bg(ci, center: Vector2, half: Vector2, t: float) -> void:

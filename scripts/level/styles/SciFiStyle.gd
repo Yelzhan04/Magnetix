@@ -54,7 +54,7 @@ func draw_surface(ci, s: Vector2, rot: float, pole: int, energy: float, flash: f
 	var c := pole_color(pole)
 	var r := Rect2(-s * 0.5, s)
 	# Тёмный кристалл: грани с градиентом
-	ci.draw_polygon(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]),
+	UIKit.fill_poly_grad(ci, PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]),
 			PackedColorArray([c.darkened(0.7), c.darkened(0.85), c.darkened(0.7), c.darkened(0.9)]))
 	ci.draw_rect(Rect2(-s.x * 0.12, -s.y * 0.5, s.x * 0.24, s.y), Color(c, 0.12 + 0.15 * energy))
 	_hexes(ci, s, Color(c, 0.18 + 0.2 * energy))
@@ -112,17 +112,17 @@ func draw_spikes(ci, size: Vector2, spike_w: float, t: float) -> void:
 		var l := Vector2(x0 + 1, 0)
 		var r := Vector2(x0 + w - 1, 0)
 		var m := Vector2(x0 + w * 0.5, -size.y * 0.25)
-		ci.draw_polygon(PackedVector2Array([l, tip, m]), PackedColorArray([c.darkened(0.7), c.lightened(0.3), c.darkened(0.4)]))
-		ci.draw_polygon(PackedVector2Array([m, tip, r]), PackedColorArray([c.darkened(0.2), Color.WHITE, c.darkened(0.5)]))
+		UIKit.fill_poly_grad(ci, PackedVector2Array([l, tip, m]), PackedColorArray([c.darkened(0.7), c.lightened(0.3), c.darkened(0.4)]))
+		UIKit.fill_poly_grad(ci, PackedVector2Array([m, tip, r]), PackedColorArray([c.darkened(0.2), Color.WHITE, c.darkened(0.5)]))
 		ci.draw_polyline(PackedVector2Array([l, tip, r]), Color(c.lightened(0.4), 0.9), 1.5, true)
 	ci.draw_rect(Rect2(-size.x * 0.5, -3.0, size.x, 6.0), c.darkened(0.7))
 
 
 func draw_ball(ci, r: float, c: Color, letter: String, t: float, xf: Transform2D) -> void:
 	local(ci, xf)
-	ci.draw_circle(Vector2.ZERO, r, c.darkened(0.75))
-	ci.draw_circle(Vector2.ZERO, r * 0.7, c.darkened(0.3))
-	ci.draw_circle(Vector2(-r * 0.15, -r * 0.2), r * 0.35, c.lightened(0.6))
+	ci.draw_circle(Vector2.ZERO, r, c.darkened(0.75), true, -1.0, true)
+	ci.draw_circle(Vector2.ZERO, r * 0.7, c.darkened(0.3), true, -1.0, true)
+	ci.draw_circle(Vector2(-r * 0.15, -r * 0.2), r * 0.35, c.lightened(0.6), true, -1.0, true)
 	ci.draw_arc(Vector2.ZERO, r, 0.0, TAU, 48, c.lightened(0.5), 2.5, true)
 	# Орбиты-кольца с лунами
 	for k in 2:
@@ -134,7 +134,7 @@ func draw_ball(ci, r: float, c: Color, letter: String, t: float, xf: Transform2D
 			pts.append(Vector2(cos(q) * r * 1.55, sin(q) * r * 0.5).rotated(tilt))
 		ci.draw_polyline(pts, Color(c.lightened(0.3), 0.55), 1.5, true)
 		var moon := Vector2(cos(a) * r * 1.55, sin(a) * r * 0.5).rotated(tilt)
-		ci.draw_circle(moon, 3.5, Color.WHITE)
+		ci.draw_circle(moon, 3.5, Color.WHITE, true, -1.0, true)
 	upright(ci, Vector2.ZERO)
 	text_center(ci, letter, Vector2.ZERO, int(18 * r / 24.0), Color.WHITE, 400)
 	restore(ci)
@@ -161,7 +161,7 @@ func draw_finish(ci, size: Vector2, t: float) -> void:
 	for i in n:
 		var x := -size.x * 0.5 + (i + 0.5) * size.x / n
 		var s := 10.0 + 4.0 * sin(t * 4.0 + i)
-		ci.draw_colored_polygon(PackedVector2Array([Vector2(x, -s), Vector2(x + s, 0), Vector2(x, s), Vector2(x - s, 0)]), Color(c, 0.85))
+		UIKit.fill_poly(ci, PackedVector2Array([Vector2(x, -s), Vector2(x + s, 0), Vector2(x, s), Vector2(x - s, 0)]), Color(c, 0.85))
 	ci.draw_rect(Rect2(-size * 0.5, size), c, false, 2.0)
 	text_center(ci, "ПОРТАЛ", Vector2(0, -size.y * 0.5 - 34), 36, c.lightened(0.3), 400)
 

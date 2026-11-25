@@ -47,7 +47,7 @@ func _halftone(ci, r: Rect2, col: Color, step: float) -> void:
 		var x := r.position.x + step * (0.5 if row % 2 == 0 else 1.0)
 		var k := (y - r.position.y) / r.size.y
 		while x < r.end.x:
-			ci.draw_circle(Vector2(x, y), step * (0.18 + 0.12 * sin(k * PI * 4.0)), col)
+			ci.draw_circle(Vector2(x, y), step * (0.18 + 0.12 * sin(k * PI * 4.0)), col, true, -1.0, true)
 			x += step
 		y += step * 0.86
 		row += 1
@@ -79,7 +79,7 @@ func draw_surface_overlay(ci, s: Vector2, pole: int, energy: float, flash: float
 			var flick := 0.5 + 0.5 * sin(t * 25.0 + i * 1.7)
 			for side in [-1.0, 1.0]:
 				var x0: float = side * (s.x * 0.5 + 8.0)
-				ci.draw_line(Vector2(x0, y), Vector2(x0 + side * 18.0 * flick * energy, y - 6.0), OUTLINE, 3.0)
+				ci.draw_line(Vector2(x0, y), Vector2(x0 + side * 18.0 * flick * energy, y - 6.0), OUTLINE, 3.0, true)
 
 
 func draw_surface_fx(ci, s: Vector2, pole: int, energy: float, flash: float, t: float) -> void:
@@ -93,11 +93,11 @@ func draw_spikes(ci, size: Vector2, spike_w: float, t: float) -> void:
 	for i in n:
 		var x0 := -size.x * 0.5 + i * w
 		var pts := PackedVector2Array([Vector2(x0 + 1, 0), Vector2(x0 + w * 0.5, -size.y * bounce), Vector2(x0 + w - 1, 0)])
-		ci.draw_colored_polygon(pts, color_hazard)
-		ci.draw_line(Vector2(x0 + w * 0.5 - 2, -size.y * 0.7), Vector2(x0 + w * 0.3, -size.y * 0.15), Color(1, 1, 1, 0.9), 3.0)
+		UIKit.fill_poly(ci, pts, color_hazard)
+		ci.draw_line(Vector2(x0 + w * 0.5 - 2, -size.y * 0.7), Vector2(x0 + w * 0.3, -size.y * 0.15), Color(1, 1, 1, 0.9), 3.0, true)
 		pts.append(pts[0])
 		ci.draw_polyline(pts, Color("ff2e4d"), 2.5, true)
-	ci.draw_line(Vector2(-size.x * 0.5, 0), Vector2(size.x * 0.5, 0), OUTLINE, 5.0)
+	ci.draw_line(Vector2(-size.x * 0.5, 0), Vector2(size.x * 0.5, 0), OUTLINE, 5.0, true)
 
 
 func draw_spikes_fx(ci, size: Vector2, spike_w: float, t: float) -> void:
@@ -106,14 +106,14 @@ func draw_spikes_fx(ci, size: Vector2, spike_w: float, t: float) -> void:
 
 func draw_ball(ci, r: float, c: Color, letter: String, t: float, xf: Transform2D) -> void:
 	local(ci, xf)
-	ci.draw_circle(Vector2.ZERO, r + 4.0, OUTLINE)
-	ci.draw_circle(Vector2.ZERO, r, c)
-	ci.draw_circle(Vector2(r * 0.15, r * 0.2), r * 0.7, c.darkened(0.18))
+	ci.draw_circle(Vector2.ZERO, r + 4.0, OUTLINE, true, -1.0, true)
+	ci.draw_circle(Vector2.ZERO, r, c, true, -1.0, true)
+	ci.draw_circle(Vector2(r * 0.15, r * 0.2), r * 0.7, c.darkened(0.18), true, -1.0, true)
 	# Аниме-блик: большой овал + маленькая точка
 	local(ci, xf * Transform2D(-0.6, Vector2(1.0, 0.55), 0.0, Vector2(-r * 0.38, -r * 0.42)))
-	ci.draw_circle(Vector2.ZERO, r * 0.32, Color.WHITE)
+	ci.draw_circle(Vector2.ZERO, r * 0.32, Color.WHITE, true, -1.0, true)
 	local(ci, xf)
-	ci.draw_circle(Vector2(r * 0.45, -r * 0.05), r * 0.1, Color.WHITE)
+	ci.draw_circle(Vector2(r * 0.45, -r * 0.05), r * 0.1, Color.WHITE, true, -1.0, true)
 	upright(ci, Vector2(0, r * 0.12))
 	text_center(ci, letter, Vector2.ZERO, int(20 * r / 24.0), Color.WHITE, 400, 6, OUTLINE)
 	restore(ci)
@@ -125,7 +125,7 @@ func draw_ball_fx(ci, r: float, c: Color, t: float) -> void:
 	for i in n:
 		var a := TAU * i / n + t * 0.8
 		var l := r * (1.6 + 0.25 * sin(t * 12.0 + i))
-		ci.draw_line(Vector2(cos(a), sin(a)) * r * 1.3, Vector2(cos(a), sin(a)) * l, Color(OUTLINE, 0.35), 3.0)
+		ci.draw_line(Vector2(cos(a), sin(a)) * r * 1.3, Vector2(cos(a), sin(a)) * l, Color(OUTLINE, 0.35), 3.0, true)
 
 
 func draw_switch_ring(ci, r: float, c: Color, e: float, fade: float) -> void:
@@ -139,8 +139,8 @@ func draw_switch_ring(ci, r: float, c: Color, e: float, fade: float) -> void:
 
 
 func draw_field_mote(ci, p: Vector2, c: Color, a: float) -> void:
-	ci.draw_circle(p, 5.0, Color(OUTLINE, a))
-	ci.draw_circle(p, 3.0, Color(Color.WHITE, a))
+	ci.draw_circle(p, 5.0, Color(OUTLINE, a), true, -1.0, true)
+	ci.draw_circle(p, 3.0, Color(Color.WHITE, a), true, -1.0, true)
 
 
 func draw_world_bg(ci, center: Vector2, half: Vector2, t: float) -> void:
@@ -153,7 +153,7 @@ func draw_world_bg(ci, center: Vector2, half: Vector2, t: float) -> void:
 			var x := center.x - half.x + h * half.x * 2.0
 			var y := gy * grid + hash01(gy * 7 + k) * grid
 			var l := 80.0 + 160.0 * hash01(gy + k * 3)
-			ci.draw_line(Vector2(x, y), Vector2(x, y + l), Color(1, 1, 1, 0.55), 2.0 + 3.0 * h)
+			ci.draw_line(Vector2(x, y), Vector2(x, y + l), Color(1, 1, 1, 0.55), 2.0 + 3.0 * h, true)
 
 
 func draw_finish(ci, size: Vector2, t: float) -> void:
@@ -169,7 +169,7 @@ func draw_finish(ci, size: Vector2, t: float) -> void:
 	for i in 24:
 		var a := TAU * i / 24.0
 		pts.append(c + Vector2(cos(a) * 120.0, sin(a) * 44.0) * (1.0 if i % 2 == 0 else 0.75))
-	ci.draw_colored_polygon(pts, Color("ffe14d"))
+	UIKit.fill_poly(ci, pts, Color("ffe14d"))
 	pts.append(pts[0])
 	ci.draw_polyline(pts, OUTLINE, 4.0, true)
 	text_center(ci, "ФИНИШ!", c, 34, Color("ff2e4d"), 400, 6, OUTLINE)

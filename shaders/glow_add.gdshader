@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 // Аддитивная светящаяся плоскость: лучи, поля, зоны опасности.
 // mode 0 — сплошная, 1 — полосы бегут по V, 2 — мягкий диск, 3 — кольцо, 4 — электрический шум, 5 — луч вдоль X
 

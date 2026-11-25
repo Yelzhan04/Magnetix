@@ -158,7 +158,7 @@ class _Art extends Control:
 		# Небо: вертикальный градиент цветов мира и два мягких пятна дымки
 		var top := style.sky_top
 		var bot := style.sky_bottom
-		ci.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(sz.x, 0), sz, Vector2(0, sz.y)]),
+		UIKit.fill_poly_grad(ci, PackedVector2Array([Vector2.ZERO, Vector2(sz.x, 0), sz, Vector2(0, sz.y)]),
 			PackedColorArray([top, top, bot, bot]))
 		var g := Magnetism.glow_texture()
 		var ha := Color(style.haze_a, clampf(style.haze_strength * 2.6, 0.18, 0.55))
@@ -191,7 +191,7 @@ class _Art extends Control:
 		for i in 6:
 			var kk := clampf(k + (0.05 * (i + 1)) * (-1.0 if to_red else 1.0), 0.0, 1.0)
 			var tx := lerpf(c.x - half_w + 48.0, c.x + half_w - 48.0, kk)
-			ci.draw_circle(Vector2(tx, by + i * 4.0), 26.0 - i * 3.5, Color(bc, 0.16 - i * 0.022))
+			ci.draw_circle(Vector2(tx, by + i * 4.0), 26.0 - i * 3.5, Color(bc, 0.16 - i * 0.022), true, -1.0, true)
 		if style.additive_fx:
 			ci.draw_texture_rect(g, Rect2(Vector2(bx, by) - Vector2(110, 110), Vector2(220, 220)), false, Color(bc, 0.5))
 		style.draw_ball(ci, 34.0, bc, Magnetism.pole_letter(pole), _t, Transform2D(0.0, Vector2(bx, by)))
@@ -220,7 +220,7 @@ class _Art extends Control:
 			var x := br.position.x + fw * float(i) / n
 			pts.append(Vector2(x, br.end.y))
 			cols.append(style.color_red.lerp(style.color_blue, float(i) / n))
-		ci.draw_polygon(pts, cols)
+		UIKit.fill_poly_grad(ci, pts, cols)
 		# Блик, бегущий по заполненной части
 		var sx := br.position.x + fmod(_t * 380.0, fw + 120.0) - 60.0
 		if sx > br.position.x and sx < br.position.x + fw:

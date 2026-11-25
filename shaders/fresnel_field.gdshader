@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode blend_add, unshaded, cull_back, depth_draw_never, shadows_disabled;
+render_mode blend_add, unshaded, cull_back, depth_draw_never, shadows_disabled, fog_disabled;
 // Прозрачное энергетическое поле (щит, купол, сфера поля): светится по краю.
 
 uniform vec4 color : source_color = vec4(0.3, 0.8, 1.0, 1.0);

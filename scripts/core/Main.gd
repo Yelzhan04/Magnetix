@@ -5,16 +5,23 @@ extends Node
 ##          `-- --autoplay --endless --style=popart [--seed=5] [--endless-goal=400]` — бесконечный забег;
 ##          `-- --autoplay --daily [--daily-date=2026-11-25]` — задание дня;
 ##          `-- --test` — автотесты (scenes/tests/TestRunner.tscn);
-##          `-- --qa-save --export-art=/папка` — пак графики SVG для Figma (не headless).
+##          `-- --qa-save --export-art=/папка` — пак графики SVG для Figma (не headless);
+##          `-- --qa-items=/папка/items.png [--style=X]` — витрина 3D-предметов (не headless).
 
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	for a in args:
+		if a.begins_with("--qa-items="):   # витрина 3D-предметов крупным планом (scripts/tools/ItemShowcase.gd)
+			get_tree().root.add_child.call_deferred(load("res://scripts/tools/ItemShowcase.gd").new())
+			return
 		if a.begins_with("--export-art="):   # пак графики SVG для Figma (scripts/tools/ArtExport.gd)
 			get_tree().root.add_child.call_deferred(load("res://scripts/tools/ArtExport.gd").new())
 			return
 		if a.begins_with("--menu="):
+			for b in args:   # `--style=…` — меню нужного мира
+				if b.begins_with("--style="):
+					GameManager.select_style(b.trim_prefix("--style="))
 			get_tree().root.add_child.call_deferred(preload("res://scripts/core/QaShots.gd").new())
 			get_tree().change_scene_to_file.call_deferred(a.trim_prefix("--menu="))
 			return

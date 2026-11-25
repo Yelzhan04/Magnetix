@@ -52,7 +52,7 @@ static func defaults() -> Dictionary:
 		"skins_owned": ["default"],
 		"skin": "default",
 		"style": "classic",
-		"settings": {"music_volume": 0.8, "sfx_volume": 1.0, "vibration": true, "quality": default_quality(), "quality_v": 2},
+		"settings": {"music_volume": 0.8, "sfx_volume": 1.0, "vibration": true, "quality": default_quality(), "quality_v": 3},
 		"committed_runs": [],
 		"stats": {"runs": 0, "wins": 0, "deaths": 0, "perfect_runs": 0, "best_combo": 0, "near_total": 0, "precise_total": 0},
 		"achievements": {},
@@ -85,6 +85,13 @@ func load_game() -> void:
 		if data["settings"].get("quality", "") == "low" and default_quality() == "auto":
 			data["settings"]["quality"] = "auto"
 		data["settings"]["quality_v"] = 2
+	# v10: у «авто» две новые верхние ступени (полное разрешение + сглаживание) — выученная
+	# ступень сдвигается на 2, а кто справлялся с прежней верхней, начинает с новой
+	if int(data["settings"].get("quality_v", 1)) < 3:
+		var lv := int(data["settings"].get("auto_level", 1))
+		if data["settings"].has("auto_level"):
+			data["settings"]["auto_level"] = 1 if lv <= 1 else lv + 2
+		data["settings"]["quality_v"] = 3
 
 
 ## Прочитать и проверить файл. Пустой словарь — файла нет или он повреждён.

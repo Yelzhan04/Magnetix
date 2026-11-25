@@ -229,6 +229,16 @@ func mat_outline() -> StandardMaterial3D:
 	return _m209
 
 
+## v10: тонкий тёмный контур для мелких объёмных значков (x2, значки поп-арта).
+func mat_outline_thin() -> StandardMaterial3D:
+	return _std("outline_thin", func(m: StandardMaterial3D) -> void:
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = Color(0.06, 0.04, 0.1)
+		m.cull_mode = BaseMaterial3D.CULL_FRONT
+		m.grow = true
+		m.grow_amount = 0.009)
+
+
 ## Отделка: хром / золото / чёрные полосы.
 func mat_trim() -> StandardMaterial3D:
 	var _m222: StandardMaterial3D = _mats.get("trim")
@@ -272,6 +282,25 @@ func mat_neon(c: Color, energy: float = 2.5) -> StandardMaterial3D:
 	if not _mats.has(key):
 		_mats[key] = new_neon(c, energy)
 	return _mats[key]
+
+
+## v10: глянцевый материал объёмных значков бонусов — блики на фасках видны, лёгкое свечение
+## остаётся. В поп-арте — мультяшная заливка (без контура: на мелких значках он рябит),
+## в Sci-Fi ярче — значок сидит внутри светящегося пузыря, на заводе — пластик.
+func mat_gloss(c: Color, glow: float = 0.55, outlined: bool = false) -> StandardMaterial3D:
+	var g: float = glow * float({"space": 1.8, "toon": 0.6, "plastic": 0.7}.get(kind, 1.0))
+	return _std("gloss_%s_%.2f_%s" % [c.to_html(), g, outlined], func(m: StandardMaterial3D) -> void:
+		if outlined:
+			m.next_pass = mat_outline_thin()
+		m.albedo_color = c
+		m.metallic = 0.0 if kind == "plastic" or kind == "toon" else 0.2
+		m.roughness = 0.2
+		m.emission_enabled = true
+		m.emission = c
+		m.emission_energy_multiplier = g
+		if kind == "toon":
+			m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+			m.specular_mode = BaseMaterial3D.SPECULAR_TOON)
 
 
 func mat_metal(c: Color = Color(0.55, 0.58, 0.66), rough: float = 0.25) -> StandardMaterial3D:
@@ -367,17 +396,27 @@ static func soft_dot() -> Texture2D:
 
 # --- Меши-примитивы (кэш) ------------------------------------------------------
 
-func box_mesh(size: Vector3) -> BoxMesh:
+## v10: коробки со скошенными рёбрами (Models3D.bevel_box) — стены, платформы, ящики и детали
+## ловят блики по рёбрам. Совсем тонкие полоски (фаска меньше 4 мм) остаются обычными.
+func box_mesh(size: Vector3) -> Mesh:
 	var key := "box_%s" % size
 	if not _meshes.has(key):
-		var m := BoxMesh.new()
-		m.size = size
-		_meshes[key] = m
+		var b := clampf(minf(size.x, minf(size.y, size.z)) * 0.16, 0.0, 0.045)
+		if b >= 0.004:
+			_meshes[key] = Models3D.bevel_box(size, b)
+		else:
+			var m := BoxMesh.new()
+			m.size = size
+			_meshes[key] = m
 	return _meshes[key]
 
 
-func cyl_mesh(top: float, bottom: float, height: float, segments: int = 16) -> CylinderMesh:
+## v10: цилиндры со скошенными краями торцов (не конусы и не совсем тонкие).
+func cyl_mesh(top: float, bottom: float, height: float, segments: int = 16) -> Mesh:
 	var key := "cyl_%.3f_%.3f_%.3f_%d" % [top, bottom, height, segments]
+	var b := clampf(minf(height, minf(top, bottom)) * 0.18, 0.0, 0.03)
+	if not _meshes.has(key) and b >= 0.004:
+		_meshes[key] = Models3D.bevel_cyl(top, bottom, height, segments, b)
 	if not _meshes.has(key):
 		var m := CylinderMesh.new()
 		m.top_radius = top

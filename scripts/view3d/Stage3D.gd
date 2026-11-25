@@ -36,15 +36,23 @@ var floor_mat: ShaderMaterial
 ## мягкое пятно под шаром: это бесплатно, а точечный свет в Compatibility — лишний проход
 ## отрисовки для каждого освещённого объекта, включая весь пол.
 ## density — сколько 3D-пикселей на CSS-пиксель (в браузере HUD рисуется в полном
-## разрешении экрана, до 2x, а 3D — с этой плотностью и растягивается).
+## разрешении экрана, до 2x, а 3D — с этой плотностью и растягивается; 2.0 = без растяжения).
+## msaa — сглаживание краёв 3D (0, 2 или 4 выборки).
+## v10: старт (ступень 1) — 3D в полном разрешении со сглаживанием, чтобы картинка не мылилась;
+## слабые телефоны сами опускаются до прежних ступеней. [ДОГАДКА: старт подобран без замеров
+## на телефонах — если на среднем телефоне лагает первые секунды, начинать со ступени 2]
 const AUTO_LEVELS: Array[Dictionary] = [
-	{"density": 1.5, "shadows": true, "glow": true},
-	{"density": 1.25, "shadows": true, "glow": true},
-	{"density": 1.0, "shadows": false, "glow": true},
-	{"density": 0.8, "shadows": false, "glow": false},
+	{"density": 2.0, "msaa": 4, "shadows": true, "glow": true},
+	{"density": 2.0, "msaa": 2, "shadows": true, "glow": true},
+	{"density": 1.5, "msaa": 2, "shadows": true, "glow": true},
+	{"density": 1.25, "msaa": 2, "shadows": true, "glow": true},
+	{"density": 1.0, "msaa": 0, "shadows": false, "glow": true},
+	{"density": 0.8, "msaa": 0, "shadows": false, "glow": false},
 	# Последняя ступень (только браузер): интерфейс и картинка в 1x вместо 2x
-	{"density": 0.8, "shadows": false, "glow": false, "dpr_cap": 1.0},
+	{"density": 0.8, "msaa": 0, "shadows": false, "glow": false, "dpr_cap": 1.0},
 ]
+## До какой ступени включительно — полный набор декора и эффектов (high_quality).
+const AUTO_HQ_MAX := 3
 var quality := "high"
 var auto_level := 1
 var real_lights := true
@@ -78,6 +86,7 @@ func _exit_tree() -> void:
 	if current == self:
 		current = null
 	get_viewport().scaling_3d_scale = 1.0
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 
 
 ## Применить качество (в начале уровня и когда «авто» опускает ступень).
@@ -91,15 +100,18 @@ func _apply_quality() -> void:
 	_set_web_dpr_cap(cap)
 	var dpr := clampf(DisplayServer.screen_get_scale(), 1.0, cap)
 	var scale := 1.0
+	var msaa := 0
 	match quality:
 		"high":
 			shadows_on = true
+			msaa = 4
 		"low":
 			shadows_on = false
 			scale = clampf(1.0 / dpr, 0.5, 1.0)
 		_:
 			var lv: Dictionary = AUTO_LEVELS[auto_level]
 			shadows_on = lv["shadows"]
+			msaa = int(lv.get("msaa", 0))
 			scale = clampf(float(lv["density"]) / dpr, 0.5, 1.0)
 			# Одна карта теней вместо двух каскадов, покороче — вдвое дешевле
 			light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -109,13 +121,16 @@ func _apply_quality() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--scale3d="):
 			scale = float(a.trim_prefix("--scale3d="))
+		elif a.begins_with("--msaa="):   # QA: сравнение сглаживания
+			msaa = int(a.trim_prefix("--msaa="))
 	light.shadow_enabled = shadows_on
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	vp.scaling_3d_scale = scale
+	vp.msaa_3d = {2: Viewport.MSAA_2X, 4: Viewport.MSAA_4X}.get(msaa, Viewport.MSAA_DISABLED)
 	if floor_mat:
 		floor_mat.set_shader_parameter("blob", 0.0 if shadows_on else 0.5)
 	if "--autoplay" in OS.get_cmdline_user_args():
-		print("AUTOPLAY: QUALITY %s level=%d scale=%.2f shadows=%s" % [quality, auto_level, scale, shadows_on])
+		print("AUTOPLAY: QUALITY %s level=%d scale=%.2f msaa=%d shadows=%s" % [quality, auto_level, scale, msaa, shadows_on])
 
 
 func _ready() -> void:
@@ -137,7 +152,7 @@ func _ready() -> void:
 		for a in args:
 			if a.begins_with("--auto-level="):
 				auto_level = clampi(int(a.trim_prefix("--auto-level=")), 0, AUTO_LEVELS.size() - 1)
-	high_quality = quality == "high" or (quality == "auto" and auto_level <= 1)
+	high_quality = quality == "high" or (quality == "auto" and auto_level <= AUTO_HQ_MAX)
 	real_lights = quality == "high"
 	theme = Theme3D.new(TrackStyles.current())
 	world_env.environment = env
@@ -353,7 +368,10 @@ func _watch_perf() -> void:
 				_perf_bad = _perf_bad + 1 if avg > 21.0 else 0
 				_perf_good = _perf_good + 1 if avg < 17.4 else 0
 				if _perf_bad >= 2 and auto_level < AUTO_LEVELS.size() - 1:
-					_set_auto_level(auto_level + 1)
+					# Совсем медленно (< ~33 FPS) — сразу через ступень, чтобы слабый телефон
+					# не лагал лишние секунды на верхних ступенях
+					var jump := 2 if avg > 30.0 else 1
+					_set_auto_level(mini(auto_level + jump, AUTO_LEVELS.size() - 1))
 					_stepped_down = true
 				elif _perf_good >= 15 and auto_level > 0 and not _stepped_down and not _stepped_up:
 					_set_auto_level(auto_level - 1)

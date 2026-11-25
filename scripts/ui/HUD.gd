@@ -126,8 +126,8 @@ class PolarityIndicator extends Control:
 		var knob_r := rad - 6.0
 		var x := lerpf(rad, w - rad, _pos)
 		ci.draw_texture_rect(Magnetism.glow_texture(), Rect2(x - knob_r * 2.2, h * 0.5 - knob_r * 2.2, knob_r * 4.4, knob_r * 4.4), false, Color(col, 0.5))
-		ci.draw_circle(Vector2(x, h * 0.5), knob_r * (1.0 + 0.08 * _bump), col)
-		ci.draw_circle(Vector2(x, h * 0.5), knob_r * 0.55, col.lightened(0.6))
+		ci.draw_circle(Vector2(x, h * 0.5), knob_r * (1.0 + 0.08 * _bump), col, true, -1.0, true)
+		ci.draw_circle(Vector2(x, h * 0.5), knob_r * 0.55, col.lightened(0.6), true, -1.0, true)
 		var font := Magnetism.font(900)
 		for i in 2:
 			var p := Magnetism.Pole.BLUE if i == 0 else Magnetism.Pole.RED
@@ -170,11 +170,11 @@ class ComicBurst extends Control:
 			pts.append(c + Vector2(cos(a) * rx, sin(a) * ry) * k)
 		var outline := pts.duplicate()
 		outline.append(pts[0])
-		ci.draw_colored_polygon(pts, ink)
+		UIKit.fill_poly(ci, pts, ink)
 		var inner := PackedVector2Array()
 		for p in pts:
 			inner.append(c + (p - c) * 0.9)
-		ci.draw_colored_polygon(inner, fill)
+		UIKit.fill_poly(ci, inner, fill)
 		ci.draw_polyline(outline, ink, 5.0, true)
 		var pos := c + Vector2(-ts.x * 0.5, font.get_ascent(font_size) * 0.5 - 4.0)
 		ci.draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 10, ink)
@@ -1140,4 +1140,4 @@ class ShareIcon extends Control:
 		ci.draw_line(a, b, color, s * 0.05, true)
 		ci.draw_line(b, d, color, s * 0.05, true)
 		for p in [a, b, d]:
-			ci.draw_circle(p, s * 0.085, color)
+			ci.draw_circle(p, s * 0.085, color, true, -1.0, true)

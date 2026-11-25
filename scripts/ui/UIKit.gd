@@ -65,6 +65,13 @@ static func style_button(b: Button, size: int = 30, accent: bool = false) -> voi
 	pressed.bg_color = s.ui_bg.lerp(s.ui_accent, 0.55)
 	var disabled := panel_style(Color(s.ui_border, 0.3), 30)
 	disabled.bg_color = Color(s.ui_bg, s.ui_bg.a * 0.6)
+	# v10: объёмная кнопка — снизу тёмный «бортик» толщиной 6 px, при нажатии кнопка «проседает» до 2 px
+	var lip := (s.ui_accent if accent else s.ui_border).darkened(0.62)
+	lip.a = 1.0
+	_lip(normal, lip, 6.0)
+	_lip(hover, lip, 6.0)
+	_lip(pressed, lip, 2.0)
+	_lip(disabled, Color(lip, 0.3), 4.0)
 	_art_button(b, normal, disabled, accent)
 	var txt := s.ui_text
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
@@ -82,6 +89,13 @@ static func style_button(b: Button, size: int = 30, accent: bool = false) -> voi
 	b.button_up.connect(func() -> void:
 		b.create_tween().tween_property(b, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK))
 	b.pressed.connect(func() -> void: AudioManager.play("ui_tap", -4.0))
+
+
+## v10: нижний «бортик» кнопки (толщина) из тени StyleBoxFlat без размытия.
+static func _lip(sb: StyleBoxFlat, col: Color, h: float) -> void:
+	sb.shadow_color = col
+	sb.shadow_size = 1
+	sb.shadow_offset = Vector2(0, h)
 
 
 ## Значок, нарисованный кодом. kind: heart, heart_empty, coin, orb, crystal, star, star_empty,
@@ -108,10 +122,43 @@ class Icon extends Control:
 		UIKit.draw_icon(ci, kind, Rect2(Vector2.ZERO, size), color, fill, glow)
 
 
+## v10: залитый многоугольник с гладкими краями. В Compatibility нет сглаживания (MSAA) для 2D,
+## поэтому по краю рисуется тонкая сглаженная линия того же цвета. Только для непрозрачных
+## заливок: у полупрозрачных линия дала бы заметный ободок. В SVG (SvgPen) линия не нужна.
+static func fill_poly(ci, pts: PackedVector2Array, color: Color,
+		uvs: PackedVector2Array = PackedVector2Array(), tex: Texture2D = null) -> void:
+	ci.draw_colored_polygon(pts, color, uvs, tex)
+	if ci is CanvasItem and tex == null and color.a > 0.9 and pts.size() >= 3:
+		var loop := pts.duplicate()
+		loop.append(pts[0])
+		ci.draw_polyline(loop, color, 1.0, true)
+
+
+## То же для многоугольника с цветом на каждой вершине (градиент).
+static func fill_poly_grad(ci, pts: PackedVector2Array, cols: PackedColorArray,
+		uvs: PackedVector2Array = PackedVector2Array(), tex: Texture2D = null) -> void:
+	ci.draw_polygon(pts, cols, uvs, tex)
+	if not (ci is CanvasItem) or tex != null or pts.size() < 3 or cols.size() != pts.size():
+		return
+	for c in cols:
+		if c.a <= 0.9:
+			return
+	var loop := pts.duplicate()
+	loop.append(pts[0])
+	var lc := cols.duplicate()
+	lc.append(cols[0])
+	ci.draw_polyline_colors(loop, lc, 1.0, true)
+
+
+## v10: значки объёмные — с толщиной, тёмным контуром и тенью (IconRec). false — плоские, как в v9.
+static var icons_3d := true
+## Цвет контура объёмных значков.
+const ICON_OUTLINE := Color(0.04, 0.03, 0.09, 0.92)
+
+
 static func draw_icon(ci, kind: String, r: Rect2, c: Color, fill: float = 1.0, glow: float = 0.0) -> void:
 	var ctr := r.get_center()
 	var s := minf(r.size.x, r.size.y)
-	var ink := Color(0.04, 0.04, 0.08, 0.85)
 	if glow > 0.0:
 		ci.draw_texture_rect(Magnetism.glow_texture(), Rect2(ctr - Vector2(s, s), Vector2(s, s) * 2.0), false, Color(c, glow))
 	# v9: свой рисунок из art/…/icons/icon_<kind>.svg (пак графики) вместо нарисованного кодом
@@ -121,6 +168,19 @@ static func draw_icon(ci, kind: String, r: Rect2, c: Color, fill: float = 1.0, g
 		if fill < 1.0:
 			ci.draw_arc(ctr, s * 0.52, -PI * 0.5, -PI * 0.5 + TAU * fill, 32, Color(c, 0.95), maxf(3.0, s * 0.08), true)
 		return
+	if icons_3d and not (ci is IconRec):
+		var rec := IconRec.new()
+		_icon_shape(rec, kind, r, c, fill)
+		rec.replay_3d(ci, s, ICON_OUTLINE)
+		return
+	_icon_shape(ci, kind, r, c, fill)
+
+
+## Сам рисунок значка (плоский). draw_icon делает его объёмным.
+static func _icon_shape(ci, kind: String, r: Rect2, c: Color, fill: float) -> void:
+	var ctr := r.get_center()
+	var s := minf(r.size.x, r.size.y)
+	var ink := Color(0.04, 0.04, 0.08, 0.85)
 	match kind:
 		"heart", "heart_empty":
 			var pts := PackedVector2Array()
@@ -130,32 +190,32 @@ static func draw_icon(ci, kind: String, r: Rect2, c: Color, fill: float = 1.0, g
 				var y := -(13.0 * cos(t) - 5.0 * cos(2 * t) - 2.0 * cos(3 * t) - cos(4 * t))
 				pts.append(ctr + Vector2(x, y + 1.5) * s / 36.0)
 			if kind == "heart":
-				ci.draw_colored_polygon(pts, c)
-				ci.draw_circle(ctr + Vector2(-s * 0.17, -s * 0.12), s * 0.08, Color(1, 1, 1, 0.6))
+				UIKit.fill_poly(ci, pts, c)
+				ci.draw_circle(ctr + Vector2(-s * 0.17, -s * 0.12), s * 0.08, Color(1, 1, 1, 0.6), true, -1.0, true)
 			else:
-				ci.draw_colored_polygon(pts, Color(c, 0.18))
+				UIKit.fill_poly(ci, pts, Color(c, 0.18))
 			pts.append(pts[0])
 			ci.draw_polyline(pts, ink if kind == "heart" else Color(c, 0.6), maxf(2.0, s * 0.06), true)
 		"coin":
-			ci.draw_circle(ctr, s * 0.46, Color("a8740f"))
-			ci.draw_circle(ctr, s * 0.40, c)
-			ci.draw_circle(ctr, s * 0.27, c.darkened(0.15))
+			ci.draw_circle(ctr, s * 0.46, Color("a8740f"), true, -1.0, true)
+			ci.draw_circle(ctr, s * 0.40, c, true, -1.0, true)
+			ci.draw_circle(ctr, s * 0.27, c.darkened(0.15), true, -1.0, true)
 			ci.draw_arc(ctr, s * 0.34, PI * 1.1, PI * 1.6, 10, Color(1, 1, 1, 0.7), s * 0.06, true)
 		"orb":
-			ci.draw_circle(ctr, s * 0.44, Color(c, 0.35))
-			ci.draw_circle(ctr, s * 0.30, c)
-			ci.draw_circle(ctr, s * 0.14, Color(1, 1, 1, 0.85))
+			ci.draw_circle(ctr, s * 0.44, Color(c, 0.35), true, -1.0, true)
+			ci.draw_circle(ctr, s * 0.30, c, true, -1.0, true)
+			ci.draw_circle(ctr, s * 0.14, Color(1, 1, 1, 0.85), true, -1.0, true)
 		"crystal":
 			var p := PackedVector2Array([ctr + Vector2(0, -s * 0.46), ctr + Vector2(s * 0.32, -s * 0.1), ctr + Vector2(0, s * 0.46), ctr + Vector2(-s * 0.32, -s * 0.1)])
-			ci.draw_colored_polygon(p, c)
-			ci.draw_colored_polygon(PackedVector2Array([p[0], p[1], ctr + Vector2(0, -s * 0.05)]), Color(1, 1, 1, 0.45))
+			UIKit.fill_poly(ci, p, c)
+			UIKit.fill_poly(ci, PackedVector2Array([p[0], p[1], ctr + Vector2(0, -s * 0.05)]), Color(1, 1, 1, 0.45))
 		"star", "star_empty":
 			var p2 := PackedVector2Array()
 			for i in 10:
 				var a := -PI * 0.5 + PI * i / 5.0
 				var rr := s * (0.48 if i % 2 == 0 else 0.2)
 				p2.append(ctr + Vector2(cos(a), sin(a)) * rr)
-			ci.draw_colored_polygon(p2, c if kind == "star" else Color(c, 0.15))
+			UIKit.fill_poly(ci, p2, c if kind == "star" else Color(c, 0.15))
 			p2.append(p2[0])
 			ci.draw_polyline(p2, ink if kind == "star" else Color(c, 0.5), maxf(2.0, s * 0.05), true)
 		"pause":
@@ -167,47 +227,47 @@ static func draw_icon(ci, kind: String, r: Rect2, c: Color, fill: float = 1.0, g
 		"lock":
 			ci.draw_arc(ctr + Vector2(0, -s * 0.1), s * 0.18, PI, TAU, 16, c, maxf(2.5, s * 0.08), true)
 			ci.draw_rect(Rect2(ctr + Vector2(-s * 0.28, -s * 0.1), Vector2(s * 0.56, s * 0.42)), c)
-			ci.draw_circle(ctr + Vector2(0, s * 0.08), s * 0.06, ink)
+			ci.draw_circle(ctr + Vector2(0, s * 0.08), s * 0.06, ink, true, -1.0, true)
 		"check":
-			ci.draw_circle(ctr, s * 0.46, c)
+			ci.draw_circle(ctr, s * 0.46, c, true, -1.0, true)
 			ci.draw_polyline(PackedVector2Array([ctr + Vector2(-s * 0.22, 0), ctr + Vector2(-s * 0.06, s * 0.17), ctr + Vector2(s * 0.24, -s * 0.16)]),
 					ink, maxf(3.0, s * 0.1), true)
 		"gear":
 			for i in 8:
 				var a := TAU * i / 8.0
-				ci.draw_line(ctr + Vector2(cos(a), sin(a)) * s * 0.26, ctr + Vector2(cos(a), sin(a)) * s * 0.44, c, maxf(3.0, s * 0.14))
-			ci.draw_circle(ctr, s * 0.3, c)
-			ci.draw_circle(ctr, s * 0.12, ink)
+				ci.draw_line(ctr + Vector2(cos(a), sin(a)) * s * 0.26, ctr + Vector2(cos(a), sin(a)) * s * 0.44, c, maxf(3.0, s * 0.14), true)
+			# v10: кольцо вместо круга с тёмной дыркой — сквозь дырку видно кнопку (тёмный значок не сливается)
+			ci.draw_circle(ctr, s * 0.235, c, false, s * 0.13, true)
 		"ball":
-			ci.draw_circle(ctr, s * 0.44, Color(c, 0.3))
-			ci.draw_circle(ctr, s * 0.32, c)
-			ci.draw_circle(ctr + Vector2(-s * 0.1, -s * 0.1), s * 0.1, Color(1, 1, 1, 0.8))
+			ci.draw_circle(ctr, s * 0.44, Color(c, 0.3), true, -1.0, true)
+			ci.draw_circle(ctr, s * 0.32, c, true, -1.0, true)
+			ci.draw_circle(ctr + Vector2(-s * 0.1, -s * 0.1), s * 0.1, Color(1, 1, 1, 0.8), true, -1.0, true)
 			ci.draw_arc(ctr, s * 0.44, -0.6, 1.6, 16, Color.WHITE, maxf(2.0, s * 0.05), true)
 		"bolt":
 			var bp := PackedVector2Array([ctr + Vector2(s * 0.08, -s * 0.46), ctr + Vector2(-s * 0.26, s * 0.06), ctr + Vector2(-s * 0.02, s * 0.06),
 				ctr + Vector2(-s * 0.1, s * 0.46), ctr + Vector2(s * 0.26, -s * 0.08), ctr + Vector2(s * 0.02, -s * 0.08)])
-			ci.draw_colored_polygon(bp, c)
+			UIKit.fill_poly(ci, bp, c)
 		"fire":
 			var fp := PackedVector2Array()
 			for i in 24:
 				var a := TAU * i / 24.0
 				var rr := s * 0.3 * (1.0 + 0.5 * maxf(0.0, -sin(a)) * (1.0 - absf(cos(a))))
 				fp.append(ctr + Vector2(cos(a) * s * 0.3, sin(a) * rr) + Vector2(0, s * 0.1))
-			ci.draw_colored_polygon(fp, c)
-			ci.draw_circle(ctr + Vector2(0, s * 0.18), s * 0.12, Color(1, 1, 0.8, 0.9))
+			UIKit.fill_poly(ci, fp, c)
+			ci.draw_circle(ctr + Vector2(0, s * 0.18), s * 0.12, Color(1, 1, 0.8, 0.9), true, -1.0, true)
 		"flag":
-			ci.draw_line(ctr + Vector2(-s * 0.26, -s * 0.42), ctr + Vector2(-s * 0.26, s * 0.44), c, maxf(2.5, s * 0.08))
-			ci.draw_colored_polygon(PackedVector2Array([ctr + Vector2(-s * 0.24, -s * 0.4), ctr + Vector2(s * 0.34, -s * 0.24),
+			ci.draw_line(ctr + Vector2(-s * 0.26, -s * 0.42), ctr + Vector2(-s * 0.26, s * 0.44), c, maxf(2.5, s * 0.08), true)
+			UIKit.fill_poly(ci, PackedVector2Array([ctr + Vector2(-s * 0.24, -s * 0.4), ctr + Vector2(s * 0.34, -s * 0.24),
 				ctr + Vector2(-s * 0.24, -s * 0.06)]), c)
 		"crown":
-			ci.draw_colored_polygon(PackedVector2Array([ctr + Vector2(-s * 0.4, s * 0.26), ctr + Vector2(-s * 0.42, -s * 0.24), ctr + Vector2(-s * 0.18, 0),
+			UIKit.fill_poly(ci, PackedVector2Array([ctr + Vector2(-s * 0.4, s * 0.26), ctr + Vector2(-s * 0.42, -s * 0.24), ctr + Vector2(-s * 0.18, 0),
 				ctr + Vector2(0, -s * 0.34), ctr + Vector2(s * 0.18, 0), ctr + Vector2(s * 0.42, -s * 0.24), ctr + Vector2(s * 0.4, s * 0.26)]), c)
 		"gem":
-			draw_icon(ci, "crystal", r, c)
+			_icon_shape(ci, "crystal", r, c, 1.0)
 		"shield":
 			var sp := PackedVector2Array([ctr + Vector2(-s * 0.36, -s * 0.34), ctr + Vector2(0, -s * 0.44), ctr + Vector2(s * 0.36, -s * 0.34),
 				ctr + Vector2(s * 0.3, s * 0.12), ctr + Vector2(0, s * 0.44), ctr + Vector2(-s * 0.3, s * 0.12)])
-			ci.draw_colored_polygon(sp, Color(c, 0.85))
+			UIKit.fill_poly(ci, sp, Color(c, 0.85))
 			sp.append(sp[0])
 			ci.draw_polyline(sp, Color(1, 1, 1, 0.8), maxf(2.0, s * 0.05), true)
 		_:
@@ -218,7 +278,7 @@ static func draw_icon(ci, kind: String, r: Rect2, c: Color, fill: float = 1.0, g
 
 
 static func _bonus_icon(ci, kind: String, ctr: Vector2, s: float, c: Color) -> void:
-	ci.draw_circle(ctr, s * 0.46, Color(c.darkened(0.6), 0.85))
+	ci.draw_circle(ctr, s * 0.46, Color(c.darkened(0.6), 0.85), true, -1.0, true)
 	ci.draw_arc(ctr, s * 0.46, 0, TAU, 32, c, maxf(2.0, s * 0.05), true)
 	bonus_glyph(ci, kind, ctr, s, c)
 
@@ -242,16 +302,16 @@ static func bonus_glyph(ci, kind: String, ctr: Vector2, s: float, c: Color) -> v
 				ci.draw_polyline(PackedVector2Array([ctr + o + Vector2(-s * 0.2, s * 0.1), ctr + o + Vector2(0, -s * 0.08), ctr + o + Vector2(s * 0.2, s * 0.1)]), c, w, true)
 		"slowmo":
 			ci.draw_arc(ctr, s * 0.26, 0, TAU, 24, c, w * 0.8, true)
-			ci.draw_line(ctr, ctr + Vector2(0, -s * 0.18), c, w * 0.8)
-			ci.draw_line(ctr, ctr + Vector2(s * 0.13, s * 0.05), c, w * 0.8)
+			ci.draw_line(ctr, ctr + Vector2(0, -s * 0.18), c, w * 0.8, true)
+			ci.draw_line(ctr, ctr + Vector2(s * 0.13, s * 0.05), c, w * 0.8, true)
 		"double":
 			var f := Magnetism.font(900)
 			var fs := int(s * 0.42)
 			var ts := f.get_string_size("x2", HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 			ci.draw_string(f, ctr + Vector2(-ts.x * 0.5, fs * 0.36), "x2", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, c)
 		"phase":
-			ci.draw_circle(ctr + Vector2(-s * 0.06, 0), s * 0.2, Color(c, 0.45))
-			ci.draw_circle(ctr + Vector2(s * 0.06, 0), s * 0.2, Color(c, 0.85))
+			ci.draw_circle(ctr + Vector2(-s * 0.06, 0), s * 0.2, Color(c, 0.45), true, -1.0, true)
+			ci.draw_circle(ctr + Vector2(s * 0.06, 0), s * 0.2, Color(c, 0.85), true, -1.0, true)
 		"pulse":
 			for k in 3:
 				ci.draw_arc(ctr, s * (0.1 + k * 0.1), 0, TAU, 24, Color(c, 1.0 - k * 0.25), w * 0.6, true)
@@ -281,6 +341,10 @@ static func _art_button(b: Button, normal: StyleBox, disabled: StyleBox, accent:
 static func center_panel(parent: Control, width: float) -> VBoxContainer:
 	var pc := PanelContainer.new()
 	var psb := panel_style(st().ui_accent, 34, maxf(st().ui_bg.a, 0.92))
+	# v10: окно приподнято над экраном — мягкая тень снизу
+	psb.shadow_color = Color(0, 0, 0, 0.45)
+	psb.shadow_size = 18
+	psb.shadow_offset = Vector2(0, 10)
 	var art := ArtPack.stylebox("ui/panel_center_bg.svg", psb, 36.0)   # v9: свой фон окна из art/
 	pc.add_theme_stylebox_override("panel", art if art else psb)
 	pc.set_anchors_preset(Control.PRESET_CENTER)
@@ -462,8 +526,8 @@ class Badge extends Control:
 	## Рисунок на любом холсте: на экране (self) или в SVG (SvgPen, пак графики).
 	func _paint(ci) -> void:
 		var k := 1.0 + 0.15 * sin(_t * 5.0)
-		ci.draw_circle(Vector2(10, 10), 12 * k, Color(0.02, 0.02, 0.06, 0.8))
-		ci.draw_circle(Vector2(10, 10), 9 * k, Color("2bd96b"))
+		ci.draw_circle(Vector2(10, 10), 12 * k, Color(0.02, 0.02, 0.06, 0.8), true, -1.0, true)
+		ci.draw_circle(Vector2(10, 10), 9 * k, Color("2bd96b"), true, -1.0, true)
 
 
 static func add_badge(b: Control) -> void:

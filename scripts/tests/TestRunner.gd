@@ -27,6 +27,7 @@ func _ready() -> void:
 	await _run("бесконечный забег: блоки, достройка и уборка, награда", _test_endless)
 	await _run("задание дня: одно на день, трасса, награда один раз", _test_daily)
 	await _run("пак графики: SVG из кода игры, без своих рисунков — прежний вид", _test_art)
+	await _run("3D-модели предметов: у каждой фигуры есть лицевая грань", _test_models)
 	for f in ["test_save.json", "test_save.bak", "test_save.tmp"]:
 		DirAccess.remove_absolute("user://" + f)
 	print("TESTS: %d passed, %d failed" % [_pass, _fail])
@@ -558,3 +559,27 @@ func _test_art(e: Array[String]) -> void:
 		_check(e, err == ERR_FILE_EOF and n > 10, "%s: SVG испорчен (узлов %d, ошибка %d)" % [id, n, err])
 		_check(e, not svg.contains('fill="none" fill="none"'), "%s: повтор атрибута в SVG" % id)
 	TrackStyles.set_current("classic")
+
+
+## v10: объёмные фигуры (Models3D) собираются, у каждой есть лицевая грань (+Z) — раньше
+## самопересечение сдвинутого контура молча оставляло значок без лицевой стороны.
+func _test_models(e: Array[String]) -> void:
+	var shapes := {
+		"t_cross": Models3D.cross_outline(0.17, 0.058),
+		"t_shield": Models3D.shield_outline(0.15),
+		"t_magnet": Models3D.horseshoe_outline(0.165, 0.075, 0.05),
+		"t_chevron": Models3D.chevron_outline(0.15, 0.075, 0.07),
+		"t_tip": Models3D.rounded_rect(0.045, 0.033, 0.01),
+		"t_star": Models3D.star_outline(5, 0.082, 0.036),
+	}
+	for k in shapes:
+		var m := Models3D.extrude(k, shapes[k], 0.07, 0.02)
+		var arr := m.surface_get_arrays(0)
+		var normals: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+		var front := 0
+		for n in normals:
+			if n.z > 0.99:
+				front += 1
+		_check(e, front >= 3, "у фигуры %s нет лицевой грани" % k)
+	for m in [Models3D.coin_mesh(), Models3D.gem_mesh(0.21, 0.11, 0.27), Models3D.ring_mesh("t_ring", 0.18, 0.13, 0.07, 0.02)]:
+		_check(e, m.get_surface_count() == 1 and m.surface_get_array_len(0) > 60, "3D-модель пустая")

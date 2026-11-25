@@ -38,7 +38,7 @@ class _Card extends Control:
 		else:
 			st.draw_preview(ci, sr.grow(-60), 1.0)
 		var fade := PackedColorArray([Color(bot, 0.0), Color(bot, 0.0), Color(bot, 0.95), Color(bot, 0.95)])
-		ci.draw_polygon(PackedVector2Array([sr.position + Vector2(0, sr.size.y * 0.45), sr.position + Vector2(sr.size.x, sr.size.y * 0.45),
+		UIKit.fill_poly_grad(ci, PackedVector2Array([sr.position + Vector2(0, sr.size.y * 0.45), sr.position + Vector2(sr.size.x, sr.size.y * 0.45),
 				sr.end, Vector2(sr.position.x, sr.end.y)]), fade)
 		var frame := StyleBoxFlat.new()
 		frame.draw_center = false

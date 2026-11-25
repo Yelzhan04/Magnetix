@@ -49,7 +49,7 @@ class LevelCard extends Button:
 		ci.draw_style_box(sb, r)
 		# Номер в круге
 		var c := Vector2(72, size.y * 0.5)
-		ci.draw_circle(c, 44, Color(st.ui_accent, 0.25 if not locked else 0.08))
+		ci.draw_circle(c, 44, Color(st.ui_accent, 0.25 if not locked else 0.08), true, -1.0, true)
 		ci.draw_arc(c, 44, 0, TAU, 40, Color(st.ui_accent, 0.9 if not locked else 0.3), 4.0, true)
 		var f := st.font(900)
 		if locked:
@@ -115,7 +115,7 @@ class EndlessCard extends Button:
 				var a := 0.22 * (1.0 - absf(y - size.y * 0.5) / (size.y * 0.6))
 				ci.draw_line(Vector2(30, size.y - y), Vector2(114, size.y - y - 20), Color(st.ui_accent, maxf(0.0, a)), 6.0, true)
 		var c := Vector2(72, size.y * 0.5)
-		ci.draw_circle(c, 44, Color(st.ui_accent, 0.25 if not locked else 0.08))
+		ci.draw_circle(c, 44, Color(st.ui_accent, 0.25 if not locked else 0.08), true, -1.0, true)
 		UIKit.draw_icon(ci, "lock" if locked else "bolt", Rect2(c - Vector2(28, 28), Vector2(56, 56)),
 				Color(st.ui_text, 0.6) if locked else st.ui_title)
 		var x := 140.0

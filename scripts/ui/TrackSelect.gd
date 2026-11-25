@@ -106,7 +106,7 @@ class TrackCard extends Button:
 		veil.anti_aliasing = true
 		ci.draw_style_box(veil, r)
 		var lc := Vector2(size.x - 80, size.y * 0.5)
-		ci.draw_circle(lc, 40, Color(1, 1, 1, 0.12))
+		ci.draw_circle(lc, 40, Color(1, 1, 1, 0.12), true, -1.0, true)
 		UIKit.draw_icon(ci, "lock", Rect2(lc - Vector2(28, 28), Vector2(56, 56)), Color(1, 1, 1, 0.9))
 		var w := size.x - x - 140
 		var fs := int(34 * st.font_size_scale)
@@ -137,7 +137,7 @@ class TrackCard extends Button:
 		var cols := PackedColorArray()
 		for p in pts:
 			cols.append(Color(c, 0.8 * clampf((p.y - h * 0.5) / (h * 0.5), 0.0, 1.0)))
-		ci.draw_polygon(pts, cols)
+		UIKit.fill_poly_grad(ci, pts, cols)
 
 	func _frame(ci) -> void:
 		var st := style
@@ -194,7 +194,7 @@ class DailyCard extends Button:
 			st.box(ci, Rect2(0, 0, 150, size.y), st.sky_top.lerp(st.sky_bottom, 0.4), 26)
 			var c := Vector2(75, size.y * 0.5)
 			var pulse := 1.0 + 0.06 * sin(_t * 3.0)
-			ci.draw_circle(c, 46 * pulse, Color(gold, 0.18))
+			ci.draw_circle(c, 46 * pulse, Color(gold, 0.18), true, -1.0, true)
 			UIKit.draw_icon(ci, "check" if done else "flag", Rect2(c - Vector2(30, 30), Vector2(60, 60)),
 					Color("29ffd1") if done else gold, 1.0, 0.3)
 		var x := 172.0 if not locked else 32.0

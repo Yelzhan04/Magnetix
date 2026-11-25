@@ -65,7 +65,7 @@ func draw_surface(ci, s: Vector2, rot: float, pole: int, energy: float, flash: f
 	var txt := Magnetism.pole_letter(pole)
 	letters(ci, s, rot, 260.0, func(c2) -> void:
 		var d := 15.0
-		c2.draw_colored_polygon(PackedVector2Array([Vector2(0, -d), Vector2(d, 0), Vector2(0, d), Vector2(-d, 0)]), BLACK)
+		UIKit.fill_poly(c2, PackedVector2Array([Vector2(0, -d), Vector2(d, 0), Vector2(0, d), Vector2(-d, 0)]), BLACK)
 		c2.draw_polyline(PackedVector2Array([Vector2(0, -d), Vector2(d, 0), Vector2(0, d), Vector2(-d, 0), Vector2(0, -d)]), GOLD, 1.5, true)
 		text_center(c2, txt, Vector2.ZERO, 16, GOLD.lightened(0.3), 800))
 
@@ -99,8 +99,8 @@ func draw_spikes(ci, size: Vector2, spike_w: float, t: float) -> void:
 		var pts := PackedVector2Array([
 			Vector2(x0 + 2, -6), Vector2(x0 + 2, -h * 0.35), Vector2(x0 + w * 0.25, -h * 0.35),
 			Vector2(cx, -h), Vector2(x0 + w * 0.75, -h * 0.35), Vector2(x0 + w - 2, -h * 0.35), Vector2(x0 + w - 2, -6)])
-		ci.draw_colored_polygon(pts, c.darkened(0.25))
-		ci.draw_colored_polygon(PackedVector2Array([Vector2(cx, -h), Vector2(x0 + w * 0.75, -h * 0.35), Vector2(x0 + w - 2, -h * 0.35), Vector2(x0 + w - 2, -6), Vector2(cx, -6)]), c)
+		UIKit.fill_poly(ci, pts, c.darkened(0.25))
+		UIKit.fill_poly(ci, PackedVector2Array([Vector2(cx, -h), Vector2(x0 + w * 0.75, -h * 0.35), Vector2(x0 + w - 2, -h * 0.35), Vector2(x0 + w - 2, -6), Vector2(cx, -6)]), c)
 		pts.append(pts[0])
 		ci.draw_polyline(pts, GOLD_DARK, 1.0, true)
 
@@ -115,20 +115,20 @@ func draw_spikes_fx(ci, size: Vector2, spike_w: float, t: float) -> void:
 
 func draw_ball(ci, r: float, c: Color, letter: String, t: float, xf: Transform2D) -> void:
 	local(ci, xf)
-	ci.draw_circle(Vector2.ZERO, r + 3.0, GOLD)
-	ci.draw_circle(Vector2.ZERO, r, c.darkened(0.35))
+	ci.draw_circle(Vector2.ZERO, r + 3.0, GOLD, true, -1.0, true)
+	ci.draw_circle(Vector2.ZERO, r, c.darkened(0.35), true, -1.0, true)
 	# Огранка: восьмиугольник с гранями
 	var pts := PackedVector2Array()
 	for i in 9:
 		var a := TAU * i / 8.0 + PI / 8.0
 		pts.append(Vector2(cos(a), sin(a)) * r * 0.62)
-	ci.draw_colored_polygon(pts, c)
+	UIKit.fill_poly(ci, pts, c)
 	for i in 8:
 		var a := TAU * i / 8.0 + PI / 8.0
 		var p := Vector2(cos(a), sin(a))
 		ci.draw_line(p * r * 0.62, p * r * 0.98, Color(c.lightened(0.4), 0.6), 1.0, true)
 	ci.draw_polyline(pts, c.lightened(0.5), 1.0, true)
-	ci.draw_circle(Vector2(-r * 0.25, -r * 0.3), r * 0.12, Color(1, 1, 1, 0.8))
+	ci.draw_circle(Vector2(-r * 0.25, -r * 0.3), r * 0.12, Color(1, 1, 1, 0.8), true, -1.0, true)
 	ci.draw_arc(Vector2.ZERO, r + 3.0, 0.0, TAU, 48, GOLD_DARK, 1.0, true)
 	upright(ci, Vector2.ZERO)
 	text_center(ci, letter, Vector2.ZERO, int(17 * r / 24.0), Color("f3e6c4"), 800)
@@ -142,8 +142,8 @@ func draw_ball_fx(ci, r: float, c: Color, t: float) -> void:
 	var a := t * 1.5
 	var p := Vector2(cos(a), sin(a)) * r * 0.8
 	var k := 0.5 + 0.5 * sin(t * 7.0)
-	ci.draw_line(p - Vector2(8, 0) * k, p + Vector2(8, 0) * k, Color(1, 1, 1, 0.8), 1.5)
-	ci.draw_line(p - Vector2(0, 8) * k, p + Vector2(0, 8) * k, Color(1, 1, 1, 0.8), 1.5)
+	ci.draw_line(p - Vector2(8, 0) * k, p + Vector2(8, 0) * k, Color(1, 1, 1, 0.8), 1.5, true)
+	ci.draw_line(p - Vector2(0, 8) * k, p + Vector2(0, 8) * k, Color(1, 1, 1, 0.8), 1.5, true)
 
 
 func draw_switch_ring(ci, r: float, c: Color, e: float, fade: float) -> void:
@@ -163,8 +163,8 @@ func draw_world_bg(ci, center: Vector2, half: Vector2, t: float) -> void:
 	var x0 := center.x - half.x
 	var y := y0
 	while y < center.y + half.y + cell:
-		ci.draw_line(Vector2(x0, y), Vector2(x0 + half.x * 2.0, y - half.x * 2.0), col, 1.0)
-		ci.draw_line(Vector2(x0, y - half.x * 2.0), Vector2(x0 + half.x * 2.0, y), col, 1.0)
+		ci.draw_line(Vector2(x0, y), Vector2(x0 + half.x * 2.0, y - half.x * 2.0), col, 1.0, true)
+		ci.draw_line(Vector2(x0, y - half.x * 2.0), Vector2(x0 + half.x * 2.0, y), col, 1.0, true)
 		y += cell
 	draw_dust(ci, center, half, 0.5, 0.35, 1.5, 180.0, t, 0.7)
 

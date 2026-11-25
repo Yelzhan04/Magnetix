@@ -134,7 +134,7 @@ func _make_chunk(group: Array[Dictionary]) -> void:
 	var th := Stage3D.current.theme
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = th.cyl_mesh(0.18, 0.18, 0.05, 20)
+	mm.mesh = Models3D.coin_mesh()
 	mm.instance_count = group.size()
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
@@ -224,7 +224,7 @@ func _make_view(kind: String, sub: String, pos: Vector2) -> Node3D:
 		return root
 	match kind:
 		"coin":
-			var m := th.mi(th.cyl_mesh(0.18, 0.18, 0.05, 20), th.mat_coin(), Vector3.ZERO, root)
+			var m := th.mi(Models3D.coin_mesh(), th.mat_coin(), Vector3.ZERO, root)
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		"orb":
 			var core := th.mi(th.sphere_mesh(0.13, 16), th.mat_neon(th.c_special.lightened(0.3), 3.0), Vector3.ZERO, root)
@@ -234,7 +234,12 @@ func _make_view(kind: String, sub: String, pos: Vector2) -> Node3D:
 			var ring := th.mi(th.torus_mesh(0.25, 0.28, 24), th.mat_neon(th.c_special, 2.0), Vector3.ZERO, root)
 			ring.name = "Ring"
 		"crystal":
-			var c := th.mi(th.crystal_mesh(0.17, 0.32), _crystal_mat(th), Vector3(0, 0, 0.1), root)
+			var tilt := Node3D.new()   # наклон к камере — видны грани коронки, а не одна площадка
+			tilt.name = "Tilt"
+			tilt.rotation.x = -0.55
+			tilt.position = Vector3(0, 0, 0.12)
+			root.add_child(tilt)
+			var c := th.mi(Models3D.gem_mesh(0.21, 0.11, 0.27), _crystal_mat(th), Vector3.ZERO, tilt)
 			c.name = "Gem"
 			var g := th.mi(th.quad_mesh(Vector2(1.0, 1.0)), th.new_glow(Color("6ffcff"), 2, 0.6), Vector3(0, 0, -0.2), root)
 			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -253,12 +258,12 @@ func _orb_shell(th: Theme3D) -> ShaderMaterial:
 func _crystal_mat(th: Theme3D) -> StandardMaterial3D:
 	if not th._mats.has("crystal"):
 		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(0.55, 1.0, 0.95, 0.85)
-		m.metallic = 0.3
-		m.roughness = 0.02
+		m.albedo_color = Color(0.5, 0.95, 1.0, 0.9)
+		m.metallic = 0.7
+		m.roughness = 0.06
 		m.emission_enabled = true
 		m.emission = Color("4dfff0")
-		m.emission_energy_multiplier = 1.6
+		m.emission_energy_multiplier = 0.55   # v10: грани видны, а не одно сплошное свечение
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		th._mats["crystal"] = m
 	return th._mats["crystal"]
@@ -305,39 +310,48 @@ func _powerup_view(th: Theme3D, sub: String, root: Node3D) -> void:
 	icon.name = "Icon"
 	icon.position.z = 0.12
 	root.add_child(icon)
-	var bright := th.mat_neon(c.lightened(0.35), 2.6)
+	# v10: объёмные значки с фаской (Models3D) вместо собранных из коробок; глянец с лёгким свечением
+	var toon := th.kind == "toon"   # поп-арт: белые значки с тонким чёрным контуром на цветном диске
+	var bright := th.mat_gloss(Color(1, 0.98, 0.94) if toon else c.lightened(0.3), 0.55, toon)
+	var white := th.mat_gloss(c.lightened(0.2) if toon else Color(0.96, 0.97, 1.0), 0.35, toon)
 	match sub:
 		"health":
-			th.mi(th.box_mesh(Vector3(0.3, 0.09, 0.06)), bright, Vector3.ZERO, icon)
-			th.mi(th.box_mesh(Vector3(0.09, 0.3, 0.06)), bright, Vector3.ZERO, icon)
+			th.mi(Models3D.extrude("pu_cross", Models3D.cross_outline(0.17, 0.058), 0.07, 0.022), bright, Vector3(0, 0, -0.03), icon)
 		"shield":
-			var dome := th.mi(th.sphere_mesh(0.17, 16), th.new_field(c, 1.2, 1.6, 2.0), Vector3.ZERO, icon)
-			dome.scale = Vector3(1, 1, 0.6)
-			th.mi(th.torus_mesh(0.15, 0.18, 20), bright, Vector3.ZERO, icon).rotation.x = PI * 0.5
+			th.mi(Models3D.extrude("pu_shield", Models3D.shield_outline(0.15), 0.06, 0.022), white, Vector3(0, 0.02, -0.03), icon)
+			th.mi(Models3D.extrude("pu_shield_in", Models3D.shield_outline(0.095), 0.04, 0.014), bright, Vector3(0, 0.02, 0.02), icon)
 		"magnet":
+			th.mi(Models3D.extrude("pu_magnet", Models3D.horseshoe_outline(0.165, 0.075, 0.05), 0.07, 0.02), bright, Vector3(0, -0.03, -0.03), icon)
+			var tip := Models3D.extrude("pu_magnet_tip", Models3D.rounded_rect(0.045, 0.033, 0.01), 0.07, 0.018)
 			for sx in [-1.0, 1.0]:
-				th.mi(th.box_mesh(Vector3(0.07, 0.22, 0.06)), bright, Vector3(sx * 0.1, 0.02, 0), icon)
-				th.mi(th.box_mesh(Vector3(0.07, 0.06, 0.065)), th.mat_neon(Color.WHITE, 2.0), Vector3(sx * 0.1, 0.12, 0), icon)
-			th.mi(th.box_mesh(Vector3(0.27, 0.07, 0.06)), bright, Vector3(0, -0.1, 0), icon)
+				th.mi(tip, white, Vector3(sx * 0.12, 0.055, -0.03), icon)
 		"speed":
-			for k in 2:
-				for sx in [-1.0, 1.0]:
-					var b := th.mi(th.box_mesh(Vector3(0.05, 0.17, 0.06)), bright, Vector3(sx * 0.055, -0.06 + k * 0.12, 0), icon)
-					b.rotation.z = sx * 0.75
+			var chev := Models3D.extrude("pu_chevron", Models3D.chevron_outline(0.15, 0.075, 0.07), 0.07, 0.02)
+			th.mi(chev, bright, Vector3(0, 0.07, -0.03), icon)
+			th.mi(chev, bright, Vector3(0, -0.07, -0.03), icon)
 		"slowmo":
-			th.mi(th.torus_mesh(0.14, 0.17, 20), bright, Vector3.ZERO, icon).rotation.x = PI * 0.5
-			th.mi(th.box_mesh(Vector3(0.03, 0.11, 0.05)), bright, Vector3(0, 0.05, 0), icon)
-			var h := th.mi(th.box_mesh(Vector3(0.08, 0.03, 0.05)), bright, Vector3(0.04, 0, 0), icon)
-			h.rotation.z = -0.3
+			th.mi(Models3D.ring_mesh("pu_clock", 0.18, 0.13, 0.07, 0.02), bright, Vector3(0, 0, -0.03), icon)
+			th.mi(Models3D.extrude("pu_hand_m", Models3D.rounded_rect(0.018, 0.06, 0.014), 0.05, 0.012), white, Vector3(0, 0.045, -0.02), icon)
+			var h := th.mi(Models3D.extrude("pu_hand_h", Models3D.rounded_rect(0.018, 0.045, 0.014), 0.05, 0.012), white, Vector3(0.03, -0.012, -0.02), icon)
+			h.rotation.z = -1.25
+			th.mi(Models3D.extrude("pu_hub", Models3D.rounded_rect(0.026, 0.026, 0.024, 3), 0.06, 0.014), bright, Vector3(0, 0, -0.02), icon)
 		"double":
-			th.sign("x2", 80, c.lightened(0.4), icon, Vector3.ZERO, Color(0, 0, 0, 0.7))
+			var tm := TextMesh.new()
+			tm.text = "x2"
+			tm.font = Theme3D._letter_font()
+			tm.font_size = 72
+			tm.pixel_size = 0.0042
+			tm.depth = 0.06
+			tm.curve_step = 0.6
+			th.mi(tm, th.mat_gloss(Color(1, 0.98, 0.94) if toon else c.lightened(0.3), 0.55, true), Vector3(0, 0.0, 0.0), icon)
 		"phase":
 			var ghost := th.mi(th.sphere_mesh(0.15, 16), th.new_field(c, 0.8, 1.8, 3.0), Vector3.ZERO, icon)
 			ghost.scale = Vector3(1, 1.2, 0.8)
-			th.mi(th.sphere_mesh(0.07, 10), bright, Vector3(0.1, 0.1, 0.05), icon)
+			th.mi(th.sphere_mesh(0.07, 12), bright, Vector3(0.1, 0.1, 0.05), icon)
 		"pulse":
 			for k in 3:
-				th.mi(th.torus_mesh(0.05 + k * 0.06, 0.07 + k * 0.06, 20), bright, Vector3.ZERO, icon).rotation.x = PI * 0.5
+				th.mi(Models3D.ring_mesh("pu_pulse_%d" % k, 0.075 + k * 0.06, 0.05 + k * 0.06, 0.05, 0.012, 24 + k * 6),
+						th.mat_gloss(Color(1, 0.98, 0.94) if toon else c.lightened(0.3), 0.55 - k * 0.12, toon), Vector3(0, 0, -0.03 + k * 0.012), icon)
 
 
 ## Узел подвижной части корпуса: anim "spin" (вращение по Z) или "pulse" (пульсация).
@@ -578,7 +592,7 @@ func _process(_delta: float) -> void:
 			"orb":
 				v.get_node("Ring").rotation = Vector3(_t * 2.0, _t * 1.3, 0)
 			"crystal":
-				v.get_node("Gem").rotation.z = _t * 1.5
+				v.get_node("Tilt/Gem").rotation.z = _t * 1.5
 			"powerup":
 				v.get_node("Icon").rotation.y = sin(_t * 2.0) * 0.5
 				var spin := v.get_node_or_null("Spin")

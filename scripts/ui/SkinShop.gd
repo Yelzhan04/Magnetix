@@ -139,18 +139,18 @@ class SkinTile extends Button:
 			ArtPack.draw_fit(ci, art, Rect2(c - Vector2(56, 56) * beat, Vector2(112, 112) * beat))
 		else:
 			ci.draw_texture_rect(Magnetism.glow_texture(), Rect2(c - Vector2(66, 66), Vector2(132, 132)), false, Color(glow, 0.55 * pulse))
-			ci.draw_circle(c, 34 * beat, glow.darkened(0.35))
-			ci.draw_circle(c, 28 * beat, glow)
-			ci.draw_circle(c, 17 * beat, core)
+			ci.draw_circle(c, 34 * beat, glow.darkened(0.35), true, -1.0, true)
+			ci.draw_circle(c, 28 * beat, glow, true, -1.0, true)
+			ci.draw_circle(c, 17 * beat, core, true, -1.0, true)
 			# Частицы скина кружат вокруг шара
 			for i in 3:
 				var a := _t * (1.6 + i * 0.4) + i * TAU / 3.0
-				ci.draw_circle(c + Vector2(cos(a), sin(a) * 0.6) * (48.0 + 4.0 * sin(_t * 2.0 + i)), 3.0, Color(glow.lightened(0.4), 0.85))
-			ci.draw_circle(c + Vector2(-9, -10), 6, Color(1, 1, 1, 0.75))
+				ci.draw_circle(c + Vector2(cos(a), sin(a) * 0.6) * (48.0 + 4.0 * sin(_t * 2.0 + i)), 3.0, Color(glow.lightened(0.4), 0.85), true, -1.0, true)
+			ci.draw_circle(c + Vector2(-9, -10), 6, Color(1, 1, 1, 0.75), true, -1.0, true)
 			ci.draw_arc(c, 42, _t * 2.0, _t * 2.0 + PI * 1.3, 24, Color(glow.lightened(0.3), 0.9), 4.0, true)
 		var can_buy := not owned and SaveManager.coins() >= int(skin.get("price", 0))
 		if not owned and not can_buy:
-			ci.draw_circle(c, 36, Color(0, 0, 0, 0.45))
+			ci.draw_circle(c, 36, Color(0, 0, 0, 0.45), true, -1.0, true)
 			UIKit.draw_icon(ci, "lock", Rect2(c - Vector2(16, 16), Vector2(32, 32)), Color(1, 1, 1, 0.85))
 		# Значки: «можно купить» (хватает монет) и «анимированный»
 		if can_buy:

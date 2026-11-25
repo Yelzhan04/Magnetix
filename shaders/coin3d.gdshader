@@ -28,9 +28,10 @@ void vertex() {
 }
 
 void fragment() {
-	float ring = smoothstep(0.62, 0.66, rr / 0.18) * (1.0 - smoothstep(0.74, 0.78, rr / 0.18));
+	// v10: ободок, поле и звезда — настоящая геометрия (Models3D.coin_mesh); здесь только
+	// чуть светлее середина
 	float inner = 1.0 - smoothstep(0.5, 0.56, rr / 0.18);
-	vec3 col = albedo.rgb * (1.0 - 0.25 * ring * cap) * (0.92 + 0.12 * inner * cap);
+	vec3 col = albedo.rgb * (0.94 + 0.1 * inner * cap);
 	ALBEDO = col;
 	METALLIC = metallic_v;
 	ROUGHNESS = roughness_v;
