@@ -1,0 +1,46 @@
+# GitLab Pages: сборка веб-версии Magnetix при каждом пуше в main.
+# Тот же скрипт, что и на Netlify (tools/build_web.sh), результат
+# публикуется из папки public/. Сайт: Deploy → Pages в настройках проекта.
+#
+# Экспорт без потоков (nothreads), поэтому COOP/COEP не нужны: игра
+# работает в любом браузере, включая Safari на iPhone.
+
+stages:
+  - deploy
+
+pages:
+  stage: deploy
+  image: debian:bookworm-slim
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  variables:
+    # Godot кладём внутрь проекта, чтобы его сохранил кэш GitLab
+    # (иначе он качается заново при каждой сборке)
+    GODOT_CACHE_DIR: "$CI_PROJECT_DIR/.cache/godot"
+    GIT_DEPTH: "1"
+  cache:
+    key: godot-4.7.2
+    paths:
+      - .cache/godot/
+  before_script:
+    - apt-get update -qq
+    - apt-get install -y -qq --no-install-recommends curl unzip ca-certificates fontconfig >/dev/null
+  script:
+    - bash tools/build_web.sh
+    - rm -rf public && cp -r build/web public
+    # GitLab Pages сам отдаёт заранее сжатый файл.gz, если он лежит рядом
+    # (заголовки, как в netlify.toml, тут задать нельзя).
+    - |
+      cd public
+      for f in *.html *.js; do gzip -9 -n -k -f "$f"; done
+      # Запасной путь для старых браузеров (без DecompressionStream):
+      # они просят index.wasm / index.pck напрямую, отдадим сжатыми.
+      for f in index.wasm index.pck; do cp "$f.gz.bin" "$f.gz"; done
+      ls -la
+      du -sh .
+  pages:
+    publish: public
+  artifacts:
+    paths:
+      - public
+    expire_in: 1 week

@@ -1,5 +1,10 @@
 ; Engine configuration file.
-; MAGNETIX (репозиторий MAGNET_RUSH)
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
 
 config_version=5
 
@@ -34,12 +39,11 @@ theme/custom_font="res://assets/fonts/Exo2.ttf"
 
 [physics]
 
-common/physics_ticks_per_second=60
 common/physics_interpolation=true
 
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
-environment/defaults/default_clear_color=Color(0.039, 0.051, 0.09, 1)
 textures/lossless_compression/force_png=true
+environment/defaults/default_clear_color=Color(0.039, 0.051, 0.09, 1)
