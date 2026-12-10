@@ -13,9 +13,11 @@ func _init() -> void:
 	id = "artdeco"
 	title = "Ар-деко"
 	subtitle = "Золото, чёрный лак, лучи"
-	font_path = "res://assets/fonts/PoiretOne-Regular.ttf"
-	font_variable = false
-	font_size_scale = 1.15
+	# Figma-макет «Magnetix»: заголовки и текст — Exo 2 (Poiret One только в логотипе)
+	font_path = "res://assets/fonts/Exo2.ttf"
+	font_variable = true
+	font_size_scale = 1.0
+	ui_accent_text = Color("1a1206")
 	color_blue = Color("2f6fe0")
 	color_red = Color("d42a46")
 	color_neutral = Color("3a3630")

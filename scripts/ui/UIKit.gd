@@ -74,9 +74,11 @@ static func style_button(b: Button, size: int = 30, accent: bool = false) -> voi
 	_lip(disabled, Color(lip, 0.3), 4.0)
 	_art_button(b, normal, disabled, accent)
 	var txt := s.ui_text
+	if accent and b.has_meta("art_bg") and s.ui_accent_text.a > 0.0:
+		txt = s.ui_accent_text
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(k, txt)
-	b.add_theme_color_override("font_disabled_color", Color(txt, 0.4))
+	b.add_theme_color_override("font_disabled_color", Color(s.ui_text, 0.4))
 	if not b.has_meta("art_bg"):
 		b.add_theme_stylebox_override("normal", normal)
 		b.add_theme_stylebox_override("hover", hover)

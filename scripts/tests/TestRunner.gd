@@ -531,8 +531,13 @@ func _test_daily(e: Array[String]) -> void:
 ## v9: SvgPen записывает рисунки кода в корректный SVG; без файлов в art/ игра рисует кодом (ArtPack → null).
 func _test_art(e: Array[String]) -> void:
 	ArtPack.clear_cache()
+	# Figma-макет: у classic и artdeco есть свои рисунки в art/ — проверяем мир без них
+	TrackStyles.set_current("scifi")
 	for kind in ["icons/icon_heart.svg", "items/coin.svg", "items/powerup_magnet.svg", "ui/button_bg.svg", "logo.svg"]:
 		_check(e, ArtPack.texture(kind) == null, "без файла в art/ найден рисунок: " + kind)
+	TrackStyles.set_current("classic")
+	_check(e, ArtPack.texture("icons/icon_heart.svg") != null, "classic: не найдено сердце из Figma (art/classic/icons)")
+	ArtPack.disabled = true   # запись рисунков кода в SVG — без своих картинок
 	for id in ["classic", "popart"]:
 		TrackStyles.set_current(id)
 		var st := TrackStyles.current()
@@ -558,6 +563,7 @@ func _test_art(e: Array[String]) -> void:
 			n += 1
 		_check(e, err == ERR_FILE_EOF and n > 10, "%s: SVG испорчен (узлов %d, ошибка %d)" % [id, n, err])
 		_check(e, not svg.contains('fill="none" fill="none"'), "%s: повтор атрибута в SVG" % id)
+	ArtPack.disabled = false
 	TrackStyles.set_current("classic")
 
 

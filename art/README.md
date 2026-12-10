@@ -17,6 +17,7 @@ art/<мир>/<путь>       — только для одного мира, в�
 | Путь (как в паке) | Где появится |
 |---|---|
 | `icons/icon_<вид>.svg` (26 видов: heart, coin, star, pause, back, lock, shield, magnet…) | все значки: HUD, меню, карточки, итоги |
+| `icons/icon_bonus_<бонус>.svg` (health, shield, magnet, speed, slowmo, double, phase, pulse) | значок бонуса в оправе в HUD во время действия бонуса; нет файла — обычный `icon_<бонус>` |
 | `items/coin.svg` | монеты на трассе (плоские, всегда лицом к камере) |
 | `items/orb.svg`, `items/crystal.svg` | энергосферы и кристаллы на трассе |
 | `items/powerup_<бонус>.svg` (health, shield, magnet, speed, slowmo, double, phase, pulse) | бонусы на трассе |
@@ -48,3 +49,9 @@ godot --path . --resolution 720x1280 -- --qa-save --export-art=/папка/дл�
 
 Нужен экран (не `--headless`): 3D-картинки для справки снимаются с экрана.
 `--art-world=popart` — только один мир.
+
+## Иконки из Figma-макета «Magnetix» (2026-12-10)
+
+`art/classic/icons/` и `art/artdeco/icons/` — иконки и значки бонусов из макета (страница 03 Icons).
+Сердце и звезда пока рисуются кодом: в выгрузке их не было (`icon_heart`, `icon_heart_empty`, `icon_star`, `icon_star_empty`).
+Для чёткости у этих SVG в Import стоит Scale = 2.

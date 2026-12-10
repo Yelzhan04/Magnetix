@@ -50,6 +50,8 @@ var ui_text := Color.WHITE
 var ui_title := Color(1, 0.92, 0.55)
 var ui_outline := Color(0, 0, 0, 0.55)
 var ui_accent := Color(0.55, 0.85, 1.0)
+## Цвет текста на главной (акцентной) кнопке с фоном из art/ (Figma: тёмный текст на золоте/голубом). Прозрачный — как ui_text.
+var ui_accent_text := Color(0, 0, 0, 0)
 
 # Музыка
 var music_path := "res://assets/audio/music/music_classic.ogg"

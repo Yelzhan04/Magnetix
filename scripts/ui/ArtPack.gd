@@ -10,11 +10,15 @@ extends RefCounted
 const ROOT := "res://art"
 
 static var _cache := {}
+## Выключить свои рисунки (рисовать всё кодом) — для тестов и выгрузки пака.
+static var disabled := false
 static var _sb_cache := {}
 
 
 ## Своя картинка для элемента (rel — путь как в паке, например "icons/icon_heart.svg") или null.
 static func texture(rel: String) -> Texture2D:
+	if disabled:
+		return null
 	var world := TrackStyles.current().id
 	var key := world + "|" + rel
 	if _cache.has(key):

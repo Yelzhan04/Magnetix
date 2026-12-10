@@ -766,7 +766,9 @@ func bonus_started(kind: String, duration: float, c: Color) -> void:
 	if duration <= 0.0:
 		return
 	if not _bonus_icons.has(kind):
-		var ic := UIKit.Icon.new(kind, c, 54)
+		# Figma-макет: значок бонуса в оправе (art/<мир>/icons/icon_bonus_<бонус>.svg), если он есть
+		var ik := ("bonus_" + kind) if ArtPack.has("icons/icon_bonus_%s.svg" % kind) else kind
+		var ic := UIKit.Icon.new(ik, c, 68.0 if ik != kind else 54.0)   # у значка в оправе поля под свечение
 		_bonus_row.add_child(ic)
 		_bonus_icons[kind] = {"icon": ic, "dur": duration}
 		ic.pivot_offset = ic.size * 0.5

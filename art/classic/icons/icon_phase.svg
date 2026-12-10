@@ -1,0 +1,22 @@
+<svg width="128" height="128" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g filter="url(#filter0_i_28_2129)">
+<path d="M21 111V59C21 34 38 17 64 17C90 17 107 34 107 59V111L90 100L73 111L64 104L55 111L38 100L21 111ZM41 51V68L45 72H51L55 68V51L51 47H45L41 51ZM73 51V68L77 72H83L87 68V51L83 47H77L73 51Z" fill-rule="evenodd" clip-rule="evenodd" fill="url(#paint0_linear_28_2129)"/>
+</g>
+<defs>
+<filter id="filter0_i_28_2129" x="21" y="17" width="86" height="96" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset dy="2"/>
+<feGaussianBlur stdDeviation="1"/>
+<feComposite in2="hardAlpha" operator="arithmetic" k2="-1" k3="1"/>
+<feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 0.968627 0 0 0 0 0.886275 0 0 0 0.28 0"/>
+<feBlend mode="normal" in2="shape" result="effect1_innerShadow_28_2129"/>
+</filter>
+<linearGradient id="paint0_linear_28_2129" x1="64" y1="17" x2="64" y2="111" gradientUnits="userSpaceOnUse">
+<stop stop-color="#DAB0FF"/>
+<stop offset="0.5" stop-color="#B45CFF"/>
+<stop offset="1" stop-color="#562780"/>
+</linearGradient>
+</defs>
+</svg>
