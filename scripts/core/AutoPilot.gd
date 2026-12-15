@@ -53,6 +53,7 @@ var _rng := RandomNumberGenerator.new()
 var _next_tap := 0.0
 var _prog_y := INF
 var _prog_t := 0.0
+var _trace := Vector2(-1, -1)
 
 
 func _ready() -> void:
@@ -69,6 +70,9 @@ func _ready() -> void:
 				_dumps.append(float(v))
 	_log = "--bot-log" in OS.get_cmdline_user_args()
 	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--trace="):   # QA: позиция шара в отрезке времени `--trace=15,19`
+			var tv := a.trim_prefix("--trace=").split(",")
+			_trace = Vector2(float(tv[0]), float(tv[1]))
 		if a.begins_with("--monkey="):   # QA: «человек наугад» — случайные касания (стресс-тест)
 			_monkey = true
 			_rng.seed = int(a.trim_prefix("--monkey="))
@@ -123,7 +127,10 @@ func _physics_process(delta: float) -> void:
 	if player == null or not player.alive:
 		return
 	_check_sanity(delta)
+	if _trace.x >= 0.0 and _t >= _trace.x and _t <= _trace.y and _frame % 6 == 0:
+		print("AUTOPLAY: TRACE t=%.2f pos=%s vel=%s pole=%d contact=%s" % [_t, player.global_position.round(), player.velocity.round(), player.pole, player.get_slide_collision_count()])
 	if _monkey:
+		_frame += 1
 		if _t >= _next_tap:
 			_next_tap = _t + _rng.randf_range(0.12, 1.3)
 			player.switch_polarity()

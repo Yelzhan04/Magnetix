@@ -78,11 +78,14 @@ class TrackCard extends Button:
 			ci.draw_string_outline(tf, Vector2(x, 78), st.title, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 20, tfs, outline, oc)
 		ci.draw_string(tf, Vector2(x, 78), st.title, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 20, tfs, title_col)
 		# Прогресс мира: 5 делений (пройденные уровни) и звёзды — вместо длинного описания
-		var seg_w := 42.0
+		# 2.0: деления делят одну и ту же ширину полосы — влезает и 5, и 12 уровней
+		var bar_w := 5.0 * 48.0 - 6.0
+		var gap := 6.0 if total <= 8 else 4.0
+		var seg_w := (bar_w - gap * (total - 1)) / maxf(1.0, total)
 		for i in total:
-			var rr := Rect2(x + i * (seg_w + 6), 102, seg_w, 12)
-			st.box(ci, rr, Color(st.ui_accent, 0.95) if i < done else Color(0, 0, 0, 0.35), 6)
-		ci.draw_string(st.font(800), Vector2(x + total * (seg_w + 6) + 8, 116), "%d/%d" % [done, total],
+			var rr := Rect2(x + i * (seg_w + gap), 102, seg_w, 12)
+			st.box(ci, rr, Color(st.ui_accent, 0.95) if i < done else Color(0, 0, 0, 0.35), minf(6.0, seg_w * 0.5))
+		ci.draw_string(st.font(800), Vector2(x + bar_w + 14, 116), "%d/%d" % [done, total],
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(info_col, 0.9))
 		if stars.y > 0:
 			UIKit.draw_icon(ci, "star", Rect2(x, 126, 30, 30), Color("ffd34d"))

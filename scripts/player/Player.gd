@@ -307,8 +307,9 @@ func _physics_process(delta: float) -> void:
 		var lat_off := col.get_position() - global_position
 		lat_off -= forward_dir * lat_off.dot(forward_dir)
 		if n.dot(forward_dir) < crash_dot and lat_off.length() > radius * CRASH_FACE:
-			# Задел угол торца, а не попал в него: мягко уводим вбок, без урона
-			_bounce_off_edge(col.get_position())
+			# Задел угол торца, а не попал в него: соскальзываем вбок мимо угла, без урона
+			# и без отката назад (иначе магнит тянет обратно на тот же угол — «пинбол»)
+			_slip_past_corner(col.get_position())
 			AudioManager.play("land", -8.0, 1.2)
 			break
 		if n.dot(forward_dir) < crash_dot:
@@ -326,6 +327,11 @@ func _physics_process(delta: float) -> void:
 		# Гасим скорость «в стену» (в режиме FLOATING Godot иначе переносит её вдоль стены).
 		if velocity.dot(n) < 0.0:
 			velocity = velocity.slide(n)
+			# 2.0: скольжение по углу не разворачивает шар назад (быстрый боковой перелёт,
+			# задевший нижний угол островка, раньше отбрасывал шар назад, как в пинболе)
+			var f := velocity.dot(forward_dir)
+			if f < forward_speed * 0.5:
+				velocity += forward_dir * (forward_speed * 0.5 - f)
 		if not _in_contact and side_speed_before > 120.0:
 			_on_land(col, side_speed_before)
 			_in_contact = true
@@ -344,6 +350,17 @@ func _bounce_off_edge(at: Vector2) -> void:
 		away = to_mid if to_mid.length() > 1.0 else Vector2.RIGHT
 	velocity = away.normalized() * 560.0 - forward_dir * 80.0
 	global_position += away.normalized() * 6.0 - forward_dir * 4.0
+
+
+## Задетый угол: толкнуть шар вбок (от точки касания), скорость вперёд сохраняется.
+func _slip_past_corner(at: Vector2) -> void:
+	var away := global_position - at
+	away -= forward_dir * away.dot(forward_dir)
+	if away.length() < 1.0:
+		away = Vector2(track_center_x - global_position.x, 0.0)
+	var dir := away.normalized()
+	velocity = forward_dir * maxf(velocity.dot(forward_dir), forward_speed * 0.6) + dir * 650.0
+	global_position += dir * 6.0
 
 
 ## Шар никогда не покидает коридор трассы (например, когда раскрошилась стена).

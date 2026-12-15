@@ -26,6 +26,41 @@
         "id": "classic_05",
         "file": "classic_05.json",
         "title": "Электрошторм"
+      },
+      {
+        "id": "classic_06",
+        "file": "classic_06.json",
+        "title": "Неоновый слалом"
+      },
+      {
+        "id": "classic_07",
+        "file": "classic_07.json",
+        "title": "Двойной перевёртыш"
+      },
+      {
+        "id": "classic_08",
+        "file": "classic_08.json",
+        "title": "Острова"
+      },
+      {
+        "id": "classic_09",
+        "file": "classic_09.json",
+        "title": "Ловушка турели"
+      },
+      {
+        "id": "classic_10",
+        "file": "classic_10.json",
+        "title": "Лазерная сеть"
+      },
+      {
+        "id": "classic_11",
+        "file": "classic_11.json",
+        "title": "Короткое замыкание"
+      },
+      {
+        "id": "classic_12",
+        "file": "classic_12.json",
+        "title": "Неоновый шторм"
       }
     ],
     "scifi": [
