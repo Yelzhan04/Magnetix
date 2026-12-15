@@ -53,7 +53,11 @@ const ENDLESS_AHEAD := 3600.0
 const ENDLESS_KEEP := 1400.0
 
 
+var _load_t0 := 0
+
+
 func _ready() -> void:
+	_load_t0 = Time.get_ticks_msec()
 	# Игровая сцена работает и на паузе (кнопка «Назад»), её дети — только без паузы
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for c in get_children():
@@ -167,6 +171,8 @@ func _ready() -> void:
 	player.view.appear()
 	_running = true
 	PerfProbe.begin_run()
+	if _autoplay:
+		print("AUTOPLAY: LOADED ms=%d" % (Time.get_ticks_msec() - _load_t0))
 	if "--nohud" in OS.get_cmdline_user_args():   # QA: цена интерфейса
 		hud.visible = false
 	Loading.finish()

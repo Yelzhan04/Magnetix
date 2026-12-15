@@ -47,6 +47,12 @@ var _dc_sum := 0
 var _dc_max := 0
 var _dc_n := 0
 var _dumps: Array[float] = []
+# QA «обезьянка»: случайные касания + проверка застревания и выхода из коридора
+var _monkey := false
+var _rng := RandomNumberGenerator.new()
+var _next_tap := 0.0
+var _prog_y := INF
+var _prog_t := 0.0
 
 
 func _ready() -> void:
@@ -62,6 +68,11 @@ func _ready() -> void:
 			for v in a.trim_prefix("--dump-draw=").split(","):
 				_dumps.append(float(v))
 	_log = "--bot-log" in OS.get_cmdline_user_args()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--monkey="):   # QA: «человек наугад» — случайные касания (стресс-тест)
+			_monkey = true
+			_rng.seed = int(a.trim_prefix("--monkey="))
+			_next_tap = _rng.randf_range(0.2, 1.0)
 	_collect = get_tree().get_first_node_in_group(&"collectibles") as CollectibleManager
 
 
@@ -110,6 +121,12 @@ func _physics_process(delta: float) -> void:
 		GameManager.quit(2)
 		return
 	if player == null or not player.alive:
+		return
+	_check_sanity(delta)
+	if _monkey:
+		if _t >= _next_tap:
+			_next_tap = _t + _rng.randf_range(0.12, 1.3)
+			player.switch_polarity()
 		return
 	_frame += 1
 	if _frame % think_every != 0 or _t - _last_switch < min_interval:
@@ -361,3 +378,25 @@ func _kid_summary(n: Node) -> String:
 			m = (c as MeshInstance3D).mesh.get_class()
 		out.append("%s:%s%s" % [c.get_class(), m, "+" + str(c.get_child_count()) if c.get_child_count() > 0 else ""])
 	return ",".join(out)
+
+
+## Проверки здравого смысла для QA: шар не стоит на месте, не вылетает из коридора, не NaN.
+func _check_sanity(delta: float) -> void:
+	var p := player.global_position
+	if not p.is_finite():
+		print("AUTOPLAY: ANOMALY nan pos t=%.2f" % _t)
+		GameManager.quit(3)
+		return
+	if p.x < player.track_center_x - player.track_half_width - 2.0 or p.x > player.track_center_x + player.track_half_width + 2.0:
+		print("AUTOPLAY: ANOMALY out_of_track pos=%s t=%.2f" % [p.round(), _t])
+	# Застревание: за 1.5 с шар продвинулся вперёд меньше чем на 15% от ожидаемого
+	_prog_t += delta
+	if _prog_y == INF:
+		_prog_y = p.y
+	if _prog_t >= 1.5:
+		var moved := _prog_y - p.y
+		var expect := player.forward_speed * _prog_t
+		if moved < expect * 0.15 and not get_tree().paused:
+			print("AUTOPLAY: ANOMALY stuck moved=%.0f expect=%.0f pos=%s t=%.2f" % [moved, expect, p.round(), _t])
+		_prog_y = p.y
+		_prog_t = 0.0

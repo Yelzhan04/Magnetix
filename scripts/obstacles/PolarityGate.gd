@@ -52,7 +52,9 @@ func _tick(_dt: float) -> void:
 		return
 	done = true
 	var at := pl.global_position
-	if pl.pole == pole_at(t):
+	# 2.0: если ворота сменили цвет буквально перед шаром (< 0.12 с), прежний цвет тоже
+	# проходит — игрок не успел бы среагировать, это была бы несправедливая потеря HP.
+	if pl.pole == pole_at(t) or pl.pole == pole_at(maxf(0.0, t - 0.12 * speed_scale)):
 		AudioManager.play("gate_open", -4.0, 1.3)
 		if view:
 			Vfx.shock(Theme3D.to3d(at), Color.WHITE, 1.2, 0.3)

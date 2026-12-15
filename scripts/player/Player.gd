@@ -66,11 +66,22 @@ signal damaged(hp: int, reason: String)
 @export var track_center_x: float = 360.0
 @export var track_half_width: float = 320.0
 
+## 2.0: «прощающий» хитбокс для опасностей — урон, только если опасность зашла в шар глубже
+## этого (px). Визуально шар касается шипа/лазера — а засчитывается лишь явное попадание.
+const HIT_GRACE := 4.0
+## 2.0: касание во время защиты от двойного нажатия не теряется, а выполняется сразу после
+## неё (если прошло не больше этого времени, с).
+const TAP_BUFFER := 0.15
+## 2.0: удар «в лоб» засчитывается, только если шар попал в торец стены, а не задел угол:
+## боковое смещение точки удара от центра шара меньше этой доли радиуса.
+const CRASH_FACE := 0.35
+
 var pole: int = Magnetism.Pole.BLUE
 var alive := true
 var switch_count := 0
 
 var _cooldown := 0.0
+var _queued_tap := -1.0
 var _pulse := 0.0
 var _ring := 1.0
 var _dead := false
@@ -222,8 +233,12 @@ func _input(event: InputEvent) -> void:
 
 ## Переключить полярность. Возвращает false, если сработала защита от двойного нажатия.
 func switch_polarity() -> bool:
-	if not alive or _cooldown > 0.0:
+	if not alive:
 		return false
+	if _cooldown > 0.0:
+		_queued_tap = TAP_BUFFER   # не теряем касание: выполним, как только кончится защита
+		return false
+	_queued_tap = -1.0
 	_cooldown = switch_cooldown
 	var old := pole
 	pole = Magnetism.opposite(pole)
@@ -260,6 +275,10 @@ func _physics_process(delta: float) -> void:
 	if not alive:
 		return
 	_cooldown = maxf(0.0, _cooldown - delta)
+	if _queued_tap >= 0.0:
+		_queued_tap -= delta
+		if _cooldown <= 0.0:
+			switch_polarity()
 
 	var fwd := velocity.dot(forward_dir)
 	var side := velocity - forward_dir * fwd
@@ -285,6 +304,13 @@ func _physics_process(delta: float) -> void:
 		var col := get_slide_collision(i)
 		var n := col.get_normal()
 		var cs := col.get_collider() as MagneticSurface
+		var lat_off := col.get_position() - global_position
+		lat_off -= forward_dir * lat_off.dot(forward_dir)
+		if n.dot(forward_dir) < crash_dot and lat_off.length() > radius * CRASH_FACE:
+			# Задел угол торца, а не попал в него: мягко уводим вбок, без урона
+			_bounce_off_edge(col.get_position())
+			AudioManager.play("land", -8.0, 1.2)
+			break
 		if n.dot(forward_dir) < crash_dot:
 			# Удар «в лоб». О неподвижную стену — проигрыш (его останавливают щит и фаза),
 			# о движущуюся платформу — минус 1 HP. Если шар выжил — отскок вбок от торца.

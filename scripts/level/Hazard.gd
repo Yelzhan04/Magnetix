@@ -25,6 +25,10 @@ func _physics_process(_delta: float) -> void:
 	if has_overlapping_bodies():
 		for b in get_overlapping_bodies():
 			if b is MagnetBall and b.alive:
+				# 2.0: прощающий хитбокс — только явное попадание (если у ловушки есть точная форма)
+				var c := clearance(b.global_position, b.radius)
+				if c != INF and c > -MagnetBall.HIT_GRACE:
+					continue
 				hit = b.take_hit(reason, lethal, global_position) or hit
 				near.touched()
 	var pl := near.player(self)

@@ -30,6 +30,7 @@ func _ready() -> void:
 	await _run("3D-модели предметов: у каждой фигуры есть лицевая грань", _test_models)
 	await _run("качество графики: ступени, ручной выбор, перенос старых настроек", _test_quality)
 	await _run("пул эффектов: узлы переиспользуются, лимит соблюдается", _test_vfx_pool)
+	await _run("управление: быстрое второе касание не теряется", _test_tap_buffer)
 	for f in ["test_save.json", "test_save.bak", "test_save.tmp"]:
 		DirAccess.remove_absolute("user://" + f)
 	print("TESTS: %d passed, %d failed" % [_pass, _fail])
@@ -646,3 +647,24 @@ func _test_vfx_pool(errors: Array[String]) -> void:
 	Vfx.preview_root = null
 	Vfx.preview_theme = null
 	root.queue_free()
+
+
+func _test_tap_buffer(errors: Array[String]) -> void:
+	var ball := (load("res://scenes/player/Player.tscn") as PackedScene).instantiate() as MagnetBall
+	add_child(ball)
+	ball.forward_speed = 0.0
+	var p0 := ball.pole
+	_check(errors, ball.switch_polarity(), "первое касание не сработало")
+	ball.switch_polarity()   # через 0 мс — раньше терялось
+	_check(errors, ball.switch_count == 1, "второе касание выполнилось сразу, а должно после защиты")
+	for i in 12:
+		await get_tree().physics_frame
+	_check(errors, ball.switch_count == 2, "второе касание потерялось (переключений %d)" % ball.switch_count)
+	_check(errors, ball.pole == p0, "полярность после двух касаний не вернулась")
+	# Касание, «опоздавшее» больше чем на буфер, не выполняется само через секунду
+	ball.switch_polarity()
+	ball.switch_polarity()
+	for i in 60:
+		await get_tree().physics_frame
+	_check(errors, ball.switch_count == 4, "буфер касаний: ожидали 4 переключения, а %d" % ball.switch_count)
+	ball.queue_free()

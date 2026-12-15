@@ -113,7 +113,7 @@ func _physics_process(delta: float) -> void:
 	if absf(pl.global_position.y - global_position.y) > reach() + 60.0:
 		return
 	var c := clearance(pl.global_position, pl.radius)
-	if c <= 0.0:
+	if c <= -MagnetBall.HIT_GRACE:
 		near.touched()
 		if pl.take_hit(reason, _lethal_now(pl.global_position), hit_origin(pl.global_position)):
 			_on_hit_player(pl)
