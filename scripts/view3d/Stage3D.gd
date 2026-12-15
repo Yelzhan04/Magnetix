@@ -28,45 +28,56 @@ var high_quality := true
 var floor_mesh: MeshInstance3D
 var floor_mat: ShaderMaterial
 
-## Качество графики (настройка "quality"):
-##   "high" — тени в 2 каскада, настоящие точечные огни, полное разрешение (ПК);
-##   "auto" — ступени AUTO_LEVELS, сами опускаются, если кадры дольше ~21 мс (веб, телефоны);
-##   "low"  — без теней и точечных огней.
-## Вне "high" свечение шара и вспышки рисует сам пол (floor3d), а вместо теней —
-## мягкое пятно под шаром: это бесплатно, а точечный свет в Compatibility — лишний проход
-## отрисовки для каждого освещённого объекта, включая весь пол.
-## density — сколько 3D-пикселей на CSS-пиксель (в браузере HUD рисуется в полном
-## разрешении экрана, до 2x, а 3D — с этой плотностью и растягивается; 2.0 = без растяжения).
-## msaa — сглаживание краёв 3D (0, 2 или 4 выборки).
-## v10: старт (ступень 1) — 3D в полном разрешении со сглаживанием, чтобы картинка не мылилась;
-## слабые телефоны сами опускаются до прежних ступеней. [ДОГАДКА: старт подобран без замеров
-## на телефонах — если на среднем телефоне лагает первые секунды, начинать со ступени 2]
-const AUTO_LEVELS: Array[Dictionary] = [
-	{"density": 2.0, "msaa": 4, "shadows": true, "glow": true},
-	{"density": 2.0, "msaa": 2, "shadows": true, "glow": true},
-	{"density": 1.5, "msaa": 2, "shadows": true, "glow": true},
-	{"density": 1.25, "msaa": 2, "shadows": true, "glow": true},
-	{"density": 1.0, "msaa": 0, "shadows": false, "glow": true},
-	{"density": 0.8, "msaa": 0, "shadows": false, "glow": false},
-	# Последняя ступень (только браузер): интерфейс и картинка в 1x вместо 2x
-	{"density": 0.8, "msaa": 0, "shadows": false, "glow": false, "dpr_cap": 1.0},
+## Качество графики (настройка "quality"): "auto", "high", "medium", "low".
+## MAGNETIXX 2.0: одна таблица ступеней LEVELS (от лучшей к самой лёгкой). Ручной выбор —
+## фиксированная ступень, «авто» сам ходит по таблице по замерам кадров.
+## Замер (фаза 1, 720x1280, программная отрисовка llvmpipe, уровень classic 3):
+##   MSAA 2x ≈ +32% времени кадра, свечение (glow) ≈ +11…35%, карта теней ≈ +9% и ×2 треугольников,
+##   разрешение 3D и фон — заметно меньше. Поэтому ступени снимают их именно в таком порядке.
+## Что меняется между ступенями — ТОЛЬКО вид: препятствия, предметы, подсказки и физика
+## одинаковы на всех ступенях (это проверяют тест и бот на «low»).
+##   density — 3D-пикселей на CSS-пиксель (в браузере экран до 2x; 2.0 = полное разрешение);
+##   msaa — сглаживание краёв 3D; shadows — настоящая карта теней (иначе мягкое пятно под шаром);
+##   glow — свечение; fx — доля частиц эффектов; hq — полный декор мира и фон в полном разрешении;
+##   dpr_cap — только браузер: весь холст (и интерфейс) в 1x вместо 2x.
+const LEVELS: Array[Dictionary] = [
+	{"name": "high", "density": 2.0, "msaa": 4, "shadows": true, "glow": true, "fx": 1.0, "hq": true},
+	{"name": "high", "density": 2.0, "msaa": 2, "shadows": true, "glow": true, "fx": 1.0, "hq": true},
+	{"name": "medium", "density": 1.5, "msaa": 0, "shadows": false, "glow": true, "fx": 0.75, "hq": true},
+	{"name": "medium", "density": 1.25, "msaa": 0, "shadows": false, "glow": true, "fx": 0.7, "hq": true},
+	{"name": "low", "density": 1.0, "msaa": 0, "shadows": false, "glow": false, "fx": 0.45, "hq": false},
+	{"name": "low", "density": 0.8, "msaa": 0, "shadows": false, "glow": false, "fx": 0.4, "hq": false, "dpr_cap": 1.0},
 ]
-## До какой ступени включительно — полный набор декора и эффектов (high_quality).
-const AUTO_HQ_MAX := 3
+## Совместимость со старым кодом и тестами.
+const AUTO_LEVELS := LEVELS
+## Ручной выбор → ступень.
+const PRESET_LEVEL := {"high": 0, "medium": 2, "low": 4}
+## С какой ступени «авто» начинает, пока устройство ещё не измерено:
+## ПК — высокое (1: MSAA 2x), телефон и браузер на телефоне — среднее (2).
+static func default_auto_level() -> int:
+	if OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"):
+		return 2
+	if OS.has_feature("web") and DisplayServer.is_touchscreen_available():
+		return 2
+	return 1
+
 var quality := "high"
 var auto_level := 1
+var level_cfg: Dictionary = LEVELS[1]
 var real_lights := true
 var shadows_on := true
+## Доля частиц эффектов на текущей ступени (Vfx).
+var fx_mult := 1.0
 static var _session_level := -1
 static var _stepped_down := false
 static var _stepped_up := false
 var _adaptive := false
 var _perf_last_us := 0
-var _perf_acc := 0.0
-var _perf_n := 0
+var _win := PackedFloat32Array()
+var _win_ms := 0.0
 var _perf_bad := 0
 var _perf_good := 0
-var _perf_skip := 2.0
+var _perf_skip := 1.5
 var _flash_k := 0.0
 var _flash_tw: Tween
 
@@ -89,40 +100,46 @@ func _exit_tree() -> void:
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 
 
-## Применить качество (в начале уровня и когда «авто» опускает ступень).
+## Применить качество (в начале уровня и когда «авто» меняет ступень).
 func _apply_quality() -> void:
 	var vp := get_viewport()
-	var cap := 2.0
-	if quality == "low":
-		cap = 1.0
-	elif quality != "high":
-		cap = float(AUTO_LEVELS[auto_level].get("dpr_cap", 2.0))
-	_set_web_dpr_cap(cap)
-	var dpr := clampf(DisplayServer.screen_get_scale(), 1.0, cap)
-	var scale := 1.0
-	var msaa := 0
-	match quality:
-		"high":
-			shadows_on = true
-			msaa = 4
-		"low":
-			shadows_on = false
-			scale = clampf(1.0 / dpr, 0.5, 1.0)
-		_:
-			var lv: Dictionary = AUTO_LEVELS[auto_level]
-			shadows_on = lv["shadows"]
-			msaa = int(lv.get("msaa", 0))
-			scale = clampf(float(lv["density"]) / dpr, 0.5, 1.0)
-			# Одна карта теней вместо двух каскадов, покороче — вдвое дешевле
-			light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-			light.directional_shadow_max_distance = 18.0
-			if not lv["glow"]:
-				env.glow_enabled = false
+	var lv: Dictionary = LEVELS[auto_level]
+	level_cfg = lv
+	_set_web_dpr_cap(float(lv.get("dpr_cap", 2.0)))
+	var dpr := clampf(DisplayServer.screen_get_scale(), 1.0, float(lv.get("dpr_cap", 2.0)))
+	var scale := clampf(float(lv["density"]) / dpr, 0.5, 1.0)
+	var msaa := int(lv["msaa"])
+	if OS.has_feature("web"):
+		msaa = mini(msaa, 2)   # WebGL: 4x — лишний расход памяти и пропускной способности
+	shadows_on = bool(lv["shadows"])
+	fx_mult = float(lv["fx"])
+	high_quality = bool(lv["hq"])
+	# Настоящие точечные огни (шар, вспышки) — только «высокое» на ПК: в Compatibility каждый
+	# такой свет — лишний проход отрисовки для каждого освещённого объекта, включая пол.
+	real_lights = auto_level == 0 and quality == "high" and not OS.has_feature("web") and not OS.has_feature("mobile")
+	if ball and ball.light:
+		ball.light.visible = real_lights
+	if quality == "high" and not OS.has_feature("web"):
+		light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		light.directional_shadow_max_distance = 26.0
+	else:
+		# Одна карта теней вместо двух каскадов, покороче — вдвое дешевле
+		light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+		light.directional_shadow_max_distance = 18.0
+	env.glow_enabled = bool(lv["glow"])
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--scale3d="):
 			scale = float(a.trim_prefix("--scale3d="))
 		elif a.begins_with("--msaa="):   # QA: сравнение сглаживания
 			msaa = int(a.trim_prefix("--msaa="))
+		elif a == "--no-glow":   # QA: цена отдельных эффектов
+			env.glow_enabled = false
+		elif a == "--no-shadows":
+			shadows_on = false
+		elif a == "--no-fog":
+			env.fog_enabled = false
+		elif a == "--no-adjust":
+			env.adjustment_enabled = false
 	light.shadow_enabled = shadows_on
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	vp.scaling_3d_scale = scale
@@ -130,30 +147,32 @@ func _apply_quality() -> void:
 	if floor_mat:
 		floor_mat.set_shader_parameter("blob", 0.0 if shadows_on else 0.5)
 	if "--autoplay" in OS.get_cmdline_user_args():
-		print("AUTOPLAY: QUALITY %s level=%d scale=%.2f msaa=%d shadows=%s" % [quality, auto_level, scale, msaa, shadows_on])
+		print("AUTOPLAY: QUALITY %s level=%d scale=%.2f msaa=%d shadows=%s glow=%s" % [quality, auto_level, scale, msaa, shadows_on, env.glow_enabled])
 
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var args := OS.get_cmdline_user_args()
-	quality = str(SaveManager.get_setting("quality", "high"))
-	if quality not in ["high", "auto", "low"]:
-		quality = "auto"
+	quality = str(SaveManager.get_setting("quality", SaveManager.default_quality()))
 	for a in args:
 		if a == "--low":   # QA: замер «экономной» графики
 			quality = "low"
 		elif a.begins_with("--quality="):
 			quality = a.trim_prefix("--quality=")
+	if quality not in ["high", "medium", "low", "auto"]:
+		quality = "auto"
 	if quality == "auto":
-		# Новый запуск игры пробует на ступень выше выученной (устройство могло освободиться)
+		# Старт — с выученной ступени этого устройства (раньше брали на ступень выше —
+		# из-за этого слабый телефон лагал первые секунды каждого запуска).
 		if _session_level < 0:
-			_session_level = clampi(int(SaveManager.get_setting("auto_level", 1)) - 1, 1, AUTO_LEVELS.size() - 1)
+			_session_level = clampi(int(SaveManager.get_setting("auto_level", default_auto_level())), 0, LEVELS.size() - 1)
 		auto_level = _session_level
 		for a in args:
 			if a.begins_with("--auto-level="):
-				auto_level = clampi(int(a.trim_prefix("--auto-level=")), 0, AUTO_LEVELS.size() - 1)
-	high_quality = quality == "high" or (quality == "auto" and auto_level <= AUTO_HQ_MAX)
-	real_lights = quality == "high"
+				auto_level = clampi(int(a.trim_prefix("--auto-level=")), 0, LEVELS.size() - 1)
+	else:
+		auto_level = PRESET_LEVEL[quality]
+	high_quality = bool(LEVELS[auto_level]["hq"])
 	theme = Theme3D.new(TrackStyles.current())
 	world_env.environment = env
 	add_child(world_env)
@@ -347,8 +366,13 @@ func floor_flash(pos: Vector3, color: Color, energy: float, light_range: float, 
 		floor_mat.set_shader_parameter("flash_glow", Color(color, k)), energy * 0.18, 0.0, life)
 
 
-## Авто-качество: окна по 2 с; два медленных окна подряд (> 21 мс на кадр, < ~48 FPS) —
-## ступень ниже. Если 30 с подряд ровные 60 FPS и в этой сессии не опускались — одна ступень выше.
+## Авто-качество (MAGNETIXX 2.0). Кадры собираются в окна по ~1 с; по окну берётся МЕДИАНА
+## (одиночный рывок — загрузка звука, сборка мусора — не опускает графику зря).
+##  • медиана > 45 мс (< 22 FPS) в одном окне — сразу на две ступени вниз;
+##  • медиана > 20.5 мс (< ~49 FPS) два окна подряд — на ступень вниз (> 30 мс — на две);
+##  • 25 окон подряд медиана < 13.5 мс и в этой сессии не опускались — одна ступень вверх.
+## Раньше: окна по 2 с со средним, и кадры дольше 500 мс не считались вовсе — на очень
+## медленном устройстве качество не снижалось никогда (найдено замером web-сборки).
 func _watch_perf() -> void:
 	if player == null or not player.alive or get_tree().paused:
 		_perf_last_us = 0
@@ -358,22 +382,25 @@ func _watch_perf() -> void:
 		var ms := (now - _perf_last_us) / 1000.0
 		if _perf_skip > 0.0:
 			_perf_skip -= ms / 1000.0
-		elif ms < 500.0:   # рывки загрузки и свёрнутая вкладка не считаются
-			_perf_acc += ms
-			_perf_n += 1
-			if _perf_acc >= 2000.0:
-				var avg := _perf_acc / _perf_n
-				_perf_acc = 0.0
-				_perf_n = 0
-				_perf_bad = _perf_bad + 1 if avg > 21.0 else 0
-				_perf_good = _perf_good + 1 if avg < 17.4 else 0
-				if _perf_bad >= 2 and auto_level < AUTO_LEVELS.size() - 1:
-					# Совсем медленно (< ~33 FPS) — сразу через ступень, чтобы слабый телефон
-					# не лагал лишние секунды на верхних ступенях
-					var jump := 2 if avg > 30.0 else 1
-					_set_auto_level(mini(auto_level + jump, AUTO_LEVELS.size() - 1))
+		elif ms < 3000.0:   # свёрнутая вкладка не считается
+			_win.append(ms)
+			_win_ms += ms
+			if _win_ms >= 1000.0 or _win.size() >= 120:
+				var sorted := _win.duplicate()
+				sorted.sort()
+				var med: float = sorted[sorted.size() / 2]
+				_win.clear()
+				_win_ms = 0.0
+				_perf_bad = _perf_bad + 1 if med > 20.5 else 0
+				_perf_good = _perf_good + 1 if med < 13.5 else 0
+				var last := LEVELS.size() - 1
+				if med > 45.0 and auto_level < last:
+					_set_auto_level(mini(auto_level + 2, last))
 					_stepped_down = true
-				elif _perf_good >= 15 and auto_level > 0 and not _stepped_down and not _stepped_up:
+				elif _perf_bad >= 2 and auto_level < last:
+					_set_auto_level(mini(auto_level + (2 if med > 30.0 else 1), last))
+					_stepped_down = true
+				elif _perf_good >= 25 and auto_level > 0 and not _stepped_down and not _stepped_up:
 					_set_auto_level(auto_level - 1)
 					_stepped_up = true
 	_perf_last_us = now
@@ -396,7 +423,9 @@ func _set_auto_level(lv: int) -> void:
 	_session_level = lv
 	_perf_bad = 0
 	_perf_good = 0
-	_perf_skip = 1.0
+	_perf_skip = 0.5
+	_win.clear()
+	_win_ms = 0.0
 	_apply_quality()
 	SaveManager.set_setting("auto_level", lv)
 

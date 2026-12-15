@@ -52,7 +52,7 @@ static func defaults() -> Dictionary:
 		"skins_owned": ["default"],
 		"skin": "default",
 		"style": "classic",
-		"settings": {"music_volume": 0.8, "sfx_volume": 1.0, "vibration": true, "quality": default_quality(), "quality_v": 3},
+		"settings": {"music_volume": 0.8, "sfx_volume": 1.0, "vibration": true, "quality": default_quality(), "quality_v": 4, "fps_overlay": false},
 		"committed_runs": [],
 		"stats": {"runs": 0, "wins": 0, "deaths": 0, "perfect_runs": 0, "best_combo": 0, "near_total": 0, "precise_total": 0},
 		"achievements": {},
@@ -92,6 +92,12 @@ func load_game() -> void:
 		if data["settings"].has("auto_level"):
 			data["settings"]["auto_level"] = 1 if lv <= 1 else lv + 2
 		data["settings"]["quality_v"] = 3
+	# 2.0: новая таблица из 6 ступеней (Stage3D.LEVELS) и режим «среднее»
+	if int(data["settings"].get("quality_v", 1)) < 4:
+		if data["settings"].has("auto_level"):
+			var old := int(data["settings"]["auto_level"])
+			data["settings"]["auto_level"] = [0, 1, 2, 3, 3, 4, 5][clampi(old, 0, 6)]
+		data["settings"]["quality_v"] = 4
 
 
 ## Прочитать и проверить файл. Пустой словарь — файла нет или он повреждён.

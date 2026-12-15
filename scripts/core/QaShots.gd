@@ -15,6 +15,9 @@ func _ready() -> void:
 				_shots.append(float(v))
 		elif a.begins_with("--shot-dir="):
 			_dir = a.trim_prefix("--shot-dir=")
+		elif a == "--qa-settings":   # QA: открыть панель настроек поверх меню
+			get_tree().create_timer(0.8).timeout.connect(func() -> void:
+				get_tree().current_scene.add_child(SettingsPanel.new()))
 		elif a.begins_with("--qa-drag="):
 			var v := a.trim_prefix("--qa-drag=").split(",")
 			_drag = Vector2(float(v[0]), float(v[1]))

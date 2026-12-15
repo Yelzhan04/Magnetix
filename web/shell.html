@@ -754,6 +754,19 @@ GODOT_CONFIG.canvasResizePolicy = 0;
 	}
 	// Холст игры указываем явно (на ПК на странице есть ещё холст QR-кода)
 	GODOT_CONFIG.canvas = canvas;
+	// QA и замер скорости: ?qa=--autoplay%20--style=classic — аргументы для игры (после «--»)
+	try {
+		const sp = new URLSearchParams(location.search);
+		let qa = sp.get('qa');
+		// ?bench=1 — замер скорости на этом устройстве: бот проходит уровень, итог на экране.
+		// Прогресс игрока не трогает (отдельное сохранение). ?bench=1&q=medium — с выбранным качеством.
+		if (sp.get('bench')) {
+			qa = '--autoplay --bench --adaptive --stay --fps --style=' + (sp.get('world') || 'classic') + ' --level-index=' + (parseInt(sp.get('level') || '3', 10) - 1);
+			const q = sp.get('q');
+			if (q && /^(auto|high|medium|low)$/.test(q)) qa += ' --quality=' + q;
+		}
+		if (qa) GODOT_CONFIG.args = (GODOT_CONFIG.args || []).concat(['--'], qa.split(/[ ,]+/).filter(Boolean));
+	} catch (e) {}
 	const engine = new Engine(GODOT_CONFIG);
 	engine.startGame({
 		onProgress: function () {},

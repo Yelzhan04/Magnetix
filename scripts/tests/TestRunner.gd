@@ -28,6 +28,8 @@ func _ready() -> void:
 	await _run("задание дня: одно на день, трасса, награда один раз", _test_daily)
 	await _run("пак графики: SVG из кода игры, без своих рисунков — прежний вид", _test_art)
 	await _run("3D-модели предметов: у каждой фигуры есть лицевая грань", _test_models)
+	await _run("качество графики: ступени, ручной выбор, перенос старых настроек", _test_quality)
+	await _run("пул эффектов: узлы переиспользуются, лимит соблюдается", _test_vfx_pool)
 	for f in ["test_save.json", "test_save.bak", "test_save.tmp"]:
 		DirAccess.remove_absolute("user://" + f)
 	print("TESTS: %d passed, %d failed" % [_pass, _fail])
@@ -589,3 +591,58 @@ func _test_models(e: Array[String]) -> void:
 		_check(e, front >= 3, "у фигуры %s нет лицевой грани" % k)
 	for m in [Models3D.coin_mesh(), Models3D.gem_mesh(0.21, 0.11, 0.27), Models3D.ring_mesh("t_ring", 0.18, 0.13, 0.07, 0.02)]:
 		_check(e, m.get_surface_count() == 1 and m.surface_get_array_len(0) > 60, "3D-модель пустая")
+
+
+# --- 2.0: качество и пул эффектов ---------------------------------------------------------
+
+func _test_quality(errors: Array[String]) -> void:
+	var keys := ["name", "density", "msaa", "shadows", "glow", "fx", "hq"]
+	var prev_cost := INF
+	for i in Stage3D.LEVELS.size():
+		var lv: Dictionary = Stage3D.LEVELS[i]
+		for k in keys:
+			_check(errors, lv.has(k), "ступень %d без ключа %s" % [i, k])
+		# Каждая следующая ступень не тяжелее предыдущей
+		var cost := float(lv["density"]) * float(lv["density"]) * (1.0 + int(lv["msaa"]) * 0.15) \
+				* (1.3 if lv["shadows"] else 1.0) * (1.25 if lv["glow"] else 1.0) / (2.0 if lv.has("dpr_cap") else 1.0)
+		_check(errors, cost <= prev_cost + 0.001, "ступень %d тяжелее предыдущей" % i)
+		prev_cost = cost
+	for q in ["high", "medium", "low"]:
+		var li: int = Stage3D.PRESET_LEVEL[q]
+		_check(errors, Stage3D.LEVELS[li]["name"] == q, "ручной режим %s указывает на ступень %d" % [q, li])
+	var lo: int = Stage3D.default_auto_level()
+	_check(errors, lo >= 0 and lo < Stage3D.LEVELS.size(), "стартовая ступень вне таблицы")
+	# Перенос старых настроек (quality_v 3 → 4)
+	SaveManager.data = SaveManager.defaults()
+	SaveManager.data["settings"]["quality_v"] = 3
+	SaveManager.data["settings"]["auto_level"] = 6
+	SaveManager.save_game()
+	SaveManager.load_game()
+	_check(errors, int(SaveManager.data["settings"]["auto_level"]) == 5, "старая ступень 6 → %s, ждали 5" % SaveManager.data["settings"]["auto_level"])
+	_check(errors, int(SaveManager.data["settings"]["quality_v"]) == 4, "версия настроек качества не 4")
+	_fresh_save()
+
+
+func _test_vfx_pool(errors: Array[String]) -> void:
+	var root := Node3D.new()
+	add_child(root)
+	Vfx.preview_root = root
+	Vfx.preview_theme = Theme3D.new(TrackStyles.current())
+	for i in 60:
+		Vfx.burst(Vector3.ZERO, Color.WHITE, 10, 2.0, 0.05, 0.06)
+		Vfx.shock(Vector3.ZERO, Color.WHITE, 1.0, 0.05)
+	var pool := root.get_node_or_null("VfxPool") as VfxPool
+	_check(errors, pool != null, "пул не создан")
+	if pool:
+		_check(errors, pool.active_count() <= 28, "живых эффектов %d > лимита" % pool.active_count())
+		_check(errors, pool.created <= 30, "создано узлов %d — пул не переиспользует" % pool.created)
+		for i in 10:
+			await get_tree().process_frame
+		await get_tree().create_timer(0.3).timeout
+		_check(errors, pool.active_count() == 0, "эффекты не вернулись в пул: %d" % pool.active_count())
+		var before := pool.created
+		Vfx.burst(Vector3.ZERO, Color.WHITE, 10, 2.0, 0.05, 0.06)
+		_check(errors, pool.created == before, "после возврата снова создан новый узел")
+	Vfx.preview_root = null
+	Vfx.preview_theme = null
+	root.queue_free()

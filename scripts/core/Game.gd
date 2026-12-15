@@ -166,6 +166,9 @@ func _ready() -> void:
 	get_tree().paused = false
 	player.view.appear()
 	_running = true
+	PerfProbe.begin_run()
+	if "--nohud" in OS.get_cmdline_user_args():   # QA: цена интерфейса
+		hud.visible = false
 	Loading.finish()
 	_start_tutorial()
 	GameManager.notify_web_ready()
@@ -632,6 +635,9 @@ func _on_player_died(reason: String) -> void:
 		print("AUTOPLAY: DIED reason=%s pos=%s time=%.2f switches=%d hp_lost=%d progress=%.2f meters=%d" % [
 			reason, player.global_position, _time, player.switch_count, player.health.hp_lost, float(_result["progress"]),
 			int(_result["meters"])])
+		if "--bench" in OS.get_cmdline_user_args():
+			print("PERFX: ", PerfProbe.report_line())
+			PerfProbe.show_bench_result()
 		if _qa_quit:
 			GameManager.quit(1)
 			return
@@ -686,6 +692,10 @@ func _on_finished() -> void:
 			collectibles.orbs, collectibles.crystals, combo.score, combo.max_combo, combo.near_misses,
 			combo.precise_switches, res["stars"], res["committed"]])
 		print("AUTOPLAY: PERF ", _bot.call("perf_line"))
+		if "--perf" in OS.get_cmdline_user_args() or "--bench" in OS.get_cmdline_user_args():
+			print("PERFX: ", PerfProbe.report_line())
+		if "--bench" in OS.get_cmdline_user_args():
+			PerfProbe.show_bench_result()
 		if _qa_quit:
 			GameManager.quit(0)
 			return

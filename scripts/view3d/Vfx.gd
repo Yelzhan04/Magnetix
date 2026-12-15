@@ -1,7 +1,9 @@
 class_name Vfx
 extends RefCounted
 ## Одноразовые 3D-эффекты: всплески частиц, ударные волны, вспышки света, осколки.
-## Всё создаётся в слое эффектов Stage3D и удаляется само.
+## MAGNETIXX 2.0: узлы эффектов берутся из пула (VfxPool в слое эффектов Stage3D) и
+## возвращаются в него, а не создаются и удаляются на каждую монету; одновременно живых
+## эффектов не больше лимита ступени качества (лишние вытесняют самые старые).
 
 ## Слой и тема для эффектов вне игровой сцены (превью скина в магазине).
 static var preview_root: Node3D
@@ -19,7 +21,19 @@ static func _theme() -> Theme3D:
 
 
 static func _quality() -> float:
-	return 1.0 if Stage3D.current == null or Stage3D.current.high_quality else 0.55
+	return 1.0 if Stage3D.current == null else Stage3D.current.fx_mult
+
+
+static func _pool() -> VfxPool:
+	var root := _root()
+	if root == null:
+		return null
+	var p := root.get_node_or_null("VfxPool") as VfxPool
+	if p == null:
+		p = VfxPool.new()
+		p.name = "VfxPool"
+		root.add_child(p)
+	return p
 
 
 static func _free_later(n: Node, t: float) -> void:
@@ -33,7 +47,9 @@ static func burst(pos: Vector3, color: Color, amount: int = 24, speed: float = 3
 	var root := _root()
 	if root == null:
 		return null
-	var p := CPUParticles3D.new()
+	var pool := _pool()
+	var key := "m%d" % mesh.get_instance_id() if mesh else ("q%.3f_%s" % [size, soft])
+	var p := pool.take_particles(key, life + 0.15)
 	p.one_shot = true
 	p.explosiveness = 0.95
 	p.amount = maxi(2, int(amount * _quality()))
@@ -48,25 +64,25 @@ static func burst(pos: Vector3, color: Color, amount: int = 24, speed: float = 3
 	p.damping_max = speed * 0.9
 	p.scale_amount_min = 0.6
 	p.scale_amount_max = 1.3
-	var curve := Curve.new()
-	curve.add_point(Vector2(0, 1))
-	curve.add_point(Vector2(1, 0))
-	p.scale_amount_curve = curve
+	p.scale_amount_curve = VfxPool.fade_curve()
 	p.color = color
-	var ramp := Gradient.new()
-	ramp.set_color(0, Color(1, 1, 1, 1))
-	ramp.set_color(1, Color(1, 1, 1, 0))
-	p.color_ramp = ramp
+	p.color_ramp = VfxPool.fade_ramp()
+	p.angular_velocity_min = 0.0
+	p.angular_velocity_max = 0.0
+	p.particle_flag_rotate_y = false
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINT
+	p.radial_accel_min = 0.0
+	p.radial_accel_max = 0.0
 	if mesh:
 		p.mesh = mesh
+		p.material_override = null
 	else:
 		p.mesh = _theme().quad_mesh(Vector2(size, size))
 		p.material_override = _theme().mat_particle(soft)
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(p)
 	p.global_position = pos
-	p.emitting = true
-	_free_later(p, life + 0.3)
+	p.visible = true
+	p.restart()
 	return p
 
 
@@ -96,21 +112,26 @@ static func shock(pos: Vector3, color: Color, radius: float = 1.4, life: float =
 	if Stage3D.current == null:
 		# В превью скина камера близко: волна в игровом размере вылезает за кадр и обрезается
 		radius *= 0.34
-	var m := MeshInstance3D.new()
+	var m := _pool().take_shock(life + 0.05)
 	m.mesh = _theme().quad_mesh(Vector2(2, 2))
-	var mat := _theme().new_glow(color, 3, strength)
+	var mat := m.material_override as ShaderMaterial
+	if mat == null:
+		mat = _theme().new_glow(color, 3, strength)
+		m.material_override = mat
+	mat.set_shader_parameter("color", color)
+	mat.set_shader_parameter("mode", 3)
 	mat.set_shader_parameter("freq", 3.0)
-	m.material_override = mat
+	mat.set_shader_parameter("strength", strength)
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(m)
 	m.global_position = pos
+	m.visible = true
 	var s0 := 0.1 if not reverse else radius
 	var s1 := radius if not reverse else 0.05
 	m.scale = Vector3(s0, s0, 1)
 	var tw := m.create_tween().set_parallel()
 	tw.tween_property(m, "scale", Vector3(s1, s1, 1), life).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_method(func(v: float) -> void: mat.set_shader_parameter("strength", v), strength, 0.0, life)
-	tw.chain().tween_callback(m.queue_free)
+	m.set_meta("tw", tw)
 
 
 ## Короткая вспышка света.
@@ -142,15 +163,7 @@ static func shards(pos: Vector3, color: Color, amount: int = 14, speed: float = 
 	var mesh: Mesh = th.crystal_mesh(size, size * 1.8) if crystal else th.box_mesh(Vector3(size, size, size))
 	var p := burst(pos, color, amount, speed, 0.9, size, 180.0, Vector3.UP, Vector3(0, 0, -9.0), false, mesh)
 	if p:
-		var m := StandardMaterial3D.new()
-		m.albedo_color = color
-		m.vertex_color_use_as_albedo = true
-		m.emission_enabled = true
-		m.emission = color
-		m.emission_energy_multiplier = 1.2
-		m.metallic = 0.5
-		m.roughness = 0.3
-		p.material_override = m
+		p.material_override = VfxPool.shard_mat(color)
 		p.angular_velocity_min = -400.0
 		p.angular_velocity_max = 400.0
 		p.particle_flag_rotate_y = true
@@ -166,13 +179,7 @@ static func confetti(pos: Vector3, amount: int = 90) -> void:
 		var p := burst(pos + Vector3(randf_range(-1.5, 1.5), 0, 0), cols[i], amount / cols.size(), 7.0, 2.2, 0.1,
 				50.0, Vector3(0, 0.3, 1).normalized(), Vector3(0, 0, -5.0), false, th.box_mesh(Vector3(0.09, 0.05, 0.01)))
 		if p:
-			var m := StandardMaterial3D.new()
-			m.albedo_color = cols[i]
-			m.emission_enabled = true
-			m.emission = cols[i]
-			m.emission_energy_multiplier = 0.8
-			m.cull_mode = BaseMaterial3D.CULL_DISABLED
-			p.material_override = m
+			p.material_override = VfxPool.confetti_mat(cols[i])
 			p.angular_velocity_min = -720.0
 			p.angular_velocity_max = 720.0
 			p.particle_flag_rotate_y = true

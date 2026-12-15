@@ -51,18 +51,33 @@ func _ready() -> void:
 	_quality.custom_minimum_size = Vector2(0, 70)
 	_update_quality()
 	_quality.pressed.connect(func() -> void:
-		var order := ["auto", "high", "low"]
+		var order := ["auto", "high", "medium", "low"]
 		var cur := str(SaveManager.get_setting("quality", SaveManager.default_quality()))
 		var nxt: String = order[(order.find(cur) + 1) % order.size()]
 		SaveManager.set_setting("quality", nxt)
 		if nxt == "auto":
-			SaveManager.set_setting("auto_level", 1)
+			SaveManager.set_setting("auto_level", Stage3D.default_auto_level())
 			Stage3D._session_level = -1
+			Stage3D._stepped_down = false
+			Stage3D._stepped_up = false
 		_update_quality())
 	v.add_child(_quality)
 	var note := UIKit.label("Качество применится с началом уровня", 18, 500, Color(UIKit.st().ui_text, 0.6))
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(note)
+	var fps := CheckButton.new()
+	fps.text = "Счётчик FPS"
+	fps.focus_mode = Control.FOCUS_NONE
+	fps.button_pressed = PerfProbe.overlay_on
+	fps.add_theme_font_override("font", UIKit.st().font(700))
+	fps.add_theme_font_size_override("font_size", 28)
+	fps.add_theme_color_override("font_color", UIKit.st().ui_text)
+	fps.add_theme_color_override("font_pressed_color", UIKit.st().ui_text)
+	fps.add_theme_color_override("font_hover_color", UIKit.st().ui_text)
+	fps.toggled.connect(func(on: bool) -> void:
+		SaveManager.set_setting("fps_overlay", on)
+		PerfProbe.set_overlay(on))
+	v.add_child(fps)
 	var back := UIKit.button("ГОТОВО", 32, true)
 	back.custom_minimum_size = Vector2(0, 84)
 	back.pressed.connect(func() -> void:
@@ -75,8 +90,10 @@ func _update_quality() -> void:
 	match str(SaveManager.get_setting("quality", SaveManager.default_quality())):
 		"high":
 			_quality.text = "Графика: высокая"
+		"medium":
+			_quality.text = "Графика: средняя"
 		"low":
-			_quality.text = "Графика: экономная"
+			_quality.text = "Графика: низкая (для слабых)"
 		_:
 			_quality.text = "Графика: авто (под устройство)"
 

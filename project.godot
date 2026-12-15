@@ -21,6 +21,7 @@ SaveManager="*res://scripts/core/SaveManager.gd"
 GameManager="*res://scripts/core/GameManager.gd"
 AudioManager="*res://scripts/audio/AudioManager.gd"
 Loading="*res://scripts/ui/LevelLoading.gd"
+PerfProbe="*res://scripts/core/PerfProbe.gd"
 
 [display]
 
