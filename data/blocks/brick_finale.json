@@ -1,0 +1,129 @@
+{
+ "_comment": "Фабрика. Финал: конвейер с прессами, грузы, кран и кирпичные стены подряд.",
+ "length": 3100,
+ "walls": [
+  {
+   "side": "L",
+   "type": "blue",
+   "from": 0,
+   "to": 3100
+  },
+  {
+   "side": "R",
+   "type": "red",
+   "from": 0,
+   "to": 3100
+  }
+ ],
+ "objects": [
+  {
+   "type": "conveyor",
+   "side": "L",
+   "pos": [
+    0,
+    450
+   ],
+   "length": 700,
+   "mult": 1.4
+  },
+  {
+   "type": "panel",
+   "side": "L",
+   "pos": [
+    0,
+    450
+   ],
+   "length": 220,
+   "look": "press",
+   "off": 1.4,
+   "warn": 0.6,
+   "on": 0.7
+  },
+  {
+   "type": "panel",
+   "side": "R",
+   "pos": [
+    0,
+    850
+   ],
+   "length": 220,
+   "look": "press",
+   "off": 1.4,
+   "warn": 0.6,
+   "on": 0.7,
+   "phase": 0.8
+  },
+  {
+   "type": "cargo",
+   "pos": [
+    96,
+    1250
+   ]
+  },
+  {
+   "type": "cargo",
+   "pos": [
+    624,
+    1550
+   ]
+  },
+  {
+   "type": "crane",
+   "pos": [
+    360,
+    1950
+   ],
+   "dwell": 1.1,
+   "move": 0.8
+  },
+  {
+   "type": "dwall",
+   "pos": [
+    200,
+    2350
+   ],
+   "width": 300
+  },
+  {
+   "type": "dwall",
+   "pos": [
+    520,
+    2700
+   ],
+   "width": 300
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    656,
+    1150
+   ],
+   "to": [
+    656,
+    1350
+   ],
+   "count": 3
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    656,
+    2250
+   ],
+   "to": [
+    656,
+    2450
+   ],
+   "count": 3
+  },
+  {
+   "type": "crystal",
+   "pos": [
+    64,
+    2950
+   ]
+  }
+ ]
+}

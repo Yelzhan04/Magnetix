@@ -1,0 +1,57 @@
+{
+ "version": 2,
+ "level_id": "popart_12",
+ "title": "Суперфинал",
+ "style": "popart",
+ "player": {
+  "start": [
+   360,
+   0
+  ],
+  "forward": [
+   0,
+   -1
+  ],
+  "speed": 395,
+  "starting_polarity": "N"
+ },
+ "blocks": [
+  {
+   "block": "start_runway"
+  },
+  {
+   "block": "popart_finale"
+  },
+  {
+   "block": "safe_zone",
+   "params": {
+    "bonus": "health"
+   }
+  },
+  {
+   "block": "gate_rush"
+  },
+  {
+   "block": "platform_party",
+   "mirror": true
+  },
+  {
+   "block": "event_zone",
+   "events": [
+    {
+     "type": "coin_rush",
+     "from": 150,
+     "to": 1850
+    }
+   ]
+  },
+  {
+   "block": "tnt_zigzag"
+  },
+  {
+   "block": "orb_gate",
+   "swap": true
+  }
+ ],
+ "events": []
+}

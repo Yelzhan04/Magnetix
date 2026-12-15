@@ -1,0 +1,50 @@
+{
+ "version": 2,
+ "level_id": "brick_08",
+ "title": "Крановщик",
+ "style": "brick",
+ "player": {
+  "start": [
+   360,
+   0
+  ],
+  "forward": [
+   0,
+   -1
+  ],
+  "speed": 370,
+  "starting_polarity": "N"
+ },
+ "blocks": [
+  {
+   "block": "start_runway"
+  },
+  {
+   "block": "crane_wall"
+  },
+  {
+   "block": "crane_yard"
+  },
+  {
+   "block": "event_zone",
+   "events": [
+    {
+     "type": "factory_overload",
+     "from": 150,
+     "to": 1850
+    }
+   ]
+  },
+  {
+   "block": "crane_wall",
+   "mirror": true
+  },
+  {
+   "block": "conveyor_line"
+  },
+  {
+   "block": "orb_gate"
+  }
+ ],
+ "events": []
+}

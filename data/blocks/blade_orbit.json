@@ -1,0 +1,106 @@
+{
+ "_comment": "Sci-Fi. Орбита лезвий: невесомость и вращающиеся лезвия в центре трассы. Держись у стен, переключайся заранее — шар плывёт медленно.",
+ "length": 1800,
+ "walls": [
+  {
+   "side": "L",
+   "type": "blue",
+   "from": 0,
+   "to": 1800
+  },
+  {
+   "side": "R",
+   "type": "red",
+   "from": 0,
+   "to": 1800
+  }
+ ],
+ "objects": [
+  {
+   "type": "gravity",
+   "pos": [
+    360,
+    100
+   ],
+   "length": 1500,
+   "mode": "zero",
+   "magnet": 0.35
+  },
+  {
+   "type": "blades",
+   "pos": [
+    360,
+    450
+   ],
+   "radius": 110,
+   "blades": 2,
+   "speed": 2.0
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    64,
+    350
+   ],
+   "to": [
+    64,
+    550
+   ],
+   "count": 3
+  },
+  {
+   "type": "blades",
+   "pos": [
+    360,
+    900
+   ],
+   "radius": 110,
+   "blades": 3,
+   "speed": 2.4,
+   "dir": -1
+  },
+  {
+   "type": "spikes",
+   "pos": [
+    40,
+    1100
+   ],
+   "size": [
+    200,
+    34
+   ],
+   "rotation": 90
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    656,
+    1000
+   ],
+   "to": [
+    656,
+    1200
+   ],
+   "count": 4
+  },
+  {
+   "type": "blades",
+   "pos": [
+    360,
+    1350
+   ],
+   "radius": 110,
+   "blades": 2,
+   "speed": 2.2
+  },
+  {
+   "type": "crystal",
+   "pos": [
+    656,
+    1650
+   ]
+  }
+ ]
+}

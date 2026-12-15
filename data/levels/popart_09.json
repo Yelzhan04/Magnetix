@@ -1,0 +1,46 @@
+{
+ "version": 2,
+ "level_id": "popart_09",
+ "title": "Вечеринка",
+ "style": "popart",
+ "player": {
+  "start": [
+   360,
+   0
+  ],
+  "forward": [
+   0,
+   -1
+  ],
+  "speed": 375,
+  "starting_polarity": "N"
+ },
+ "blocks": [
+  {
+   "block": "start_runway"
+  },
+  {
+   "block": "platform_party"
+  },
+  {
+   "block": "safe_zone",
+   "params": {
+    "bonus": "health"
+   }
+  },
+  {
+   "block": "moving_platforms"
+  },
+  {
+   "block": "gate_rush"
+  },
+  {
+   "block": "platform_party",
+   "mirror": true
+  },
+  {
+   "block": "orb_gate"
+  }
+ ],
+ "events": []
+}

@@ -1,0 +1,100 @@
+{
+ "_comment": "Фабрика. Пресс-конвейер: конвейеры на обеих стенах по очереди, прессы бьют в такт.",
+ "length": 1900,
+ "walls": [
+  {
+   "side": "L",
+   "type": "blue",
+   "from": 0,
+   "to": 1900
+  },
+  {
+   "side": "R",
+   "type": "red",
+   "from": 0,
+   "to": 1900
+  }
+ ],
+ "objects": [
+  {
+   "type": "conveyor",
+   "side": "L",
+   "pos": [
+    0,
+    500
+   ],
+   "length": 600,
+   "mult": 1.35
+  },
+  {
+   "type": "panel",
+   "side": "R",
+   "pos": [
+    0,
+    500
+   ],
+   "length": 260,
+   "look": "press",
+   "off": 1.4,
+   "warn": 0.6,
+   "on": 0.6
+  },
+  {
+   "type": "conveyor",
+   "side": "R",
+   "pos": [
+    0,
+    1200
+   ],
+   "length": 600,
+   "mult": 1.35
+  },
+  {
+   "type": "panel",
+   "side": "L",
+   "pos": [
+    0,
+    1200
+   ],
+   "length": 260,
+   "look": "press",
+   "off": 1.4,
+   "warn": 0.6,
+   "on": 0.6,
+   "phase": 0.7
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    64,
+    300
+   ],
+   "to": [
+    64,
+    700
+   ],
+   "count": 5
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    656,
+    1000
+   ],
+   "to": [
+    656,
+    1400
+   ],
+   "count": 5
+  },
+  {
+   "type": "orb",
+   "pos": [
+    360,
+    1750
+   ]
+  }
+ ]
+}

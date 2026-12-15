@@ -217,31 +217,73 @@ var _intro: MechanicIntro
 func _on_mech_seen(kind: String, text: String, c: Color, node: Node2D) -> void:
 	if not MechanicIntro.wanted(kind):
 		return
-	var ref: WeakRef = weakref(node) if node != null else null
-	while (is_instance_valid(_tut) and _tut.talking()) or (is_instance_valid(_intro) and _intro.talking()):
-		await get_tree().create_timer(0.25, false).timeout
-	if not MechanicIntro.wanted(kind) or not _running or not player.alive or get_tree().paused:
-		return
-	var tgt: Node2D = null
-	if ref != null:
-		tgt = ref.get_ref() as Node2D
-		if tgt == null or not tgt.is_inside_tree():
-			return
-	# Объект уже рядом или позади — показываем короткую плашку, без замедления
-	if tgt and player.global_position.y - tgt.global_position.y < MechanicIntro.CLOSE_PX + 80.0:
-		MechanicIntro.mark_seen(kind)
-		hud.tip(text, c)
-		return
-	var mi := MechanicIntro.new()
-	mi.game = self
-	mi.player = player
-	mi.stage = stage
-	mi.target = tgt
-	mi.kind = kind
-	mi.text = text
-	mi.color = c
-	add_child(mi)
-	_intro = mi
+	if _autoplay:
+		print("QA: MECH-Q %s t=%.2f run=%s y=%d ny=%d" % [kind, Time.get_ticks_msec() / 1000.0, _running, player.global_position.y, node.global_position.y if node else 0])
+	_mech_q.append({"kind": kind, "text": text, "c": c, "ref": weakref(node) if node != null else null})
+	if not _mech_pumping:
+		_mech_pump()
+
+
+## Очередь знакомств с механиками: по одной карточке, первой — ближайший объект впереди.
+var _mech_q: Array[Dictionary] = []
+var _mech_pumping := false
+
+
+func _mech_pump() -> void:
+	_mech_pumping = true
+	while not _mech_q.is_empty():
+		# Ждём, пока говорит обучение или другая карточка, и пока не начался забег (отсчёт на старте)
+		var waited := 0.0
+		while (is_instance_valid(_tut) and _tut.talking()) or (is_instance_valid(_intro) and _intro.talking()) \
+				or (not _running and waited < 6.0):
+			await get_tree().create_timer(0.25, false).timeout
+			waited += 0.25
+		if not _running or not player.alive:
+			break
+		# Ближайший впереди объект; без объекта (зоны без узла) — по порядку
+		var best := 0
+		var best_d := INF
+		for i in _mech_q.size():
+			var r: WeakRef = _mech_q[i]["ref"]
+			var n: Node2D = r.get_ref() as Node2D if r else null
+			var d := player.global_position.y - n.global_position.y if n and n.is_inside_tree() else 0.0
+			if d < best_d:
+				best_d = d
+				best = i
+		var it: Dictionary = _mech_q.pop_at(best)
+		var kind: String = it["kind"]
+		if not MechanicIntro.wanted(kind):
+			continue
+		var ref: WeakRef = it["ref"]
+		var tgt: Node2D = null
+		if ref != null:
+			tgt = ref.get_ref() as Node2D
+			if tgt == null or not tgt.is_inside_tree():
+				continue
+		var dist := player.global_position.y - tgt.global_position.y if tgt else INF
+		# Объект уже позади — не объясняем (покажем при следующей встрече)
+		if dist < -40.0:
+			if _autoplay:
+				print("QA: INTRO-SKIP %s (позади)" % kind)
+			continue
+		# Объект уже рядом — короткая плашка, без замедления
+		if dist < MechanicIntro.CLOSE_PX + 80.0:
+			MechanicIntro.mark_seen(kind)
+			hud.tip(it["text"], it["c"])
+			if _autoplay:
+				print("QA: INTRO-TIP %s dist=%d" % [kind, dist])
+			continue
+		var mi := MechanicIntro.new()
+		mi.game = self
+		mi.player = player
+		mi.stage = stage
+		mi.target = tgt
+		mi.kind = kind
+		mi.text = it["text"]
+		mi.color = it["c"]
+		add_child(mi)
+		_intro = mi
+	_mech_pumping = false
 
 
 ## Подсказка мира при первой встрече (старый вариант, сейчас не подключён). Пока обучение говорит, она ждёт (показывается последняя).

@@ -88,6 +88,41 @@
         "id": "scifi_05",
         "file": "scifi_05.json",
         "title": "Гравитационный коллапс"
+      },
+      {
+        "id": "scifi_06",
+        "file": "scifi_06.json",
+        "title": "Звёздный слалом"
+      },
+      {
+        "id": "scifi_07",
+        "file": "scifi_07.json",
+        "title": "Квантовый лабиринт"
+      },
+      {
+        "id": "scifi_08",
+        "file": "scifi_08.json",
+        "title": "Обратная сторона"
+      },
+      {
+        "id": "scifi_09",
+        "file": "scifi_09.json",
+        "title": "Орбита"
+      },
+      {
+        "id": "scifi_10",
+        "file": "scifi_10.json",
+        "title": "Чёрная дыра"
+      },
+      {
+        "id": "scifi_11",
+        "file": "scifi_11.json",
+        "title": "Сверхновая"
+      },
+      {
+        "id": "scifi_12",
+        "file": "scifi_12.json",
+        "title": "Край галактики"
       }
     ],
     "popart": [
@@ -115,6 +150,41 @@
         "id": "popart_05",
         "file": "popart_05.json",
         "title": "Финал комикса"
+      },
+      {
+        "id": "popart_06",
+        "file": "popart_06.json",
+        "title": "TNT-зигзаг"
+      },
+      {
+        "id": "popart_07",
+        "file": "popart_07.json",
+        "title": "Цветные ворота"
+      },
+      {
+        "id": "popart_08",
+        "file": "popart_08.json",
+        "title": "Батутное комбо"
+      },
+      {
+        "id": "popart_09",
+        "file": "popart_09.json",
+        "title": "Вечеринка"
+      },
+      {
+        "id": "popart_10",
+        "file": "popart_10.json",
+        "title": "Ба-бах!"
+      },
+      {
+        "id": "popart_11",
+        "file": "popart_11.json",
+        "title": "Последний выпуск"
+      },
+      {
+        "id": "popart_12",
+        "file": "popart_12.json",
+        "title": "Суперфинал"
       }
     ],
     "artdeco": [
@@ -142,6 +212,41 @@
         "id": "artdeco_05",
         "file": "artdeco_05.json",
         "title": "Полночь"
+      },
+      {
+        "id": "artdeco_06",
+        "file": "artdeco_06.json",
+        "title": "Дуэт"
+      },
+      {
+        "id": "artdeco_07",
+        "file": "artdeco_07.json",
+        "title": "Часовщик"
+      },
+      {
+        "id": "artdeco_08",
+        "file": "artdeco_08.json",
+        "title": "Замедленный бал"
+      },
+      {
+        "id": "artdeco_09",
+        "file": "artdeco_09.json",
+        "title": "Ритм города"
+      },
+      {
+        "id": "artdeco_10",
+        "file": "artdeco_10.json",
+        "title": "Золотой час"
+      },
+      {
+        "id": "artdeco_11",
+        "file": "artdeco_11.json",
+        "title": "Бальный зал"
+      },
+      {
+        "id": "artdeco_12",
+        "file": "artdeco_12.json",
+        "title": "Последний вальс"
       }
     ],
     "brick": [
@@ -169,6 +274,41 @@
         "id": "brick_05",
         "file": "brick_05.json",
         "title": "Аврал"
+      },
+      {
+        "id": "brick_06",
+        "file": "brick_06.json",
+        "title": "Пресс-линия"
+      },
+      {
+        "id": "brick_07",
+        "file": "brick_07.json",
+        "title": "Грузопоток"
+      },
+      {
+        "id": "brick_08",
+        "file": "brick_08.json",
+        "title": "Крановщик"
+      },
+      {
+        "id": "brick_09",
+        "file": "brick_09.json",
+        "title": "Снос"
+      },
+      {
+        "id": "brick_10",
+        "file": "brick_10.json",
+        "title": "Сверхурочные"
+      },
+      {
+        "id": "brick_11",
+        "file": "brick_11.json",
+        "title": "Главный цех"
+      },
+      {
+        "id": "brick_12",
+        "file": "brick_12.json",
+        "title": "Конец смены"
       }
     ]
   }

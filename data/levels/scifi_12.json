@@ -1,0 +1,57 @@
+{
+ "version": 2,
+ "level_id": "scifi_12",
+ "title": "Край галактики",
+ "style": "scifi",
+ "player": {
+  "start": [
+   360,
+   0
+  ],
+  "forward": [
+   0,
+   -1
+  ],
+  "speed": 395,
+  "starting_polarity": "N"
+ },
+ "blocks": [
+  {
+   "block": "start_runway"
+  },
+  {
+   "block": "scifi_finale"
+  },
+  {
+   "block": "safe_zone",
+   "params": {
+    "bonus": "health"
+   }
+  },
+  {
+   "block": "gravity_mixed"
+  },
+  {
+   "block": "invert_field",
+   "mirror": true
+  },
+  {
+   "block": "event_zone",
+   "events": [
+    {
+     "type": "magnetic_chaos",
+     "from": 150,
+     "to": 1850
+    }
+   ]
+  },
+  {
+   "block": "blade_orbit"
+  },
+  {
+   "block": "orb_gate",
+   "swap": true
+  }
+ ],
+ "events": []
+}

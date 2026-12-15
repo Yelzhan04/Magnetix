@@ -1,0 +1,92 @@
+{
+ "_comment": "Ар-деко. Часовой механизм: шестерни и часовые ловушки по очереди с разных стен.",
+ "length": 1900,
+ "walls": [
+  {
+   "side": "L",
+   "type": "blue",
+   "from": 0,
+   "to": 1900
+  },
+  {
+   "side": "R",
+   "type": "red",
+   "from": 0,
+   "to": 1900
+  }
+ ],
+ "objects": [
+  {
+   "type": "gear",
+   "side": "L",
+   "pos": [
+    0,
+    400
+   ],
+   "off": 1.3,
+   "warn": 0.6,
+   "on": 1.1
+  },
+  {
+   "type": "panel",
+   "side": "R",
+   "pos": [
+    0,
+    750
+   ],
+   "length": 320,
+   "look": "clock",
+   "off": 1.3,
+   "warn": 0.6,
+   "on": 0.9,
+   "phase": 0.9
+  },
+  {
+   "type": "gear",
+   "side": "L",
+   "pos": [
+    0,
+    1100
+   ],
+   "off": 1.3,
+   "warn": 0.6,
+   "on": 1.1,
+   "phase": 0.4
+  },
+  {
+   "type": "panel",
+   "side": "R",
+   "pos": [
+    0,
+    1450
+   ],
+   "length": 320,
+   "look": "clock",
+   "off": 1.3,
+   "warn": 0.6,
+   "on": 0.9,
+   "phase": 1.5
+  },
+  {
+   "type": "coins",
+   "shape": "zigzag",
+   "from": [
+    90,
+    250
+   ],
+   "to": [
+    630,
+    1650
+   ],
+   "count": 10,
+   "waves": 1.5
+  },
+  {
+   "type": "crystal",
+   "pos": [
+    360,
+    1820
+   ]
+  }
+ ]
+}

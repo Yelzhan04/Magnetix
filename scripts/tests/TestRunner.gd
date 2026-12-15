@@ -419,7 +419,8 @@ func _test_unlock(e: Array[String]) -> void:
 	SaveManager.commit_run("unlock-1", GameManager.level_info("scifi", 0)["id"], {"stars": 1, "coins": 0})
 	_check(e, GameManager.is_unlocked("scifi", 1), "второй уровень не открылся после первого")
 	_check(e, RunModes.daily_unlocked(), "задание дня не открылось после первого уровня Sci-Fi")
-	_check(e, GameManager.levels_of("scifi").size() == 5, "в мире не 5 уровней")
+	for w in ["classic", "scifi", "popart", "artdeco", "brick"]:
+		_check(e, GameManager.levels_of(w).size() == 12, "в мире %s не 12 уровней" % w)
 	_check(e, GameManager.style_stars("scifi") == Vector2i(1, GameManager.levels_of("scifi").size() * 3), "звёзды трассы посчитаны неверно")
 
 

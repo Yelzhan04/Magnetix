@@ -1,0 +1,140 @@
+{
+ "_comment": "Поп-арт. Финал: ящики, TNT-связка, ворота, батут и шипы подряд.",
+ "length": 3000,
+ "walls": [
+  {
+   "side": "L",
+   "type": "blue",
+   "from": 0,
+   "to": 3000
+  },
+  {
+   "side": "R",
+   "type": "red",
+   "from": 0,
+   "to": 3000
+  }
+ ],
+ "objects": [
+  {
+   "type": "box",
+   "pos": [
+    64,
+    300
+   ]
+  },
+  {
+   "type": "box",
+   "pos": [
+    656,
+    450
+   ]
+  },
+  {
+   "type": "tnt",
+   "pos": [
+    64,
+    700
+   ]
+  },
+  {
+   "type": "tnt",
+   "pos": [
+    64,
+    840
+   ]
+  },
+  {
+   "type": "tnt",
+   "pos": [
+    64,
+    980
+   ]
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    656,
+    700
+   ],
+   "to": [
+    656,
+    1000
+   ],
+   "count": 4
+  },
+  {
+   "type": "pgate",
+   "pos": [
+    360,
+    1300
+   ],
+   "pole": "blue"
+  },
+  {
+   "type": "bounce",
+   "side": "L",
+   "pos": [
+    0,
+    1600
+   ],
+   "length": 180
+  },
+  {
+   "type": "spikes",
+   "pos": [
+    680,
+    1950
+   ],
+   "size": [
+    220,
+    34
+   ],
+   "rotation": -90
+  },
+  {
+   "type": "pgate",
+   "pos": [
+    360,
+    2300
+   ],
+   "pole": "red",
+   "cycle": 2.6
+  },
+  {
+   "type": "tnt",
+   "pos": [
+    656,
+    2550
+   ]
+  },
+  {
+   "type": "tnt",
+   "pos": [
+    656,
+    2690
+   ]
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    64,
+    2500
+   ],
+   "to": [
+    64,
+    2800
+   ],
+   "count": 4
+  },
+  {
+   "type": "crystal",
+   "pos": [
+    360,
+    2920
+   ]
+  }
+ ]
+}

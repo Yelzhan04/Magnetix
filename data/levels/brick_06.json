@@ -1,0 +1,43 @@
+{
+ "version": 2,
+ "level_id": "brick_06",
+ "title": "Пресс-линия",
+ "style": "brick",
+ "player": {
+  "start": [
+   360,
+   0
+  ],
+  "forward": [
+   0,
+   -1
+  ],
+  "speed": 360,
+  "starting_polarity": "N"
+ },
+ "blocks": [
+  {
+   "block": "start_runway"
+  },
+  {
+   "block": "press_conveyor"
+  },
+  {
+   "block": "coin_arc_bonus",
+   "params": {
+    "bonus": "shield"
+   }
+  },
+  {
+   "block": "press_line"
+  },
+  {
+   "block": "press_conveyor",
+   "mirror": true
+  },
+  {
+   "block": "orb_gate"
+  }
+ ],
+ "events": []
+}

@@ -1,0 +1,148 @@
+{
+ "_comment": "Sci-Fi. Финал: гравитационный слалом, портал над лезвиями и невесомость с шипами.",
+ "length": 3000,
+ "walls": [
+  {
+   "side": "L",
+   "type": "blue",
+   "from": 0,
+   "to": 3000
+  },
+  {
+   "side": "R",
+   "type": "red",
+   "from": 0,
+   "to": 3000
+  }
+ ],
+ "objects": [
+  {
+   "type": "gravity",
+   "pos": [
+    360,
+    100
+   ],
+   "length": 1100,
+   "modes": [
+    "left",
+    "right"
+   ],
+   "period": 2.8,
+   "warn": 1.0,
+   "force": 2200
+  },
+  {
+   "type": "spikes",
+   "pos": [
+    40,
+    450
+   ],
+   "size": [
+    200,
+    34
+   ],
+   "rotation": 90
+  },
+  {
+   "type": "spikes",
+   "pos": [
+    680,
+    900
+   ],
+   "size": [
+    200,
+    34
+   ],
+   "rotation": -90
+  },
+  {
+   "type": "coins",
+   "shape": "zigzag",
+   "from": [
+    90,
+    300
+   ],
+   "to": [
+    630,
+    1100
+   ],
+   "count": 8,
+   "waves": 1.0
+  },
+  {
+   "type": "portal",
+   "pos": [
+    64,
+    1350
+   ],
+   "to": [
+    656,
+    1750
+   ]
+  },
+  {
+   "type": "blades",
+   "pos": [
+    360,
+    1550
+   ],
+   "radius": 140,
+   "blades": 2,
+   "speed": 2.2
+  },
+  {
+   "type": "gravity",
+   "pos": [
+    360,
+    1900
+   ],
+   "length": 900,
+   "mode": "zero",
+   "magnet": 0.35
+  },
+  {
+   "type": "spikes",
+   "pos": [
+    680,
+    2150
+   ],
+   "size": [
+    200,
+    34
+   ],
+   "rotation": -90
+  },
+  {
+   "type": "spikes",
+   "pos": [
+    40,
+    2550
+   ],
+   "size": [
+    200,
+    34
+   ],
+   "rotation": 90
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    360,
+    2000
+   ],
+   "to": [
+    360,
+    2700
+   ],
+   "count": 6
+  },
+  {
+   "type": "crystal",
+   "pos": [
+    360,
+    2900
+   ]
+  }
+ ]
+}

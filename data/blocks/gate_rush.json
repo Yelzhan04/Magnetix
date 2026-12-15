@@ -1,0 +1,86 @@
+{
+ "_comment": "Поп-арт. Ворота подряд: синие, красные, синие — переключайся между ними; последние меняют цвет.",
+ "length": 1800,
+ "walls": [
+  {
+   "side": "L",
+   "type": "blue",
+   "from": 0,
+   "to": 1800
+  },
+  {
+   "side": "R",
+   "type": "red",
+   "from": 0,
+   "to": 1800
+  }
+ ],
+ "objects": [
+  {
+   "type": "pgate",
+   "pos": [
+    360,
+    350
+   ],
+   "pole": "blue"
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    656,
+    480
+   ],
+   "to": [
+    656,
+    620
+   ],
+   "count": 3
+  },
+  {
+   "type": "pgate",
+   "pos": [
+    360,
+    750
+   ],
+   "pole": "red"
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    64,
+    880
+   ],
+   "to": [
+    64,
+    1020
+   ],
+   "count": 3
+  },
+  {
+   "type": "pgate",
+   "pos": [
+    360,
+    1150
+   ],
+   "pole": "blue"
+  },
+  {
+   "type": "pgate",
+   "pos": [
+    360,
+    1550
+   ],
+   "pole": "red",
+   "cycle": 2.4
+  },
+  {
+   "type": "orb",
+   "pos": [
+    360,
+    1720
+   ]
+  }
+ ]
+}

@@ -1,0 +1,53 @@
+{
+ "version": 2,
+ "level_id": "scifi_08",
+ "title": "Обратная сторона",
+ "style": "scifi",
+ "player": {
+  "start": [
+   360,
+   0
+  ],
+  "forward": [
+   0,
+   -1
+  ],
+  "speed": 370,
+  "starting_polarity": "N"
+ },
+ "blocks": [
+  {
+   "block": "start_runway"
+  },
+  {
+   "block": "invert_field"
+  },
+  {
+   "block": "coin_arc_bonus",
+   "params": {
+    "bonus": "magnet"
+   }
+  },
+  {
+   "block": "gravity_drift"
+  },
+  {
+   "block": "invert_field",
+   "mirror": true
+  },
+  {
+   "block": "event_zone",
+   "events": [
+    {
+     "type": "magnetic_chaos",
+     "from": 150,
+     "to": 1850
+    }
+   ]
+  },
+  {
+   "block": "orb_gate"
+  }
+ ],
+ "events": []
+}

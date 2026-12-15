@@ -1,0 +1,46 @@
+{
+ "version": 2,
+ "level_id": "artdeco_09",
+ "title": "Ритм города",
+ "style": "artdeco",
+ "player": {
+  "start": [
+   360,
+   0
+  ],
+  "forward": [
+   0,
+   -1
+  ],
+  "speed": 375,
+  "starting_polarity": "N"
+ },
+ "blocks": [
+  {
+   "block": "start_runway"
+  },
+  {
+   "block": "rhythm_pendulum"
+  },
+  {
+   "block": "safe_zone",
+   "params": {
+    "bonus": "health"
+   }
+  },
+  {
+   "block": "rhythm_gates"
+  },
+  {
+   "block": "rhythm_pendulum",
+   "mirror": true
+  },
+  {
+   "block": "gear_clock"
+  },
+  {
+   "block": "orb_gate"
+  }
+ ],
+ "events": []
+}

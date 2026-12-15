@@ -1,0 +1,100 @@
+{
+ "_comment": "Поп-арт. Вечеринка платформ: цветные платформы ездят поперёк трассы, вдоль стен ездящие шипы.",
+ "length": 1900,
+ "walls": [
+  {
+   "side": "L",
+   "type": "blue",
+   "from": 0,
+   "to": 1900
+  },
+  {
+   "side": "R",
+   "type": "red",
+   "from": 0,
+   "to": 1900
+  }
+ ],
+ "objects": [
+  {
+   "type": "platform",
+   "pos": [
+    230,
+    450
+   ],
+   "size": [
+    40,
+    360
+   ],
+   "pole": "blue",
+   "axis": "x",
+   "amp": 70,
+   "period": 3.0
+  },
+  {
+   "type": "spikes",
+   "pos": [
+    680,
+    800
+   ],
+   "size": [
+    170,
+    34
+   ],
+   "rotation": -90,
+   "slide": 180,
+   "period": 2.6
+  },
+  {
+   "type": "platform",
+   "pos": [
+    490,
+    1150
+   ],
+   "size": [
+    40,
+    360
+   ],
+   "pole": "red",
+   "axis": "x",
+   "amp": 70,
+   "period": 3.0,
+   "phase": 0.6
+  },
+  {
+   "type": "spikes",
+   "pos": [
+    40,
+    1500
+   ],
+   "size": [
+    170,
+    34
+   ],
+   "rotation": 90,
+   "slide": 180,
+   "period": 2.6,
+   "phase": 0.8
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    360,
+    300
+   ],
+   "to": [
+    360,
+    1700
+   ],
+   "count": 10
+  },
+  {
+   "type": "orb",
+   "pos": [
+    656,
+    1800
+   ]
+  }
+ ]
+}

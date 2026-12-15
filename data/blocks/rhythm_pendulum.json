@@ -1,0 +1,93 @@
+{
+ "_comment": "Ар-деко. Ритм и маятник: ритм-ворота, маятник, снова ворота — держи такт.",
+ "length": 1900,
+ "walls": [
+  {
+   "side": "L",
+   "type": "blue",
+   "from": 0,
+   "to": 1900
+  },
+  {
+   "side": "R",
+   "type": "red",
+   "from": 0,
+   "to": 1900
+  }
+ ],
+ "objects": [
+  {
+   "type": "mgate",
+   "pos": [
+    360,
+    350
+   ],
+   "period": 2.4,
+   "closed": 0.9,
+   "warn": 0.5
+  },
+  {
+   "type": "pendulum",
+   "pos": [
+    360,
+    800
+   ],
+   "length": 420,
+   "amp": 50,
+   "period": 2.3
+  },
+  {
+   "type": "mgate",
+   "pos": [
+    360,
+    1250
+   ],
+   "period": 2.4,
+   "closed": 0.9,
+   "warn": 0.5,
+   "phase": 1.0
+  },
+  {
+   "type": "gear",
+   "side": "R",
+   "pos": [
+    0,
+    1600
+   ],
+   "static": true
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    64,
+    1500
+   ],
+   "to": [
+    64,
+    1700
+   ],
+   "count": 3
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    360,
+    450
+   ],
+   "to": [
+    360,
+    600
+   ],
+   "count": 3
+  },
+  {
+   "type": "crystal",
+   "pos": [
+    64,
+    1820
+   ]
+  }
+ ]
+}

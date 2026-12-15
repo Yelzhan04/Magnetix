@@ -1,0 +1,43 @@
+{
+ "version": 2,
+ "level_id": "artdeco_06",
+ "title": "Дуэт",
+ "style": "artdeco",
+ "player": {
+  "start": [
+   360,
+   0
+  ],
+  "forward": [
+   0,
+   -1
+  ],
+  "speed": 360,
+  "starting_polarity": "N"
+ },
+ "blocks": [
+  {
+   "block": "start_runway"
+  },
+  {
+   "block": "pendulum_duo"
+  },
+  {
+   "block": "coin_arc_bonus",
+   "params": {
+    "bonus": "shield"
+   }
+  },
+  {
+   "block": "rhythm_gates"
+  },
+  {
+   "block": "pendulum_duo",
+   "mirror": true
+  },
+  {
+   "block": "orb_gate"
+  }
+ ],
+ "events": []
+}

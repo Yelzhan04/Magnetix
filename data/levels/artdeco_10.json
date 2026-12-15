@@ -1,0 +1,56 @@
+{
+ "version": 2,
+ "level_id": "artdeco_10",
+ "title": "Золотой час",
+ "style": "artdeco",
+ "player": {
+  "start": [
+   360,
+   0
+  ],
+  "forward": [
+   0,
+   -1
+  ],
+  "speed": 380,
+  "starting_polarity": "N"
+ },
+ "blocks": [
+  {
+   "block": "start_runway"
+  },
+  {
+   "block": "gear_clock"
+  },
+  {
+   "block": "pendulum_duo"
+  },
+  {
+   "block": "event_zone",
+   "events": [
+    {
+     "type": "time_distortion",
+     "from": 150,
+     "to": 1850
+    }
+   ]
+  },
+  {
+   "block": "coin_arc_bonus",
+   "params": {
+    "bonus": "shield"
+   }
+  },
+  {
+   "block": "time_chamber"
+  },
+  {
+   "block": "rhythm_pendulum"
+  },
+  {
+   "block": "orb_gate",
+   "swap": true
+  }
+ ],
+ "events": []
+}

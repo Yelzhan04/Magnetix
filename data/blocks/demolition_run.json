@@ -1,0 +1,92 @@
+{
+ "_comment": "Фабрика. Снос: ускорение пробивает кирпич; без него облетай стены и падающий груз.",
+ "length": 1900,
+ "walls": [
+  {
+   "side": "L",
+   "type": "blue",
+   "from": 0,
+   "to": 1900
+  },
+  {
+   "side": "R",
+   "type": "red",
+   "from": 0,
+   "to": 1900
+  }
+ ],
+ "objects": [
+  {
+   "type": "powerup",
+   "pos": [
+    64,
+    200
+   ],
+   "kind": "speed"
+  },
+  {
+   "type": "dwall",
+   "pos": [
+    200,
+    550
+   ],
+   "width": 300
+  },
+  {
+   "type": "dwall",
+   "pos": [
+    520,
+    850
+   ],
+   "width": 300
+  },
+  {
+   "type": "cargo",
+   "pos": [
+    96,
+    1150
+   ]
+  },
+  {
+   "type": "dwall",
+   "pos": [
+    520,
+    1450
+   ],
+   "width": 300
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    656,
+    500
+   ],
+   "to": [
+    656,
+    650
+   ],
+   "count": 3
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    64,
+    800
+   ],
+   "to": [
+    64,
+    950
+   ],
+   "count": 3
+  },
+  {
+   "type": "orb",
+   "pos": [
+    64,
+    1750
+   ]
+  }
+ ]
+}

@@ -1,0 +1,51 @@
+{
+ "version": 2,
+ "level_id": "popart_08",
+ "title": "Батутное комбо",
+ "style": "popart",
+ "player": {
+  "start": [
+   360,
+   0
+  ],
+  "forward": [
+   0,
+   -1
+  ],
+  "speed": 370,
+  "starting_polarity": "N"
+ },
+ "blocks": [
+  {
+   "block": "start_runway"
+  },
+  {
+   "block": "bounce_combo"
+  },
+  {
+   "block": "event_zone",
+   "events": [
+    {
+     "type": "combo_fever",
+     "from": 150,
+     "to": 1850
+    }
+   ]
+  },
+  {
+   "block": "crate_alley",
+   "mirror": true
+  },
+  {
+   "block": "bounce_combo",
+   "mirror": true
+  },
+  {
+   "block": "tnt_chain"
+  },
+  {
+   "block": "orb_gate"
+  }
+ ],
+ "events": []
+}

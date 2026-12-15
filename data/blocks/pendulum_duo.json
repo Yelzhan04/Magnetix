@@ -1,0 +1,72 @@
+{
+ "_comment": "Ар-деко. Дуэт маятников: два маятника близко, в разной фазе — проходи на стороне, где груз уже ушёл.",
+ "length": 1900,
+ "walls": [
+  {
+   "side": "L",
+   "type": "blue",
+   "from": 0,
+   "to": 1900
+  },
+  {
+   "side": "R",
+   "type": "red",
+   "from": 0,
+   "to": 1900
+  }
+ ],
+ "objects": [
+  {
+   "type": "pendulum",
+   "pos": [
+    360,
+    500
+   ],
+   "length": 420,
+   "amp": 50,
+   "period": 2.4
+  },
+  {
+   "type": "pendulum",
+   "pos": [
+    360,
+    950
+   ],
+   "length": 420,
+   "amp": 50,
+   "period": 2.4,
+   "phase": 1.2
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    360,
+    700
+   ],
+   "to": [
+    360,
+    760
+   ],
+   "count": 2
+  },
+  {
+   "type": "pendulum",
+   "pos": [
+    360,
+    1450
+   ],
+   "length": 420,
+   "amp": 50,
+   "period": 2.2,
+   "phase": 0.5
+  },
+  {
+   "type": "orb",
+   "pos": [
+    360,
+    1800
+   ]
+  }
+ ]
+}

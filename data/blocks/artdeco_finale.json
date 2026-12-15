@@ -1,0 +1,126 @@
+{
+ "_comment": "Ар-деко. Финал: шестерни, маятники, ритм-ворота и зона времени подряд.",
+ "length": 3100,
+ "walls": [
+  {
+   "side": "L",
+   "type": "blue",
+   "from": 0,
+   "to": 3100
+  },
+  {
+   "side": "R",
+   "type": "red",
+   "from": 0,
+   "to": 3100
+  }
+ ],
+ "objects": [
+  {
+   "type": "gear",
+   "side": "L",
+   "pos": [
+    0,
+    350
+   ],
+   "off": 1.2,
+   "warn": 0.6,
+   "on": 1.1
+  },
+  {
+   "type": "gear",
+   "side": "R",
+   "pos": [
+    0,
+    700
+   ],
+   "off": 1.2,
+   "warn": 0.6,
+   "on": 1.1,
+   "phase": 1.0
+  },
+  {
+   "type": "pendulum",
+   "pos": [
+    360,
+    1150
+   ],
+   "length": 420,
+   "amp": 50,
+   "period": 2.2
+  },
+  {
+   "type": "mgate",
+   "pos": [
+    360,
+    1550
+   ],
+   "period": 2.3,
+   "closed": 0.9,
+   "warn": 0.5
+  },
+  {
+   "type": "panel",
+   "side": "L",
+   "pos": [
+    0,
+    1900
+   ],
+   "length": 360,
+   "look": "clock",
+   "off": 1.2,
+   "warn": 0.6,
+   "on": 0.9
+  },
+  {
+   "type": "timezone",
+   "pos": [
+    360,
+    2150
+   ],
+   "length": 800,
+   "scale": 0.5
+  },
+  {
+   "type": "pendulum",
+   "pos": [
+    360,
+    2450
+   ],
+   "length": 420,
+   "amp": 50,
+   "period": 1.3
+  },
+  {
+   "type": "mgate",
+   "pos": [
+    360,
+    2800
+   ],
+   "period": 1.4,
+   "closed": 0.55,
+   "warn": 0.15
+  },
+  {
+   "type": "coins",
+   "shape": "zigzag",
+   "from": [
+    90,
+    250
+   ],
+   "to": [
+    630,
+    1000
+   ],
+   "count": 7,
+   "waves": 1.0
+  },
+  {
+   "type": "crystal",
+   "pos": [
+    360,
+    3000
+   ]
+  }
+ ]
+}

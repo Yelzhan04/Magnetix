@@ -1,0 +1,56 @@
+{
+ "version": 2,
+ "level_id": "artdeco_12",
+ "title": "Последний вальс",
+ "style": "artdeco",
+ "player": {
+  "start": [
+   360,
+   0
+  ],
+  "forward": [
+   0,
+   -1
+  ],
+  "speed": 395,
+  "starting_polarity": "N"
+ },
+ "blocks": [
+  {
+   "block": "start_runway"
+  },
+  {
+   "block": "artdeco_finale"
+  },
+  {
+   "block": "safe_zone",
+   "params": {
+    "bonus": "health"
+   }
+  },
+  {
+   "block": "rhythm_pendulum"
+  },
+  {
+   "block": "event_zone",
+   "events": [
+    {
+     "type": "time_distortion",
+     "from": 150,
+     "to": 1850
+    }
+   ]
+  },
+  {
+   "block": "pendulum_duo"
+  },
+  {
+   "block": "gear_clock"
+  },
+  {
+   "block": "orb_gate",
+   "swap": true
+  }
+ ],
+ "events": []
+}

@@ -1,0 +1,94 @@
+{
+ "_comment": "Ар-деко. Медленные ворота: быстрые ворота внутри зоны времени — внутри всё вдвое медленнее, шар нет.",
+ "length": 1800,
+ "walls": [
+  {
+   "side": "L",
+   "type": "blue",
+   "from": 0,
+   "to": 1800
+  },
+  {
+   "side": "R",
+   "type": "red",
+   "from": 0,
+   "to": 1800
+  }
+ ],
+ "objects": [
+  {
+   "type": "timezone",
+   "pos": [
+    360,
+    150
+   ],
+   "length": 1400,
+   "scale": 0.5
+  },
+  {
+   "type": "mgate",
+   "pos": [
+    360,
+    450
+   ],
+   "period": 1.3,
+   "closed": 0.5,
+   "warn": 0.15
+  },
+  {
+   "type": "mgate",
+   "pos": [
+    360,
+    800
+   ],
+   "period": 1.3,
+   "closed": 0.5,
+   "warn": 0.15,
+   "phase": 0.45
+  },
+  {
+   "type": "mgate",
+   "pos": [
+    360,
+    1150
+   ],
+   "period": 1.3,
+   "closed": 0.5,
+   "warn": 0.15,
+   "phase": 0.9
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    360,
+    550
+   ],
+   "to": [
+    360,
+    700
+   ],
+   "count": 3
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    360,
+    900
+   ],
+   "to": [
+    360,
+    1050
+   ],
+   "count": 3
+  },
+  {
+   "type": "orb",
+   "pos": [
+    360,
+    1650
+   ]
+  }
+ ]
+}

@@ -1,0 +1,117 @@
+{
+ "_comment": "Sci-Fi. Гравитационный слалом: поле тянет то влево, то вправо (смена объявлена), шипы по очереди на стенах — держись у безопасной.",
+ "length": 1950,
+ "walls": [
+  {
+   "side": "L",
+   "type": "blue",
+   "from": 0,
+   "to": 1950
+  },
+  {
+   "side": "R",
+   "type": "red",
+   "from": 0,
+   "to": 1950
+  }
+ ],
+ "objects": [
+  {
+   "type": "gravity",
+   "pos": [
+    360,
+    100
+   ],
+   "length": 1700,
+   "modes": [
+    "left",
+    "right"
+   ],
+   "period": 3.0,
+   "warn": 1.0,
+   "force": 2100
+  },
+  {
+   "type": "spikes",
+   "pos": [
+    40,
+    500
+   ],
+   "size": [
+    220,
+    34
+   ],
+   "rotation": 90
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    656,
+    380
+   ],
+   "to": [
+    656,
+    620
+   ],
+   "count": 4
+  },
+  {
+   "type": "spikes",
+   "pos": [
+    680,
+    950
+   ],
+   "size": [
+    220,
+    34
+   ],
+   "rotation": -90
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    64,
+    830
+   ],
+   "to": [
+    64,
+    1070
+   ],
+   "count": 4
+  },
+  {
+   "type": "spikes",
+   "pos": [
+    40,
+    1400
+   ],
+   "size": [
+    220,
+    34
+   ],
+   "rotation": 90
+  },
+  {
+   "type": "coins",
+   "shape": "line",
+   "from": [
+    656,
+    1280
+   ],
+   "to": [
+    656,
+    1520
+   ],
+   "count": 4
+  },
+  {
+   "type": "crystal",
+   "pos": [
+    360,
+    1850
+   ]
+  }
+ ]
+}

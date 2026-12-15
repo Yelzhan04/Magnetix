@@ -1,0 +1,46 @@
+{
+ "version": 2,
+ "level_id": "popart_06",
+ "title": "TNT-зигзаг",
+ "style": "popart",
+ "player": {
+  "start": [
+   360,
+   0
+  ],
+  "forward": [
+   0,
+   -1
+  ],
+  "speed": 360,
+  "starting_polarity": "N"
+ },
+ "blocks": [
+  {
+   "block": "start_runway"
+  },
+  {
+   "block": "tnt_zigzag"
+  },
+  {
+   "block": "coin_arc_bonus",
+   "params": {
+    "bonus": "shield"
+   }
+  },
+  {
+   "block": "crate_alley"
+  },
+  {
+   "block": "color_gates"
+  },
+  {
+   "block": "tnt_zigzag",
+   "mirror": true
+  },
+  {
+   "block": "orb_gate"
+  }
+ ],
+ "events": []
+}
