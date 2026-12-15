@@ -27,6 +27,7 @@ var _tip_sparks: Array[CPUParticles3D] = []
 
 func _init() -> void:
 	reason = "Лазер"
+	hint_kind = "laser"
 
 
 func _configure(d: Dictionary) -> void:

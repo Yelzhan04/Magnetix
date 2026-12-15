@@ -75,7 +75,7 @@ func _physics_process(delta: float) -> void:
 			var pl := near.player(self)
 			if pl and pl.global_position.y - global_position.y < 1000.0:
 				_hinted = true
-				WorldManager.notice("slide_spikes")
+				WorldManager.notice("slide_spikes", self)
 	super(delta)
 
 

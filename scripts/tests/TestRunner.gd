@@ -31,6 +31,7 @@ func _ready() -> void:
 	await _run("качество графики: ступени, ручной выбор, перенос старых настроек", _test_quality)
 	await _run("пул эффектов: узлы переиспользуются, лимит соблюдается", _test_vfx_pool)
 	await _run("управление: быстрое второе касание не теряется", _test_tap_buffer)
+	await _run("обучение механикам: один раз, сохраняется, «показать снова»", _test_mech_intro)
 	for f in ["test_save.json", "test_save.bak", "test_save.tmp"]:
 		DirAccess.remove_absolute("user://" + f)
 	print("TESTS: %d passed, %d failed" % [_pass, _fail])
@@ -668,3 +669,23 @@ func _test_tap_buffer(errors: Array[String]) -> void:
 		await get_tree().physics_frame
 	_check(errors, ball.switch_count == 4, "буфер касаний: ожидали 4 переключения, а %d" % ball.switch_count)
 	ball.queue_free()
+
+
+func _test_mech_intro(errors: Array[String]) -> void:
+	_fresh_save()
+	_check(errors, MechanicIntro.wanted("flip"), "новая механика не предлагается к обучению")
+	_check(errors, not MechanicIntro.wanted("unknown_kind"), "обучение для неизвестной механики")
+	MechanicIntro.mark_seen("flip")
+	MechanicIntro.mark_seen("flip")
+	SaveManager.load_game()
+	_check(errors, MechanicIntro.seen("flip"), "увиденная механика не сохранилась")
+	_check(errors, (SaveManager.data["mech_seen"] as Array).count("flip") == 1, "механика записана дважды")
+	_check(errors, not MechanicIntro.wanted("flip"), "обучение повторяется после сохранения")
+	SaveManager.data["tutorial_done"] = true
+	MechanicIntro.reset_all()
+	SaveManager.load_game()
+	_check(errors, MechanicIntro.wanted("flip"), "«Показать обучение снова» не сбросило механики")
+	_check(errors, not SaveManager.data.get("tutorial_done", true), "«Показать обучение снова» не вернуло обучение первой трассы")
+	for k in MechanicIntro.TITLES:
+		_check(errors, (MechanicIntro.TITLES[k] as String) != "", "нет названия для " + k)
+	Engine.time_scale = 1.0

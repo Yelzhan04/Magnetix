@@ -209,7 +209,42 @@ var _tut: Tutorial
 var _hint_seq := 0
 
 
-## Подсказка мира при первой встрече. Пока обучение говорит, она ждёт (показывается последняя).
+## 2.0: первая встреча с механикой за всю игру — обучение в замедлении (MechanicIntro).
+## Уже знакомые механики подсказок не показывают (раньше подсказка была в каждом забеге).
+var _intro: MechanicIntro
+
+
+func _on_mech_seen(kind: String, text: String, c: Color, node: Node2D) -> void:
+	if not MechanicIntro.wanted(kind):
+		return
+	var ref: WeakRef = weakref(node) if node != null else null
+	while (is_instance_valid(_tut) and _tut.talking()) or (is_instance_valid(_intro) and _intro.talking()):
+		await get_tree().create_timer(0.25, false).timeout
+	if not MechanicIntro.wanted(kind) or not _running or not player.alive or get_tree().paused:
+		return
+	var tgt: Node2D = null
+	if ref != null:
+		tgt = ref.get_ref() as Node2D
+		if tgt == null or not tgt.is_inside_tree():
+			return
+	# Объект уже рядом или позади — показываем короткую плашку, без замедления
+	if tgt and player.global_position.y - tgt.global_position.y < MechanicIntro.CLOSE_PX + 80.0:
+		MechanicIntro.mark_seen(kind)
+		hud.tip(text, c)
+		return
+	var mi := MechanicIntro.new()
+	mi.game = self
+	mi.player = player
+	mi.stage = stage
+	mi.target = tgt
+	mi.kind = kind
+	mi.text = text
+	mi.color = c
+	add_child(mi)
+	_intro = mi
+
+
+## Подсказка мира при первой встрече (старый вариант, сейчас не подключён). Пока обучение говорит, она ждёт (показывается последняя).
 func _on_world_hint(text: String, c: Color) -> void:
 	_hint_seq += 1
 	var seq := _hint_seq
@@ -260,7 +295,7 @@ func _connect_game() -> void:
 	events.started.connect(_on_event_started)
 	combo.tier_up.connect(_on_tier_up)
 	world.mechanic.connect(_on_mechanic)
-	world.hint.connect(_on_world_hint)
+	world.first_seen.connect(_on_mech_seen)
 	for g in get_tree().get_nodes_in_group(&"obstacles"):
 		_hook_gate(g)
 

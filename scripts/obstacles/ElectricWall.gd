@@ -21,6 +21,7 @@ var _arc_timer := 0.0
 
 func _init() -> void:
 	reason = "Электрическая стена"
+	hint_kind = "electric"
 
 
 func _configure(d: Dictionary) -> void:

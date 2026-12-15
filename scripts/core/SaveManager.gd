@@ -57,6 +57,7 @@ static func defaults() -> Dictionary:
 		"stats": {"runs": 0, "wins": 0, "deaths": 0, "perfect_runs": 0, "best_combo": 0, "near_total": 0, "precise_total": 0},
 		"achievements": {},
 		"tutorial_done": false,
+		"mech_seen": [],
 		"bonus_seen": [],
 		# v8: рекорды бесконечного забега по мирам {мир: {"best_m", "best_score"}} и задание дня
 		"endless": {},

@@ -78,6 +78,14 @@ func _ready() -> void:
 		SaveManager.set_setting("fps_overlay", on)
 		PerfProbe.set_overlay(on))
 	v.add_child(fps)
+	var again := UIKit.button("Показать обучение снова", 24)
+	again.custom_minimum_size = Vector2(0, 60)
+	again.pressed.connect(func() -> void:
+		MechanicIntro.reset_all()
+		again.text = "Готово: подсказки покажутся снова"
+		again.disabled = true
+		AudioManager.play("ui_tap", -4.0))
+	v.add_child(again)
 	var back := UIKit.button("ГОТОВО", 32, true)
 	back.custom_minimum_size = Vector2(0, 84)
 	back.pressed.connect(func() -> void:

@@ -9,6 +9,8 @@ extends Node
 signal mechanic(kind: String, at: Vector2)
 ## Подсказка при первой встрече с механикой.
 signal hint(text: String, color: Color)
+## 2.0: впервые за забег впереди объект вида kind (node — сам объект, для подсветки).
+signal first_seen(kind: String, text: String, color: Color, node: Node2D)
 
 ## Очки за механики (ComboManager.POINTS дополняются этим).
 const POINTS := {"smash": 40, "chain": 30, "gate_pass": 50, "bounce": 15, "portal": 25, "wall_break": 60}
@@ -37,7 +39,7 @@ func setup(style_id: String) -> void:
 
 
 ## Препятствие видно впереди: показать подсказку мира, если она есть и ещё не показана.
-static func notice(kind: String) -> void:
+static func notice(kind: String, node: Node2D = null) -> void:
 	var w := current
 	if w == null or w.config == null or w._hinted.has(kind):
 		return
@@ -45,6 +47,7 @@ static func notice(kind: String) -> void:
 	var text := str(w.config.hints.get(kind, ""))
 	if text != "":
 		w.hint.emit(text, w.config.accent)
+		w.first_seen.emit(kind, text, w.config.accent, node)
 
 
 ## Механика сработала (для очков, комбо и комикс-слов).

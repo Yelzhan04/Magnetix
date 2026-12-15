@@ -62,7 +62,7 @@ func _physics_process(delta: float) -> void:
 	_set_inside(pl != null and pl.alive and contains(pl.global_position))
 	if not _hinted and pl and pl.global_position.y - global_position.y < 1000.0:
 		_hinted = true
-		WorldManager.notice(hint_kind)
+		WorldManager.notice(hint_kind, self)
 
 
 func on_pulse(_origin: Vector2) -> void:

@@ -109,7 +109,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if not _hinted and hint_kind != "" and pl.global_position.y - global_position.y < 1000.0 + reach():
 		_hinted = true
-		WorldManager.notice(hint_kind)
+		WorldManager.notice(hint_kind, self)
 	if absf(pl.global_position.y - global_position.y) > reach() + 60.0:
 		return
 	var c := clearance(pl.global_position, pl.radius)

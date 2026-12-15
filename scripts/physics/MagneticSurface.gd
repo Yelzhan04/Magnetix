@@ -273,7 +273,7 @@ func _physics_process(delta: float) -> void:
 			_player = get_tree().get_first_node_in_group(&"player") as Node2D
 		if _player and _player.global_position.y - (global_position.y + size.y * 0.5) < 900.0:
 			_hinted = true
-			WorldManager.notice(hint_kind)
+			WorldManager.notice(hint_kind, self)
 	if _swap_t > 0.0:
 		_swap_t -= delta
 		if _swap_t <= 0.0:
