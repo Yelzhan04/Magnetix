@@ -8,7 +8,7 @@
 | `.github/workflows/ios.yml` | вручную + пуш тега `v*` | `.ipa`, сразу загружается в TestFlight |
 | `.gitlab-ci.yml` (как раньше) | пуш в `main` на GitLab | веб-версия на GitLab Pages |
 
-Идентификатор приложения: **`com.yelzhan.magnetix`**, название **Magnetix**, версия **1.0.0**
+Идентификатор приложения: **`com.dezn.magnetix`**, название **Magnetix**, версия **1.0.0**
 (меняется в Godot: Проект → Экспорт → пресеты Android / iOS). Номер сборки растёт сам.
 Иконка: `art/app/icon_1024.png` (+ слои для Android `icon_android_fg.png` / `icon_android_bg.png`).
 
@@ -75,12 +75,12 @@ APK можно отправить на телефон и установить (�
 
 1. **Team ID** — developer.apple.com/account → Membership details (10 символов) → секрет `APPLE_TEAM_ID`.
 2. **App ID** — developer.apple.com → Certificates, IDs & Profiles → **Identifiers** → `+` →
-   App IDs → App → Description `Magnetix`, Bundle ID **Explicit** `com.yelzhan.magnetix` → Register.
+   App IDs → App → Description `Magnetix`, Bundle ID **Explicit** `com.dezn.magnetix` → Register.
 3. **Сертификат Apple Distribution**:
    - `bash tools/ci/signing.sh ios-csr` → файл `signing/ios/magnetix_dist.csr`;
    - **Certificates** → `+` → **Apple Distribution** → загрузить этот `.csr` → Download →
      положить `distribution.cer` в `signing/ios/`.
-4. **Профиль** — **Profiles** → `+` → **App Store Connect** → App ID `com.yelzhan.magnetix` →
+4. **Профиль** — **Profiles** → `+` → **App Store Connect** → App ID `com.dezn.magnetix` →
    сертификат из п.3 → имя `Magnetix AppStore` → Generate → Download → положить `.mobileprovision`
    в `signing/ios/`.
 5. `bash tools/ci/signing.sh ios-p12` → `signing/ios/SECRETS.txt` и файлы с base64:
@@ -93,7 +93,7 @@ APK можно отправить на телефон и установить (�
 
 6. **Приложение в App Store Connect** — appstoreconnect.apple.com → Apps → `+` → New App →
    iOS, имя (должно быть свободно в App Store, например `Magnetix` или `Magnetix: Magnet Rush`),
-   язык, Bundle ID `com.yelzhan.magnetix`, SKU `magnetix`.
+   язык, Bundle ID `com.dezn.magnetix`, SKU `magnetix`.
 7. **Ключ API для загрузки** — App Store Connect → Users and Access → **Integrations** →
    App Store Connect API → Team Keys → `+` → имя `GitHub CI`, доступ **App Manager** → Generate →
    **Download API Key** (файл `AuthKey_XXXXXXXXXX.p8` скачивается только один раз!).

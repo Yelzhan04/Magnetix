@@ -116,7 +116,7 @@ jobs:
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-          packageName: com.yelzhan.magnetix
+          packageName: com.dezn.magnetix
           releaseFiles: build/android/Magnetix.aab
           track: internal
           status: ${{ vars.PLAY_RELEASE_STATUS || 'completed' }}
