@@ -115,3 +115,23 @@ func _update_view(_delta: float) -> void:
 	var k := fposmod(t, off_t + warn_t + on_t)
 	var warn := not is_static and k >= off_t and k < off_t + warn_t
 	_lamp.emission_energy_multiplier = 4.0 if (warn and fmod(t, 0.2) < 0.1) else 0.6
+
+
+## Звук цикла (аудит звука: шестерня выдвигалась беззвучно): щелчок механизма, когда она
+## выглядывает (предупреждение), и тяжёлый лязг, когда выезжает. Только рядом с шаром.
+var _snd_state := -1
+
+
+func _tick(_dt: float) -> void:
+	if is_static:
+		return
+	var s := Obstacle.cycle_state(t, off_t, warn_t, on_t) if stunned <= 0.0 else 0
+	if s == _snd_state:
+		return
+	_snd_state = s
+	if is_near_player(900.0):
+		match s:
+			1:
+				AudioManager.play("ui_tap", -12.0, 0.7)
+			2:
+				AudioManager.play("crusher", -9.0, 1.35)

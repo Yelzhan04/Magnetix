@@ -68,6 +68,7 @@ var _lowpass_idx := -1
 
 
 func _ready() -> void:
+	BootTrace.mark("audio_start")
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for b in BUSES:
 		_ensure_bus(b)
@@ -96,6 +97,8 @@ func _ready() -> void:
 	for bus in VOLUMES:
 		set_volume(bus, float(SaveManager.get_setting(SETTING_KEYS[bus], VOLUMES[bus])), false)
 	play_music(TrackStyles.current().music_path)
+	BootTrace.mark("audio_done")
+	_watch_page_visibility()
 
 
 func _player(bus: StringName) -> AudioStreamPlayer:
@@ -256,14 +259,41 @@ func switch_sound(to_blue: bool) -> String:
 	return own if _sfx.has(own) else base
 
 
+## QA (`--audio-audit`): счётчики по каждому звуку — сыграно, отброшено защитой от
+## наложения (MIN_GAP), отброшено лимитом голосов, сыграно на паузе, неизвестное имя.
+var audit := {}
+var _audit_on := "--audio-audit" in OS.get_cmdline_user_args()
+
+
+func _count(sfx_name: String, what: String) -> void:
+	if not _audit_on:
+		return
+	if not audit.has(sfx_name):
+		audit[sfx_name] = {"played": 0, "gap": 0, "voices": 0, "paused": 0, "missing": 0}
+	audit[sfx_name][what] += 1
+
+
+## QA: итог аудита одной строкой на звук.
+func audit_report() -> String:
+	var lines: Array[String] = []
+	var names := audit.keys()
+	names.sort()
+	for n in names:
+		var a: Dictionary = audit[n]
+		lines.append("AUDIO: %s played=%d gap_drop=%d voice_drop=%d paused=%d missing=%d" % [n, a["played"], a["gap"], a["voices"], a["paused"], a["missing"]])
+	return "\n".join(lines)
+
+
 func play(sfx_name: String, volume_db: float = 0.0, pitch: float = 1.0, pitch_jitter: float = 0.04) -> void:
 	if not _sfx.has(sfx_name):
+		_count(sfx_name, "missing")
 		return
 	var ui := sfx_name in UI_SOUNDS
 	if not ui and not sfx_enabled:
 		return
 	var now := Time.get_ticks_msec()
 	if now - int(_last_played.get(sfx_name, -1000)) < int(MIN_GAP.get(sfx_name, 30)):
+		_count(sfx_name, "gap")
 		return
 	var stream: AudioStream = _sfx[sfx_name]
 	var pool := _ui_pool if ui else _pool
@@ -272,7 +302,11 @@ func play(sfx_name: String, volume_db: float = 0.0, pitch: float = 1.0, pitch_ji
 		if q.playing and q.stream == stream:
 			voices += 1
 	if voices >= MAX_VOICES:
+		_count(sfx_name, "voices")
 		return
+	_count(sfx_name, "played")
+	if not ui and get_tree().paused:
+		_count(sfx_name, "paused")
 	_last_played[sfx_name] = now
 	var p: AudioStreamPlayer
 	if ui:
@@ -311,6 +345,42 @@ func vibrate(ms: int = 15) -> void:
 	# В вебе на Android работает navigator.vibrate (на iPhone браузер вибрацию не даёт)
 	if (OS.has_feature("mobile") or OS.has_feature("web_android")) and bool(SaveManager.get_setting("vibration", true)):
 		Input.vibrate_handheld(ms)
+
+
+## Веб: вкладку спрятали (другая вкладка, свернули браузер, заблокировали телефон) — звук
+## выключается, вернулись — включается с теми же настройками громкости. Раньше музыка могла
+## играть из фоновой вкладки, а игра в это время стояла.
+var _vis_cb: JavaScriptObject
+var _hidden_mute := false
+
+
+func _watch_page_visibility() -> void:
+	if not OS.has_feature("web"):
+		return
+	var doc := JavaScriptBridge.get_interface("document")
+	if doc == null:
+		return
+	_vis_cb = JavaScriptBridge.create_callback(_on_visibility)
+	doc.addEventListener("visibilitychange", _vis_cb)
+
+
+func _on_visibility(_args: Array) -> void:
+	var hidden := bool(JavaScriptBridge.eval("document.hidden", true))
+	set_page_hidden(hidden)
+
+
+## Спрятать/вернуть страницу (веб) или приложение: глушит общую шину, не трогая настройки.
+func set_page_hidden(hidden: bool) -> void:
+	if hidden == _hidden_mute:
+		return
+	_hidden_mute = hidden
+	var i := AudioServer.get_bus_index("Master")
+	AudioServer.set_bus_mute(i, hidden or float(volumes.get("Master", 1.0)) <= 0.001)
+	if hidden:
+		# Игра на уровне тоже должна встать на паузу (вкладка спрятана — шар не должен разбиться)
+		var sc := get_tree().current_scene
+		if sc and sc.has_method("_pause"):
+			sc.call("_pause")
 
 
 ## Остановить все звуки (выход из игры: иначе движок жалуется на незакрытые потоки).

@@ -231,6 +231,7 @@ class DailyCard extends Button:
 
 
 func _ready() -> void:
+	BootTrace.mark("menu_ready")
 	GameManager.notify_web_ready()
 	# Меню всегда в классическом оформлении; карточки — каждая в своём
 	TrackStyles.set_current("classic")

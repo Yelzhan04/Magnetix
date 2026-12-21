@@ -14,6 +14,7 @@ var _base := Vector2.ZERO
 
 func _init() -> void:
 	reason = "Шипованная стена"
+	hint_kind = "spike_wall"
 	lethal = true
 
 

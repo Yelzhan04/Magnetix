@@ -10,6 +10,7 @@ extends Node
 
 
 func _ready() -> void:
+	BootTrace.mark("main")
 	var args := OS.get_cmdline_user_args()
 	for a in args:
 		if a.begins_with("--qa-items="):   # витрина 3D-предметов крупным планом (scripts/tools/ItemShowcase.gd)
@@ -34,6 +35,8 @@ func _ready() -> void:
 		GameManager._cover(false)
 		Loading.set_progress(0.62, "Включаем свет")
 		return
+	if "--qa-journey" in args:   # QA: сквозной путь игрока по экранам (scripts/tools/QaJourney.gd)
+		get_tree().root.add_child.call_deferred(load("res://scripts/tools/QaJourney.gd").new())
 	if "--test" in args:
 		get_tree().change_scene_to_file.call_deferred("res://scenes/tests/TestRunner.tscn")
 		return

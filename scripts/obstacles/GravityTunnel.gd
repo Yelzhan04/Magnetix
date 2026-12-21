@@ -13,6 +13,7 @@ var _arches: Array[MeshInstance3D] = []
 var _mats: Array[StandardMaterial3D] = []
 var _t := 0.0
 var _player: MagnetBall
+var _hinted := false
 var _swirl: CPUParticles3D
 var _view: Node3D
 
@@ -77,6 +78,9 @@ func _physics_process(_delta: float) -> void:
 		_player = get_tree().get_first_node_in_group(&"player") as MagnetBall
 		if _player == null:
 			return
+	if not _hinted and _player.global_position.y - (global_position.y + length) < 1000.0:
+		_hinted = true
+		WorldManager.notice("tunnel", self)
 	var now := _player.alive and contains(_player.global_position)
 	if now == inside:
 		return

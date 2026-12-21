@@ -322,7 +322,9 @@ func on_switch(p: int) -> void:
 	match str(skin.get("switch_fx", "ring")):
 		"double":
 			Vfx.shock(at, c, 1.3, 0.4)
-			get_tree().create_timer(0.08, false).timeout.connect(func() -> void: Vfx.shock(at, c.lightened(0.4), 0.9, 0.35))
+			var tw := create_tween()   # живёт не дольше шара (не после выхода с уровня)
+			tw.tween_interval(0.08)
+			tw.tween_callback(func() -> void: Vfx.shock(at, c.lightened(0.4), 0.9, 0.35))
 		"nova":
 			Vfx.shock(at, c, 1.2, 0.4)
 			Vfx.burst(at, c.lightened(0.3), 22, 4.0, 0.35, 0.08)

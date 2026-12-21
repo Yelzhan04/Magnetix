@@ -26,6 +26,15 @@ static func panel_style(border: Color = Color(0, 0, 0, 0), radius: int = -1, bg_
 	return sb
 
 
+## Аудит: золотой текст (звёзды, монеты). На светлом фоне без обводки (Конструктор) жёлтый
+## сливался с жёлтым фоном → берём тёмное золото.
+static func gold_text() -> Color:
+	var s := st()
+	if s.ui_outline.a > 0.0 or s.ui_text.get_luminance() > 0.5:
+		return Color("ffd34d")
+	return Color("8a4f00")
+
+
 static func label(text: String, size: int, weight: int = 700, color: Color = Color(0, 0, 0, 0)) -> Label:
 	var l := Label.new()
 	l.text = text
@@ -116,6 +125,16 @@ class Icon extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
+		# Аудит: объёмный значок кодом = десятки сглаженных многоугольников, каждый — отдельный
+		# вызов отрисовки (сердце ≈ 64). В мирах без SVG-значков HUD давал ~430 вызовов на кадр.
+		# Неподвижный значок рисуем один раз в текстуру и дальше выводим её (1 вызов).
+		if fill >= 1.0 and glow <= 0.0 and UIKit.bake_icons and is_inside_tree():
+			var px := size * get_viewport().get_final_transform().get_scale().x
+			var tex := UIKit.baked_icon(kind, color, px, self)
+			if tex:
+				var pad := size * UIKit.BAKE_PAD
+				draw_texture_rect(tex, Rect2(-pad, size + pad * 2.0), false)
+				return
 		_paint(self)
 
 
@@ -154,6 +173,66 @@ static func fill_poly_grad(ci, pts: PackedVector2Array, cols: PackedColorArray,
 
 ## v10: значки объёмные — с толщиной, тёмным контуром и тенью (IconRec). false — плоские, как в v9.
 static var icons_3d := true
+
+## Аудит: запечённые значки (см. Icon._draw). Ключ: вид, цвет, размер в пикселях экрана.
+static var bake_icons := true
+const BAKE_PAD := 0.25          # поле вокруг значка: тень и обводка объёмного рисунка выходят за рамку
+static var _baked := {}          # key -> ImageTexture
+static var _baking := {}         # key -> Array[WeakRef] значков, ждущих текстуру
+
+
+static func baked_icon(kind: String, c: Color, px: Vector2, who: CanvasItem) -> Texture2D:
+	if ArtPack.texture("icons/icon_%s.svg" % kind):
+		return null   # SVG-значок и так одна текстура
+	var sz := Vector2i(maxi(4, roundi(px.x)), maxi(4, roundi(px.y)))
+	var key := "%s|%s|%d|%d" % [kind, c.to_html(), sz.x, sz.y]
+	if _baked.has(key):
+		return _baked[key]
+	if _baking.has(key):
+		(_baking[key] as Array).append(weakref(who))
+		return null
+	var tree := who.get_tree()
+	_baking[key] = [weakref(who)]
+	var pad := Vector2(sz) * BAKE_PAD
+	var vp := SubViewport.new()
+	vp.size = Vector2i(sz.x + roundi(pad.x * 2.0), sz.y + roundi(pad.y * 2.0))
+	vp.transparent_bg = true
+	vp.disable_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var painter := _IconPainter.new()
+	painter.kind = kind
+	painter.color = c
+	painter.rect = Rect2(pad, Vector2(sz))
+	vp.add_child(painter)
+	tree.root.add_child.call_deferred(vp)
+	_finish_bake(tree, vp, key)
+	return null
+
+
+static func _finish_bake(tree: SceneTree, vp: SubViewport, key: String) -> void:
+	await tree.process_frame               # вьюпорт уже в дереве
+	await RenderingServer.frame_post_draw  # и отрисован один раз
+	var img: Image = vp.get_texture().get_image() if is_instance_valid(vp) else null
+	if is_instance_valid(vp):
+		vp.queue_free()
+	if img == null or img.is_empty():
+		_baking.erase(key)
+		return
+	_baked[key] = ImageTexture.create_from_image(img)
+	for w in _baking.get(key, []):
+		var ic = w.get_ref()
+		if ic != null and is_instance_valid(ic):
+			ic.queue_redraw()
+	_baking.erase(key)
+
+
+class _IconPainter extends Node2D:
+	var kind := ""
+	var color := Color.WHITE
+	var rect := Rect2()
+
+	func _draw() -> void:
+		UIKit.draw_icon(self, kind, rect, color)
 ## Цвет контура объёмных значков.
 const ICON_OUTLINE := Color(0.04, 0.03, 0.09, 0.92)
 
@@ -379,7 +458,7 @@ class CoinCounter extends HBoxContainer:
 		alignment = BoxContainer.ALIGNMENT_END
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_theme_constant_override("separation", 6)
-		_label = UIKit.label(str(SaveManager.coins()), font_size, 900, Color("ffd34d"))
+		_label = UIKit.label(str(SaveManager.coins()), font_size, 900, UIKit.gold_text())
 		add_child(_label)
 		add_child(UIKit.Icon.new("coin", Color("ffc535"), font_size + 8))
 
@@ -538,3 +617,56 @@ static func add_badge(b: Control) -> void:
 	d.position = Vector2(b.custom_minimum_size.x - 18, -2)
 	d.size = Vector2(20, 20)
 	b.add_child(d)
+
+
+## Аудит: крупный переключатель (стандартный значок CheckButton ~40×24 px — мелко для пальца).
+## Значок рисуется один раз в Image (без шейдеров), кэш по цвету.
+static var _switch_cache := {}
+
+static func big_toggle(text: String, on: bool, cb: Callable) -> CheckButton:
+	var s := st()
+	var t := CheckButton.new()
+	t.text = text
+	t.focus_mode = Control.FOCUS_NONE
+	t.button_pressed = on
+	t.custom_minimum_size = Vector2(0, 72)
+	t.add_theme_font_override("font", s.font(700))
+	t.add_theme_font_size_override("font_size", int(28 * s.font_size_scale))
+	for k in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color", "font_focus_color"]:
+		t.add_theme_color_override(k, s.ui_text)
+	var on_tex := _switch_icon(true, s.ui_accent)
+	var off_tex := _switch_icon(false, Color(s.ui_text, 0.35))
+	t.add_theme_icon_override("checked", on_tex)
+	t.add_theme_icon_override("unchecked", off_tex)
+	t.add_theme_icon_override("checked_mirrored", on_tex)
+	t.add_theme_icon_override("unchecked_mirrored", off_tex)
+	t.toggled.connect(cb)
+	return t
+
+
+static func _switch_icon(on: bool, col: Color) -> Texture2D:
+	var key := "%s_%s" % [on, col.to_html()]
+	if _switch_cache.has(key):
+		return _switch_cache[key]
+	const W := 96
+	const H := 52
+	var img := Image.create_empty(W, H, false, Image.FORMAT_RGBA8)
+	var r := H * 0.5
+	var knob_x := (W - r) if on else r
+	var track := col if on else Color(col, col.a)
+	for y in H:
+		for x in W:
+			var px := Vector2(x + 0.5, y + 0.5)
+			# скруглённая дорожка: расстояние до отрезка между центрами торцов
+			var cx := clampf(px.x, r, W - r)
+			var d_track := px.distance_to(Vector2(cx, r)) - (r - 1.0)
+			var a_track := clampf(0.5 - d_track, 0.0, 1.0)
+			var c := Color(track, track.a * a_track)
+			var d_knob := px.distance_to(Vector2(knob_x, r)) - (r - 6.0)
+			var a_knob := clampf(0.5 - d_knob, 0.0, 1.0)
+			if a_knob > 0.0:
+				c = c.blend(Color(1, 1, 1, a_knob))
+			img.set_pixel(x, y, c)
+	var tex := ImageTexture.create_from_image(img)
+	_switch_cache[key] = tex
+	return tex

@@ -34,16 +34,7 @@ func _ready() -> void:
 		AudioManager.play("ui_tap", -4.0))
 	_slider_row(v, "Фон миров", AudioManager.get_volume("Ambient"), func(x: float) -> void:
 		AudioManager.set_volume("Ambient", x))
-	_vib = CheckButton.new()
-	_vib.text = "Вибрация"
-	_vib.focus_mode = Control.FOCUS_NONE
-	_vib.button_pressed = bool(SaveManager.get_setting("vibration", true))
-	_vib.add_theme_font_override("font", UIKit.st().font(700))
-	_vib.add_theme_font_size_override("font_size", 28)
-	_vib.add_theme_color_override("font_color", UIKit.st().ui_text)
-	_vib.add_theme_color_override("font_pressed_color", UIKit.st().ui_text)
-	_vib.add_theme_color_override("font_hover_color", UIKit.st().ui_text)
-	_vib.toggled.connect(func(on: bool) -> void:
+	_vib = UIKit.big_toggle("Вибрация", bool(SaveManager.get_setting("vibration", true)), func(on: bool) -> void:
 		SaveManager.set_setting("vibration", on)
 		AudioManager.vibrate(30))
 	v.add_child(_vib)
@@ -65,16 +56,7 @@ func _ready() -> void:
 	var note := UIKit.label("Качество применится с началом уровня", 18, 500, Color(UIKit.st().ui_text, 0.6))
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(note)
-	var fps := CheckButton.new()
-	fps.text = "Счётчик FPS"
-	fps.focus_mode = Control.FOCUS_NONE
-	fps.button_pressed = PerfProbe.overlay_on
-	fps.add_theme_font_override("font", UIKit.st().font(700))
-	fps.add_theme_font_size_override("font_size", 28)
-	fps.add_theme_color_override("font_color", UIKit.st().ui_text)
-	fps.add_theme_color_override("font_pressed_color", UIKit.st().ui_text)
-	fps.add_theme_color_override("font_hover_color", UIKit.st().ui_text)
-	fps.toggled.connect(func(on: bool) -> void:
+	var fps := UIKit.big_toggle("Счётчик FPS", PerfProbe.overlay_on, func(on: bool) -> void:
 		SaveManager.set_setting("fps_overlay", on)
 		PerfProbe.set_overlay(on))
 	v.add_child(fps)

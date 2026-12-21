@@ -11,6 +11,19 @@ var _drag: UIKit.DragScroll
 ## Карточка уровня.
 class LevelCard extends Button:
 	const KIND := ["Знакомство", "Новая механика", "Механика и препятствия", "Сложные сочетания", "Испытание"]
+
+	## Подпись уровня по номеру (12 уровней в мире): 1 — знакомство, 2–3 — новые механики,
+	## 4–6 — механики с препятствиями, 7–9 — сложные сочетания, 10–12 — испытания.
+	static func _kind(n: int) -> String:
+		if n <= 1:
+			return KIND[0]
+		if n <= 3:
+			return KIND[1]
+		if n <= 6:
+			return KIND[2]
+		if n <= 9:
+			return KIND[3]
+		return KIND[4]
 	var num := 1
 	var title := ""
 	var stars := 0
@@ -64,7 +77,7 @@ class LevelCard extends Button:
 		ci.draw_string(st.font(800), Vector2(x, 54), title, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 20, int(32 * st.font_size_scale), text_col)
 		for i in 3:
 			UIKit.draw_icon(ci, "star" if i < stars else "star_empty", Rect2(x + i * 42, 70, 36, 36), Color("ffd34d") if not locked else Color(st.ui_text, 0.25))
-		var sub: String = "Пройди уровень %d" % (num - 1) if locked else ("Рекорд: %d" % best if best > 0 else KIND[clampi(num - 1, 0, 4)])
+		var sub: String = "Пройди уровень %d" % (num - 1) if locked else ("Рекорд: %d" % best if best > 0 else _kind(num))
 		ci.draw_string(st.font(600), Vector2(x + 140, 98), sub, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 160, int(22 * st.font_size_scale), Color(text_col, 0.7))
 
 
@@ -149,7 +162,7 @@ func _ready() -> void:
 	stars_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	stars_row.add_theme_constant_override("separation", 8)
 	stars_row.add_child(UIKit.Icon.new("star", Color("ffd34d"), 40))
-	stars_row.add_child(UIKit.label("%d / %d" % [got.x, got.y], 32, 900, Color("ffd34d")))
+	stars_row.add_child(UIKit.label("%d / %d" % [got.x, got.y], 32, 900, UIKit.gold_text()))
 	box.add_child(stars_row)
 	var sub := UIKit.label(style.subtitle, 24, 500, Color(style.ui_text, 0.8))
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -208,9 +221,16 @@ func _ready() -> void:
 	create_tween().tween_property(_fade, "modulate:a", 0.0, 0.25)
 
 
+## Уже уходим с экрана (нажата карточка или «назад»): двойные нажатия игнорируются.
+var _leaving := false
+
+
 func _play(i: int) -> void:
 	if _drag.moved:
 		return
+	if _leaving:
+		return
+	_leaving = true
 	AudioManager.play("switch_n", -6.0)
 	move_child(_fade, -1)
 	var tw := create_tween()
@@ -222,6 +242,9 @@ func _play(i: int) -> void:
 func _play_endless() -> void:
 	if _drag.moved:
 		return
+	if _leaving:
+		return
+	_leaving = true
 	AudioManager.play("switch_n", -6.0)
 	move_child(_fade, -1)
 	var tw := create_tween()
@@ -231,6 +254,9 @@ func _play_endless() -> void:
 
 
 func _back() -> void:
+	if _leaving:
+		return
+	_leaving = true
 	GameManager.go_to_menu()
 
 

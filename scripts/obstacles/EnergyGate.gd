@@ -21,6 +21,7 @@ var _bank: Node
 
 func _init() -> void:
 	reason = "Энерговорота закрыты"
+	hint_kind = "gate"
 
 
 func _configure(d: Dictionary) -> void:

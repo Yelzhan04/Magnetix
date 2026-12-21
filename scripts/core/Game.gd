@@ -54,10 +54,20 @@ const ENDLESS_KEEP := 1400.0
 
 
 var _load_t0 := 0
+var _step_t0 := 0
+
+
+## QA: время шагов сборки уровня (`--autoplay` или `--qa-journey`) — строка LOADSTEP.
+func _step(what: String) -> void:
+	var now := Time.get_ticks_usec()
+	if _step_t0 > 0 and (_autoplay or "--qa-journey" in OS.get_cmdline_user_args()):
+		print("LOADSTEP %s %.1fms" % [what, (now - _step_t0) / 1000.0])
+	_step_t0 = now
 
 
 func _ready() -> void:
 	_load_t0 = Time.get_ticks_msec()
+	_step_t0 = Time.get_ticks_usec()
 	# Игровая сцена работает и на паузе (кнопка «Назад»), её дети — только без паузы
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for c in get_children():
@@ -93,6 +103,7 @@ func _ready() -> void:
 	# Сборка по шагам под экраном загрузки (Loading): между шагами экран успевает
 	# перерисоваться и сдвинуть полосу. Пока идёт сборка, игра на паузе.
 	get_tree().paused = true
+	_step("setup")
 	Loading.set_progress(0.2, "Строим трассу")
 	await get_tree().process_frame
 	_mode = GameManager.mode
@@ -139,18 +150,21 @@ func _ready() -> void:
 	camera.target = player
 	camera.snap()
 	stage.cam2d = camera
+	_step("level_data")
 	Loading.set_progress(0.5, "Расставляем препятствия")
 	await get_tree().process_frame
 	stage.build_track(_start.y, level.finish.position.y if level.finish else _start.y - level.length)
+	_step("track3d")
 	Loading.set_progress(0.72, "Включаем свет")
 	await get_tree().process_frame
 	stage.attach_player(player, Skins.by_id(SaveManager.current_skin()))
+	_step("player3d")
 	Loading.set_progress(0.85, "Разогреваем шейдеры")
 	await stage.warmup()
+	_step("warmup")
 	AudioManager.duck_music(false)
 	AudioManager.set_intensity(0.0)
 	AudioManager.set_danger(false)
-	AudioManager.play("respawn", -8.0)
 
 	_connect_game()
 	var title := str(level.data.get("title", GameManager.current_level_title))
@@ -167,15 +181,20 @@ func _ready() -> void:
 	hud.set_coins(0)
 	hud.set_orbs(0)
 	hud.set_score(0)
+	if "--nohud" in OS.get_cmdline_user_args():   # QA: цена интерфейса
+		hud.visible = false
+	# Забег начинается, когда экран загрузки начал открываться: раньше шар уже летел
+	# под закрытым экраном (до 0,4 с вслепую), а звук появления звучал, пока шара не видно.
+	await Loading.finish()
+	if not is_inside_tree():
+		return
 	get_tree().paused = false
 	player.view.appear()
+	AudioManager.play("respawn", -8.0)
 	_running = true
 	PerfProbe.begin_run()
 	if _autoplay:
 		print("AUTOPLAY: LOADED ms=%d" % (Time.get_ticks_msec() - _load_t0))
-	if "--nohud" in OS.get_cmdline_user_args():   # QA: цена интерфейса
-		hud.visible = false
-	Loading.finish()
 	_start_tutorial()
 	GameManager.notify_web_ready()
 
@@ -236,9 +255,12 @@ func _mech_pump() -> void:
 		var waited := 0.0
 		while (is_instance_valid(_tut) and _tut.talking()) or (is_instance_valid(_intro) and _intro.talking()) \
 				or (not _running and waited < 6.0):
+			if not is_inside_tree() or _leaving:   # аудит: игрок ушёл со сцены — очередь больше не нужна
+				_mech_pumping = false
+				return
 			await get_tree().create_timer(0.25, false).timeout
 			waited += 0.25
-		if not _running or not player.alive:
+		if not is_inside_tree() or _leaving or not _running or not player.alive:
 			break
 		# Ближайший впереди объект; без объекта (зоны без узла) — по порядку
 		var best := 0
@@ -291,6 +313,8 @@ func _on_world_hint(text: String, c: Color) -> void:
 	_hint_seq += 1
 	var seq := _hint_seq
 	while is_instance_valid(_tut) and _tut.talking():
+		if not is_inside_tree():
+			return
 		await get_tree().create_timer(0.25, false).timeout
 		if seq != _hint_seq:
 			return
@@ -547,18 +571,27 @@ func _on_phase_used() -> void:
 	hud.popup("ФАЗА!", Color("d9b3ff"), _screen(player.global_position) + Vector2(0, -90), 34)
 
 
+## Отложенный вызов, который живёт не дольше сцены уровня (таймер дерева пережил бы
+## «Заново» и вызвал функцию уже удалённой игры) и стоит на паузе.
+func _later(sec: float, fn: Callable) -> void:
+	var tw := create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_STOP)
+	tw.tween_interval(sec)
+	tw.tween_callback(fn)
+
+
 func _on_picked(kind: String, value: int, at: Vector2) -> void:
 	combo.add(kind, at, value)
 	hud.fly_to_counter(_screen(at), kind)
 	if kind == "coin":
-		get_tree().create_timer(0.45, false).timeout.connect(func() -> void: hud.bump_coins(collectibles.coins))
+		_later(0.45, func() -> void: hud.bump_coins(collectibles.coins))
 
 
 ## v8 риск и награда: цепочка монет собрана целиком.
 func _on_chain_done(count: int, bonus: int, at: Vector2) -> void:
 	combo.add("coin_chain", at, count)
 	hud.popup("ЦЕПОЧКА x%d  +%d" % [count, bonus], Color("ffd23f"), _screen(at) + Vector2(0, -100), 40)
-	get_tree().create_timer(0.3, false).timeout.connect(func() -> void: hud.bump_coins(collectibles.coins))
+	_later(0.3, func() -> void: hud.bump_coins(collectibles.coins))
 
 
 ## v8: серия без ошибок — каждые CLEAN_STEP секунд без урона растущий бонус очков и монет.
@@ -714,6 +747,8 @@ func _on_player_died(reason: String) -> void:
 	if _autoplay and _mode == "endless":
 		print("AUTOPLAY: ENDLESS DIED blocks=%d nodes=%d items=%d extend_worst=%.1fms bonus=%s record=%s" % [_gen.n,
 				get_tree().get_node_count(), collectibles.item_count(), _ext_worst_us / 1000.0, _result.get("bonus_coins"), _result.get("record")])
+	if _autoplay and "--audio-audit" in OS.get_cmdline_user_args():
+		print(AudioManager.audit_report())
 	if _autoplay:
 		print("AUTOPLAY: DIED reason=%s pos=%s time=%.2f switches=%d hp_lost=%d progress=%.2f meters=%d" % [
 			reason, player.global_position, _time, player.switch_count, player.health.hp_lost, float(_result["progress"]),
@@ -777,6 +812,8 @@ func _on_finished() -> void:
 		print("AUTOPLAY: PERF ", _bot.call("perf_line"))
 		if "--perf" in OS.get_cmdline_user_args() or "--bench" in OS.get_cmdline_user_args():
 			print("PERFX: ", PerfProbe.report_line())
+		if "--audio-audit" in OS.get_cmdline_user_args():
+			print(AudioManager.audit_report())
 		if "--bench" in OS.get_cmdline_user_args():
 			PerfProbe.show_bench_result()
 		if _qa_quit:
@@ -854,7 +891,7 @@ func _share() -> void:
 # --- Пауза и переходы -----------------------------------------------------------------
 
 func _pause() -> void:
-	if not _running or _ended or get_tree().paused:
+	if not _running or _ended or _leaving or get_tree().paused:
 		return
 	GameManager.set_paused(true)
 	AudioManager.duck_music(true)
@@ -871,22 +908,34 @@ func _resume() -> void:
 	AudioManager.play("resume", -4.0, 1.0, 0.0)
 
 
-func _restart() -> void:
+## Уход с уровня уже начат («Заново», «Дальше», «Меню»): повторные и одновременные нажатия
+## игнорируются. Раньше двойное нажатие «Следующий уровень» перескакивало через уровень.
+var _leaving := false
+
+
+func _leave(action: Callable) -> void:
+	if _leaving:
+		return
+	_leaving = true
+	hud.lock_buttons()
 	await hud.fade_out(0.2).finished
-	GameManager.restart()
+	action.call()
+
+
+func _restart() -> void:
+	_leave(GameManager.restart)
 
 
 func _next() -> void:
-	await hud.fade_out(0.2).finished
-	GameManager.next_level()
+	_leave(GameManager.next_level)
 
 
 func _home() -> void:
-	await hud.fade_out(0.2).finished
-	if _mode == "daily":
-		GameManager.go_to_menu()
-	else:
-		GameManager.open_level_select(GameManager.style_id)
+	_leave(func() -> void:
+		if _mode == "daily":
+			GameManager.go_to_menu()
+		else:
+			GameManager.open_level_select(GameManager.style_id))
 
 
 func _notification(what: int) -> void:
@@ -899,6 +948,8 @@ func _notification(what: int) -> void:
 
 
 func _back() -> void:
+	if _leaving:
+		return
 	if get_tree().paused:
 		_resume()
 	elif _running:
@@ -917,4 +968,4 @@ func _unhandled_input(event: InputEvent) -> void:
 			_back()
 		KEY_R:
 			# Быстрый рестарт для тестов на ПК
-			GameManager.restart()
+			_restart()

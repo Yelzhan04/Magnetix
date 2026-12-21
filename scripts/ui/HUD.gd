@@ -841,6 +841,16 @@ func _open_overlay(dim: float = 0.6) -> VBoxContainer:
 	return v
 
 
+## Уход с уровня начат: кнопки экрана больше не нажимаются (без двойных переходов).
+func lock_buttons() -> void:
+	if _overlay and is_instance_valid(_overlay):
+		_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+		for b in _overlay.find_children("*", "BaseButton", true, false):
+			(b as BaseButton).disabled = true
+	if _pause_btn:
+		_pause_btn.disabled = true
+
+
 func close_overlay() -> void:
 	if _overlay and is_instance_valid(_overlay):
 		_overlay.queue_free()
@@ -920,7 +930,10 @@ func _achievement_rows(v: VBoxContainer, delay: float) -> void:
 		row.modulate.a = 0.0
 		var d := delay + i * 0.35
 		row.create_tween().tween_property(row, "modulate:a", 1.0, 0.25).set_delay(d)
-		get_tree().create_timer(d, true, false, true).timeout.connect(func() -> void: AudioManager.play("star", -3.0, 1.3))
+		var rtw := row.create_tween()
+		rtw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		rtw.tween_interval(d)
+		rtw.tween_callback(func() -> void: AudioManager.play("star", -3.0, 1.3))
 
 
 ## Победа: звёзды, Perfect Run, монеты, бонусы, достижения, статистика, «Дальше» / «Ещё раз» / «Меню».
@@ -937,7 +950,12 @@ func show_victory(res: Dictionary, has_next: bool) -> void:
 		stars.add_child(s)
 		if i < n:
 			var delay := 0.35 + i * 0.28
-			get_tree().create_timer(delay, true, false, true).timeout.connect(func() -> void:
+			# Твин на самой звезде: закрыли экран раньше («Дальше» до того, как зажглись звёзды) —
+			# твин исчезает вместе с ней (таймер дерева вызвал бы функцию с удалённой звездой)
+			var stw := s.create_tween()
+			stw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+			stw.tween_interval(delay)
+			stw.tween_callback(func() -> void:
 				s.kind = "star"
 				s.glow = 0.4
 				s.pivot_offset = s.size * 0.5
@@ -1117,9 +1135,10 @@ func _share_btn(parent: Container, h: float) -> Button:
 	b.pressed.connect(func() -> void:
 		b.disabled = true
 		share_requested.emit()
-		get_tree().create_timer(1.5, true, false, true).timeout.connect(func() -> void:
-			if is_instance_valid(b):
-				b.disabled = false))
+		var btw := b.create_tween()
+		btw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		btw.tween_interval(1.5)
+		btw.tween_callback(func() -> void: b.disabled = false))
 	parent.add_child(b)
 	return b
 

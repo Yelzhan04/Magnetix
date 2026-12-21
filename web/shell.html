@@ -262,6 +262,11 @@ body.desk #stage {
 	animation: shine 1.4s ease-in-out infinite;
 }
 @keyframes shine { to { transform: translateX(100%); } }
+/* Файлы скачаны, движок запускается: сколько осталось, измерить нельзя — без процентов,
+   полоса «дышит» (честная неопределённость вместо выдуманных 96 %). */
+#loader.busy .bar .fill { transform: scaleX(1) !important; animation: busy 1.2s ease-in-out infinite alternate; }
+#loader.busy .bar .fill::after { animation-duration: 0.9s; }
+@keyframes busy { from { opacity: 0.55; } to { opacity: 1; } }
 .meter {
 	display: flex;
 	justify-content: space-between;
@@ -430,7 +435,7 @@ $GODOT_HEAD_INCLUDE
 		<h1 class="logo">MAGNETI<span class="x">X</span></h1>
 		<p class="tagline">аркада в одно касание</p>
 		<div class="bar"><div class="fill" id="fill"></div></div>
-		<div class="meter"><span class="pct" id="pct">0%</span><span class="what" id="what">Загружаем игру</span></div>
+		<div class="meter"><span class="pct" id="pct">0%</span><span class="what"><span id="what">Загружаем игру</span> <span id="mb"></span></span></div>
 		<div class="tip" id="tip"></div>
 		<div class="notice" id="notice">
 			<div id="notice-text">Не удалось загрузить игру.</div>
@@ -548,6 +553,7 @@ GODOT_CONFIG.canvasResizePolicy = 0;
 	const fill = document.getElementById('fill');
 	const pct = document.getElementById('pct');
 	const what = document.getElementById('what');
+	const mb = document.getElementById('mb');
 	const tip = document.getElementById('tip');
 
 	/* ---------- Раскладка: телефон на весь экран, ПК — рамка 9:16 ---------- */
@@ -674,7 +680,8 @@ GODOT_CONFIG.canvasResizePolicy = 0;
 	const tipTimer = setInterval(nextTip, 3600);
 
 	/* ---------- Прогресс ---------- */
-	// 0–86 % — скачивание, дальше запуск движка и сборка меню
+	// Проценты — только за скачивание (настоящие байты). Запуск движка и сборку меню
+	// измерить нельзя: там полоса без процентов (класс busy), а не выдуманные 87…99 %.
 	let shown = 0.02;
 	let target = 0.02;
 	let phase = 'download';
@@ -690,16 +697,18 @@ GODOT_CONFIG.canvasResizePolicy = 0;
 			loaded += st[k].loaded;
 			total += st[k].total || st[k].loaded;
 		});
-		if (total > 0) setTarget(0.86 * Math.min(1, loaded / total));
+		if (total > 0) {
+			setTarget(Math.min(1, loaded / total));
+			mb.textContent = (loaded / 1048576).toFixed(1) + ' / ' + (total / 1048576).toFixed(1) + ' МБ';
+		}
 	}
 	window.__mx.listeners.push(onBytes);
 	function tick() {
-		if (phase === 'boot') target = Math.min(0.95, target + 0.0016);
-		if (phase === 'menu') target = Math.min(0.99, target + 0.0022);
-		shown += (target - shown) * 0.18;
+		if (phase !== 'download') return;
+		shown += (target - shown) * 0.25;
 		fill.style.transform = 'scaleX(' + Math.max(0.02, shown).toFixed(4) + ')';
-		pct.textContent = Math.floor(shown * 100 + 0.2) + '%';
-		if (phase !== 'done' && phase !== 'failed') requestAnimationFrame(tick);
+		pct.textContent = Math.floor(shown * 100) + '%';
+		requestAnimationFrame(tick);
 	}
 	requestAnimationFrame(tick);
 	(function watchDownload() {
@@ -707,7 +716,9 @@ GODOT_CONFIG.canvasResizePolicy = 0;
 		const names = Object.keys(st);
 		if (names.length && names.every(function (k) { return st[k].done; })) {
 			phase = 'boot';
-			setTarget(0.87, 'Запускаем движок');
+			pct.textContent = '100%';
+			loader.classList.add('busy');
+			what.textContent = 'Запускаем игру';
 			return;
 		}
 		setTimeout(watchDownload, 120);
@@ -719,8 +730,8 @@ GODOT_CONFIG.canvasResizePolicy = 0;
 		phase = 'done';
 		clearTimeout(hideTimer);
 		clearInterval(tipTimer);
+		loader.classList.remove('busy');
 		fill.style.transform = 'scaleX(1)';
-		pct.textContent = '100%';
 		what.textContent = 'Поехали!';
 		setTimeout(function () {
 			loader.classList.add('gone');
@@ -767,12 +778,16 @@ GODOT_CONFIG.canvasResizePolicy = 0;
 		}
 		if (qa) GODOT_CONFIG.args = (GODOT_CONFIG.args || []).concat(['--'], qa.split(/[ ,]+/).filter(Boolean));
 	} catch (e) {}
+	// ?boot=1 — метки времени запуска в консоль (QA: где тратится время до меню)
+	const bootLog = /[?&]boot=1/.test(location.search) ? function (w) { console.log('BOOTJS ' + w + ' ' + Math.round(performance.now())); } : function () {};
+	bootLog('start_game');
 	const engine = new Engine(GODOT_CONFIG);
 	engine.startGame({
 		onProgress: function () {},
 	}).then(function () {
+		bootLog('engine_started');
 		phase = 'menu';
-		setTarget(0.96, 'Готовим трассы');
+		what.textContent = 'Готовим меню';
 		// Если игра почему-то не позвала mxReady, всё равно убираем экран
 		hideTimer = setTimeout(finish, 12000);
 	}, fail);

@@ -24,6 +24,7 @@ var _lamp_mat: StandardMaterial3D
 
 func _init() -> void:
 	reason = "Пресс"
+	hint_kind = "crusher"
 
 
 func _configure(d: Dictionary) -> void:

@@ -34,6 +34,9 @@ var mode := "level"
 var run_data := {}
 var _skins_return := ""
 var _quitting := false
+## Идёт переход на уровень (экран загрузки закрывает экран): второй запрос в это время
+## игнорируется — двойное нажатие не запускает уровень дважды и не перескакивает через уровень.
+var _transition := false
 
 
 func _ready() -> void:
@@ -57,6 +60,7 @@ func notify_web_ready() -> void:
 	_web_ready_sent = true
 	await get_tree().process_frame
 	await get_tree().process_frame
+	BootTrace.mark("menu_drawn")
 	JavaScriptBridge.eval("window.mxReady && window.mxReady()", true)
 
 
@@ -155,6 +159,8 @@ func select_style(id: String) -> void:
 
 ## Экран выбора уровня для трассы.
 func open_level_select(id: String) -> void:
+	if _transition:
+		return
 	select_style(id)
 	Engine.time_scale = 1.0
 	get_tree().paused = false
@@ -179,6 +185,9 @@ func play_style(id: String) -> void:
 
 
 func play_level(style: String, idx: int) -> void:
+	if _transition:
+		return
+	_transition = true
 	mode = "level"
 	run_data = {}
 	select_style(style)
@@ -186,13 +195,18 @@ func play_level(style: String, idx: int) -> void:
 	attempts = 0
 	Engine.time_scale = 1.0
 	await _cover(false)
+	_free_other_world_fonts(TrackStyles.current().id)
 	AudioManager.play_music(TrackStyles.current().music_path)
 	get_tree().paused = false
 	get_tree().change_scene_to_file(GAME_SCENE)
+	_transition = false
 
 
 ## Бесконечный забег в мире style: трасса достраивается по ходу, конец — потеря всех сердец.
 func play_endless(style: String) -> void:
+	if _transition:
+		return
+	_transition = true
 	mode = "endless"
 	select_style(style)
 	run_data = {"seed": randi()}
@@ -202,13 +216,18 @@ func play_endless(style: String) -> void:
 	attempts = 0
 	Engine.time_scale = 1.0
 	await _cover(false)
+	_free_other_world_fonts(TrackStyles.current().id)
 	AudioManager.play_music(TrackStyles.current().music_path)
 	get_tree().paused = false
 	get_tree().change_scene_to_file(GAME_SCENE)
+	_transition = false
 
 
 ## Задание дня: одна трасса на день, цель и награда (RunModes.daily_info).
 func play_daily() -> void:
+	if _transition:
+		return
+	_transition = true
 	mode = "daily"
 	var info := RunModes.daily_info()
 	select_style(str(info["style"]))
@@ -219,9 +238,32 @@ func play_daily() -> void:
 	attempts = 0
 	Engine.time_scale = 1.0
 	await _cover(false)
+	_free_other_world_fonts(TrackStyles.current().id)
 	AudioManager.play_music(TrackStyles.current().music_path)
 	get_tree().paused = false
 	get_tree().change_scene_to_file(GAME_SCENE)
+	_transition = false
+
+
+## Шрифты хранят нарисованные буквы каждого размера (кэш глифов). За сессию по пяти мирам он
+## вырастал до ~60 МБ памяти и ~57 МБ текстур (замер QaJourney). Перед уровнем чистим кэш
+## шрифтов других миров: нужные буквы дорисуются, когда понадобятся (это быстро).
+func _free_other_world_fonts(style: String) -> void:
+	var keep := {"res://assets/fonts/RussoOne-Regular.ttf": true}   # 3D-надписи на трассе (все миры)
+	var cur := TrackStyles.by_id(style)
+	if cur:
+		keep[cur.font_path] = true
+	for st in TrackStyles.all():
+		if keep.has(st.font_path) or not ResourceLoader.has_cached(st.font_path):
+			continue
+		var f := load(st.font_path) as FontFile
+		if f:
+			# Только нарисованные размеры (текстуры букв); сам шрифт остаётся (clear_cache()
+			# удалил бы и его — меню потом рисовало бы карточки этим шрифтом с ошибками)
+			for ci in f.get_cache_count():
+				for sz in f.get_size_cache_list(ci):
+					f.remove_size_cache(ci, sz)
+			keep[st.font_path] = true   # шрифт общий у нескольких миров — чистим один раз
 
 
 ## Экран загрузки уровня (Loading) закрывает экран до смены сцены, поэтому
@@ -268,6 +310,8 @@ func next_level() -> void:
 
 
 func go_to_menu() -> void:
+	if _transition:
+		return
 	mode = "level"
 	Engine.time_scale = 1.0
 	Loading.hide_now()
@@ -297,12 +341,16 @@ func on_level_finished() -> void:
 
 
 func restart() -> void:
+	if _transition:
+		return
+	_transition = true
 	Engine.time_scale = 1.0
 	if mode == "endless":
 		run_data["seed"] = randi()   # новый забег — новая трасса
 	await _cover(true)
 	get_tree().paused = false
 	get_tree().reload_current_scene()
+	_transition = false
 
 
 func _set_state(s: State) -> void:

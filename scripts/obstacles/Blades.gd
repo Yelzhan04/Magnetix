@@ -24,6 +24,7 @@ var _sound_t := 0.0
 
 func _init() -> void:
 	reason = "Лезвия"
+	hint_kind = "blades"
 
 
 func _configure(d: Dictionary) -> void:

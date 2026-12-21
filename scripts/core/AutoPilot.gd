@@ -39,6 +39,8 @@ var _pause_at := -1.0
 var _frames := 0
 var _frame_us := 0
 var _worst_us := 0
+## QA: `--spikes[=мс]` — печатать кадры дольше порога (по умолчанию 120 мс).
+var _spike_us := _spike_threshold()
 var _last_us := 0
 var _bot_us := 0
 var _max_nodes := 0
@@ -90,8 +92,9 @@ func _process(delta: float) -> void:
 			_frames += 1
 			_frame_us += d
 			_worst_us = maxi(_worst_us, d)
-			if d > 120000 and "--spikes" in OS.get_cmdline_user_args():
-				print("AUTOPLAY: SPIKE t=%.2f ms=%d" % [_t, d / 1000])
+			if d > _spike_us:
+				print("AUTOPLAY: SPIKE t=%.2f ms=%.1f y=%d nodes=%d" % [_t, d / 1000.0, player.global_position.y if is_instance_valid(player) else 0,
+						int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))])
 		_last_us = now
 		_max_nodes = maxi(_max_nodes, int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)))
 		var dc := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
@@ -295,6 +298,15 @@ func _simulate(switch: bool) -> Dictionary:
 					"powerup":
 						value += 4.0
 	return {"hit": INF, "value": value}
+
+
+static func _spike_threshold() -> int:
+	for a in OS.get_cmdline_user_args():
+		if a == "--spikes":
+			return 120000
+		if a.begins_with("--spikes="):
+			return int(float(a.trim_prefix("--spikes=")) * 1000.0)
+	return 1 << 40
 
 
 ## Средняя и худшая стоимость кадра (реальное время; бот вычтен из среднего), максимум узлов.

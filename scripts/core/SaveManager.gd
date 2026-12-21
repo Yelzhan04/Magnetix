@@ -23,8 +23,9 @@ var loaded_from := ""   # "main" / "backup" / "new" — для тестов и �
 
 
 func _ready() -> void:
+	BootTrace.mark("save_start")
 	var args := OS.get_cmdline_user_args()
-	if "--autoplay" in args or "--test" in args or "--qa-save" in args:
+	if "--autoplay" in args or "--test" in args or "--qa-save" in args or "--qa-journey" in args:
 		use_files("qa_save")
 	load_game()
 

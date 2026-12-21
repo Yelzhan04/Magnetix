@@ -28,6 +28,8 @@ const TITLES := {
 	"pendulum": "Маятник", "mgate": "Механические ворота", "gear": "Шестерня", "clock_panel": "Часовая ловушка",
 	"timezone": "Зона времени", "conveyor": "Конвейер", "cargo": "Падающий груз", "crane": "Кран",
 	"dwall": "Кирпичная стена", "press": "Гидропресс",
+	"gate": "Энерговорота", "platform": "Движущаяся платформа", "crusher": "Пресс", "blades": "Лезвия",
+	"tunnel": "Гравитационный тоннель", "trap": "Магнитная ловушка", "spike_wall": "Шипованная стена",
 }
 
 var game: Node
@@ -234,6 +236,9 @@ class _Overlay extends Control:
 		if obj != Vector2.INF and obj.y < cy + 150.0 + 100.0:
 			cy = clampf(obj.y + 110.0, 180.0, maxf(180.0, ball.y - 330.0))
 		var card := Rect2((vs.x - w) * 0.5, cy, w, 150.0)
+		# Аудит: карточка всегда тёмная; в мирах с тёмным текстом интерфейса (Конструктор, Поп-арт)
+		# описание сливалось с фоном → на тёмной карточке текст светлый.
+		var body_col: Color = st.ui_text if st.ui_text.get_luminance() > 0.5 else Color(0.92, 0.94, 1.0)
 		st.box(ci, card, Color(0.04, 0.05, 0.1, 0.9 * a), 22, Color(intro.color, 0.8 * a), 3)
 		ci.draw_rect(Rect2(card.position, Vector2(8, card.size.y)), Color(c, a))
 		var title: String = MechanicIntro.TITLES.get(intro.kind, "Новое!")
@@ -242,7 +247,7 @@ class _Overlay extends Control:
 		ci.draw_string(st.font(900), card.position + Vector2(30, 52), ("НОВОЕ: " if not praise else "") + title.to_upper(),
 				HORIZONTAL_ALIGNMENT_LEFT, w - 50, 32, Color(st.ui_title, a))
 		ci.draw_multiline_string(st.font(600), card.position + Vector2(30, 92), intro.text,
-				HORIZONTAL_ALIGNMENT_LEFT, w - 50, 24, 2, Color(st.ui_text, a))
+				HORIZONTAL_ALIGNMENT_LEFT, w - 50, 24, 2, Color(body_col, a))
 		# Значок касания внизу: «попробуй сам»
 		if not praise:
 			var tp := Vector2(vs.x * 0.5, vs.y - 300.0)

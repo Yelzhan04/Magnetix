@@ -21,6 +21,7 @@ var _flow: CPUParticles3D
 
 func _init() -> void:
 	reason = "Магнитная ловушка"
+	hint_kind = "trap"
 
 
 func _configure(d: Dictionary) -> void:

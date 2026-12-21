@@ -33,6 +33,7 @@ func _exit_tree() -> void:
 
 
 func _ready() -> void:
+	surface.hint_kind = "platform"   # обучение при первой встрече (MechanicIntro)
 	add_child(surface)
 	_apply()
 	if Stage3D.current:
