@@ -83,10 +83,7 @@ func _build_view(root: Node3D) -> void:
 	var gold := th.mat_metal(th.c_trim, 0.22)
 	var black := th.mat_metal(Color(0.05, 0.05, 0.06), 0.3)
 	var H := Theme3D.WALL_H + 0.1
-	# Арка: три золотые колонны и перекладина над трассой
-	for x in [-3.2, 0.0, 3.2]:
-		th.mi(th.box_mesh(Vector3(0.14, 0.2, H + 0.5)), gold, Vector3(x, 0, Theme3D.FLOOR_Z + (H + 0.5) * 0.5), root)
-	th.mi(th.box_mesh(Vector3(6.6, 0.16, 0.1)), gold, Vector3(0, 0, Theme3D.FLOOR_Z + H + 0.5), root)
+	th.arch(root,6.4,H+0.5)
 	for i in 2:
 		var door := Node3D.new()
 		door.position = Vector3(-1.6 if i == 0 else 1.6, 0, 0)
@@ -95,6 +92,9 @@ func _build_view(root: Node3D) -> void:
 		# Ступенчатый золотой веер на створке
 		for k in 3:
 			th.mi(th.box_mesh(Vector3(2.6 - k * 0.7, THICK * Theme3D.U + 0.02, 0.05)), gold, Vector3(0, 0, Theme3D.FLOOR_Z + 0.2 + k * 0.22), door)
+		for j in 7:
+			var bar := th.mi(th.box_mesh(Vector3(0.05,0.035,H*0.88)),gold,Vector3((j-3)*0.39,-THICK*Theme3D.U*0.5-0.025,Theme3D.FLOOR_Z+H*0.5),door)
+			bar.rotation.y = (j-3)*0.22
 		_doors.append(door)
 		var lamp := th.new_neon(Color("ff5b4a"), 0.4)
 		_lamps.append(lamp)

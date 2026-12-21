@@ -37,10 +37,14 @@ var c_trim := Color(0.75, 0.8, 0.9)
 var alpha_glow := false
 var _mats := {}
 var _meshes := {}
+var districts := {}
+var scenery := ShaderMaterial.new()
 
 
 func _init(st: TrackStyle) -> void:
 	style = st
+	scenery.shader = preload("res://shaders/district.gdshader")
+	scenery.set_shader_parameter("city_type", TrackStyles.IDS.find(st.id))
 	kind = {"classic": "neon", "scifi": "space", "popart": "toon", "artdeco": "deco", "brick": "plastic"}.get(st.id, "neon")
 	c_n = st.color_blue
 	c_s = st.color_red
@@ -120,7 +124,7 @@ func setup_environment(env: Environment, light: DirectionalLight3D, high_quality
 			env.glow_intensity = 1.1
 			env.fog_light_color = style.sky_bottom.lerp(Color(0.05, 0.1, 0.25), 0.5)
 			env.fog_density = 0.018
-			light.light_color = Color(0.85, 0.9, 1.0)
+			light.light_color = Color("b7dcff")
 			light.light_energy = 0.9
 		"space":
 			env.ambient_light_color = Color(0.45, 0.32, 0.65)
@@ -128,7 +132,7 @@ func setup_environment(env: Environment, light: DirectionalLight3D, high_quality
 			env.glow_intensity = 1.25
 			env.fog_light_color = Color(0.12, 0.04, 0.22)
 			env.fog_density = 0.015
-			light.light_color = Color(0.85, 0.8, 1.0)
+			light.light_color = Color("b6caff")
 			light.light_energy = 0.85
 		"toon":
 			env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
@@ -138,11 +142,11 @@ func setup_environment(env: Environment, light: DirectionalLight3D, high_quality
 			env.glow_hdr_threshold = 1.2
 			env.fog_enabled = false
 			env.adjustment_saturation = 1.05
-			light.light_color = Color(1, 0.98, 0.92)
+			light.light_color = Color("fff5da")
 			light.light_energy = 0.95
 			light.shadow_opacity = 0.45
 		"deco":
-			env.ambient_light_color = Color(0.5, 0.42, 0.3)
+			env.ambient_light_color = Color("cf9556")
 			env.ambient_light_energy = 0.55
 			env.glow_intensity = 0.9
 			env.fog_light_color = Color(0.03, 0.03, 0.05)
@@ -151,7 +155,7 @@ func setup_environment(env: Environment, light: DirectionalLight3D, high_quality
 			light.light_energy = 1.0
 		"plastic":
 			# Цех: тёплый верхний свет, лёгкая дымка, лампы светятся
-			env.ambient_light_color = Color(0.72, 0.68, 0.6)
+			env.ambient_light_color = Color("a9afc0")
 			env.ambient_light_energy = 0.5
 			env.glow_intensity = 0.6
 			env.glow_hdr_threshold = 1.1
@@ -202,7 +206,7 @@ func mat_body(pole: int = Magnetism.Pole.NEUTRAL) -> StandardMaterial3D:
 			"deco":
 				m.albedo_color = c_metal
 				m.metallic = 0.3
-				m.roughness = 0.07
+				m.roughness = 0.19
 				m.clearcoat_enabled = true
 				m.clearcoat = 1.0
 			"plastic":
@@ -310,7 +314,7 @@ func mat_metal(c: Color = Color(0.55, 0.58, 0.66), rough: float = 0.25) -> Stand
 		_m265 = StandardMaterial3D.new()
 		var m := _m265
 		m.albedo_color = c
-		m.metallic = 0.0 if kind == "plastic" else 0.95
+		m.metallic = 0.62 if kind == "plastic" else 0.86
 		m.roughness = rough
 		if kind == "toon":
 			m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
@@ -789,6 +793,9 @@ func make_surface(size2: Vector2, pole: int) -> SurfaceView3D:
 			# Торцы-заглушки
 			for sy in [-1.0, 1.0]:
 				mi(box_mesh(Vector3(W + 0.04, 0.06, H + 0.04)), mat_trim(), Vector3(0, sy * (L * 0.5 - 0.03), zc), root)
+			if kind == "neon" and magnetic:
+				for sy in [-1.0,1.0]:
+					mi(box_mesh(Vector3(W*0.86,0.09,0.036)),v.accent,Vector3(0,sy*maxf(0,L*0.5-0.16),FLOOR_Z+H+0.012),root)
 			if kind == "deco":
 				for sx in [-1.0, 1.0]:
 					mi(box_mesh(Vector3(0.025, L, 0.03)), mat_trim(), Vector3(sx * W * 0.5, 0, FLOOR_Z + H), root)
@@ -852,7 +859,8 @@ func make_spikes(size2: Vector2, spike_w: float) -> Node3D:
 	var n := maxi(1, roundi(size2.x / spike_w))
 	var w := size2.x / n * U
 	var h := size2.y * U
-	var cone := cyl_mesh(0.0, w * 0.46, h, 8)
+	var sides := int({"neon":4,"space":5,"toon":3,"deco":8,"plastic":6}[kind])
+	var cone := cyl_mesh(w*0.12 if kind=="plastic" else 0.0, w*0.46, h, sides)
 	var mat := _spike_mat()
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -904,6 +912,16 @@ func _spike_mat() -> StandardMaterial3D:
 
 
 ## Финишные ворота: шахматная полоса + арка с надписью.
+func arch(root: Node3D, width: float, h: float) -> void:
+	var key := "arch_%.3f_%.3f" % [width,h]
+	if not _meshes.has(key):
+		_meshes[key] = preload("res://scripts/view3d/DistrictMesh.gd").new().arch(kind,width,h)
+	var arch_view := mi(_meshes[key],scenery,Vector3(0,0,FLOOR_Z),root)
+	arch_view.rotation.x = PI*0.5
+	arch_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	arch_view.set_meta("keep",true)
+
+
 func make_finish(size2: Vector2) -> Node3D:
 	var root := Node3D.new()
 	var W := size2.x * U
@@ -930,16 +948,8 @@ func make_finish(size2: Vector2) -> Node3D:
 		for i in cells:
 			var m := white if (i + r) % 2 == 0 else black
 			mi(box_mesh(Vector3(cw, cw, 0.03)), m, Vector3(-W * 0.5 + (i + 0.5) * cw, (r - 0.5) * cw, FLOOR_Z + 0.015), root)
-	# Арка
-	for sx in [-1.0, 1.0]:
-		for i in 3:
-			mi(box_mesh(Vector3(0.32 - 0.055 * i, 0.4, 0.14)), mat_trim(),
-				Vector3(sx * (W * 0.5 - 0.1), 0, FLOOR_Z + 0.08 + i * 0.15), root)
-	var arch_mat := new_neon(c_gold, 1.7) if kind in ["neon", "space", "deco"] else mat_metal(c_gold, 0.3)
-	for sx in [-1.0, 1.0]:
-		mi(box_mesh(Vector3(0.16, 0.16, 2.2)), arch_mat, Vector3(sx * (W * 0.5 - 0.1), 0, FLOOR_Z + 1.1), root)
-	mi(box_mesh(Vector3(W, 0.16, 0.16)), arch_mat, Vector3(0, 0, FLOOR_Z + 2.2), root)
-	var t := label("ФИНИШ", 120, c_gold.lightened(0.3), root, Vector3(0, 0, FLOOR_Z + 2.55), Color(0, 0, 0, 0.6))
+	arch(root,W,2.05)
+	var t := label("ФИНИШ", 120, c_gold.lightened(0.3), root, Vector3(0, 0, FLOOR_Z + 3.04), Color(0, 0, 0, 0.6))
 	t.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	var glow := mi(quad_mesh(Vector2(W, 1.8)), new_glow(c_gold, 1, 0.35), Vector3(0, 0, FLOOR_Z + 1.0), root)
 	glow.rotation.x = PI * 0.5

@@ -7,9 +7,9 @@ extends Node3D
 static var current: Stage3D
 
 ## Наклон камеры от вертикали, градусы (0 = строго сверху).
-@export var pitch_deg: float = 27.0
+@export var pitch_deg: float = 31.0
 @export var distance: float = 11.5
-@export var base_fov: float = 47.0
+@export var base_fov: float = 51.5
 ## Насколько камера смотрит вперёд шара, ед. 3D.
 @export var lead: float = 2.7
 @export var follow_speed: float = 8.0
@@ -196,11 +196,8 @@ func build_track(y_start_2d: float, y_finish_2d: float) -> void:
 	var y0 := -y_start_2d * Theme3D.U - 14.0
 	var y1 := -y_finish_2d * Theme3D.U + 30.0
 	floor_mesh = theme.make_floor(y0, y1)
-	if theme.kind in ["toon", "plastic", "deco"]:
-		(floor_mesh.mesh as PlaneMesh).size.x = 40.0
-		(floor_mesh.material_override as ShaderMaterial).set_shader_parameter("half_width", 20.0)
-	else:
-		(floor_mesh.material_override as ShaderMaterial).set_shader_parameter("half_width", 4.5)
+	(floor_mesh.mesh as PlaneMesh).size.x = 7.36
+	(floor_mesh.material_override as ShaderMaterial).set_shader_parameter("half_width", 3.68)
 	views.add_child(floor_mesh)
 	floor_mat = floor_mesh.material_override as ShaderMaterial
 	floor_mat.set_shader_parameter("blob", 0.0 if shadows_on else 0.5)
@@ -445,12 +442,19 @@ func set_tint(c: Color) -> void:
 	_tint_target = c
 
 
+var _scenery_time := 0.0
+
+
 func _process(delta: float) -> void:
 	if player == null:
 		return
 	var p2 := player.interpolated_position()
 	if ball:
 		ball.sync(p2, player.side_velocity(), delta)
+		_scenery_time += delta
+		theme.scenery.set_shader_parameter("clock", _scenery_time)
+		theme.scenery.set_shader_parameter("field_pos", ball.position)
+		theme.scenery.set_shader_parameter("charge", ball.light.light_color)
 		if floor_mat:
 			floor_mat.set_shader_parameter("ball_pos", ball.position)
 			if not real_lights:

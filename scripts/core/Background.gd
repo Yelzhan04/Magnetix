@@ -78,6 +78,12 @@ static func configure_sky(mat: ShaderMaterial, st: TrackStyle) -> void:
 
 func apply_style(st: TrackStyle) -> void:
 	configure_sky(_sky_mat, st)
+	if st.id == "brick":
+		_sky_mat.set_shader_parameter("mode",0)
+		_sky_mat.set_shader_parameter("top_color",Color("201721"))
+		_sky_mat.set_shader_parameter("bottom_color",Color("321916"))
+		_sky_mat.set_shader_parameter("haze_a",Color("b54213"))
+		_sky_mat.set_shader_parameter("haze_b",Color("67260b"))
 	RenderingServer.set_default_clear_color(st.sky_bottom)
 
 
