@@ -58,8 +58,12 @@ func setup(th: Theme3D, sk: Dictionary) -> void:
 	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	body.add_child(core)
 
-	ring.mesh = th.torus_mesh(R * 1.35, R * 1.55, 40)
-	ring_mat = th.new_neon(Color.WHITE, 3.0)
+	# The collar rides the squashed body and never participates in physics.
+	var collar := th.mi(th.torus_mesh(R * 0.86, R * 1.045, 32),
+		th.mat_metal(Color("d5e6ff"), 0.19), Vector3.ZERO, body)
+	collar.rotation = Vector3(0.22, 0, 0.45)
+	ring.mesh = th.torus_mesh(R * 1.32, R * 1.46, 36)
+	ring_mat = th.new_neon(Color.WHITE, 1.25)
 	ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ring.material_override = ring_mat
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -191,10 +195,10 @@ func sync(pos2: Vector2, side_vel: Vector2, delta: float) -> void:
 	_side = side_vel
 	var want := theme.pole_color(pole)
 	_col = _col.lerp(want, 1.0 - exp(-delta * 20.0))
-	_pulse = move_toward(_pulse, 0.0, delta * 3.5)
+	_pulse = move_toward(_pulse, 0.0, delta * 4.5)
 	_hurt = move_toward(_hurt, 0.0, delta * 2.5)
 	_flash = move_toward(_flash, 0.0, delta * 5.0)
-	_squash = move_toward(_squash, 0.0, delta * 3.5)
+	_squash = move_toward(_squash, 0.0, delta * 4.5)
 	_appear = minf(1.0, _appear + delta * 2.2)
 
 	# Кольцо: у N наклонено в одну сторону и крутится по часовой, у S — наоборот
@@ -208,14 +212,14 @@ func sync(pos2: Vector2, side_vel: Vector2, delta: float) -> void:
 	ring_mat.albedo_color = _col.lightened(0.15)
 	ring_mat.emission = _col
 
-	var intensity := 1.0 + 0.25 * combo_level + 0.8 * _pulse
+	var intensity := 1.0 + 0.12 * combo_level + 0.42 * _pulse
 	core_mat.set_shader_parameter("pole_color", _col)
 	core_mat.set_shader_parameter("intensity", intensity)
 	core_mat.set_shader_parameter("flash", _flash)
 	core_mat.set_shader_parameter("hurt", _hurt)
 	core_mat.set_shader_parameter("alpha_mul", 0.38 + 0.12 * sin(_t * 30.0) if phase_on else 1.0)
 	light.light_color = _col
-	light.light_energy = (1.3 + 0.5 * combo_level + 2.5 * _pulse + 2.0 * _flash) * (1.0 if _alive else 0.0)
+	light.light_energy = (1.1 + 0.32 * combo_level + 1.6 * _pulse + 1.4 * _flash) * (1.0 if _alive else 0.0)
 	sparks.color = _col.lightened(0.2)
 	# v8: анимированные скины — радужные частицы, «сердцебиение» пульсара (цвет полюса не трогаем)
 	var anim := str(skin.get("anim", ""))

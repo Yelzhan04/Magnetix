@@ -129,8 +129,9 @@ void fragment() {
 		float r = length(p.xy);
 		pat = pow(0.5 + 0.5 * sin(r * 16.0 - TIME * 9.0), 5.0) * (0.35 + beat) + beat * 0.6;
 	} else {                       // стандарт: энергетические прожилки
-		float n = fbm(p * 2.6 + vec3(0.0, t * 0.8, 0.0));
-		pat = smoothstep(0.42, 0.72, n);
+		float stripe = abs(dot(lp, vec3(-0.42, 0.88, 0.21)));
+		pat = 1.0 - smoothstep(0.012, 0.045, abs(stripe - 0.19));
+		rough = 0.17;
 	}
 	base = mix(core_color.rgb, glow_color.rgb, clamp(pat, 0.0, 1.0));
 	if (pattern == 12) {
@@ -147,7 +148,13 @@ void fragment() {
 	if (pattern == 8) {
 		em = pole_color.rgb * fres * 3.5 + glow_color.rgb * pow(fres, 3.0) * 4.0;
 	}
-	em += vec3(flash) + hurt_col * hurt * 2.0;
+	if (pattern == 0) {
+		vec3 enamel = mix(pole_color.rgb, glow_color.rgb, 0.2);
+		float spec = pow(max(0.0, dot(NORMAL, normalize(vec3(-0.44,0.52,0.73)))), 32.0);
+		ALBEDO = mix(enamel * (0.6 + 0.4 * facing), hurt_col, hurt);
+		em = enamel * (0.28 + 0.25 * center + fres * 1.5) + vec3(spec + pat * 0.44);
+	}
+	em += vec3(flash * 0.65) + hurt_col * hurt * 1.35;
 	EMISSION = em * intensity;
 	ALPHA = alpha_mul;
 }

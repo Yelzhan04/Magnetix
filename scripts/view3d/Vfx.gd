@@ -60,7 +60,7 @@ static func burst(pos: Vector3, color: Color, amount: int = 24, speed: float = 3
 	p.gravity = gravity
 	p.initial_velocity_min = speed * 0.35
 	p.initial_velocity_max = speed
-	p.damping_min = speed * 0.4
+	p.damping_min = speed * 0.62
 	p.damping_max = speed * 0.9
 	p.scale_amount_min = 0.6
 	p.scale_amount_max = 1.3
@@ -130,7 +130,7 @@ static func shock(pos: Vector3, color: Color, radius: float = 1.4, life: float =
 	m.scale = Vector3(s0, s0, 1)
 	var tw := m.create_tween().set_parallel()
 	tw.tween_property(m, "scale", Vector3(s1, s1, 1), life).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_method(func(v: float) -> void: mat.set_shader_parameter("strength", v), strength, 0.0, life)
+	tw.tween_method(func(v: float) -> void: mat.set_shader_parameter("strength", v), strength, 0.0, life).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	m.set_meta("tw", tw)
 
 
@@ -144,13 +144,13 @@ static func flash(pos: Vector3, color: Color, energy: float = 4.0, light_range: 
 		return
 	var l := OmniLight3D.new()
 	l.light_color = color
-	l.light_energy = energy
+	l.light_energy = energy * 0.78
 	l.omni_range = light_range
 	l.shadow_enabled = false
 	root.add_child(l)
 	l.global_position = pos
 	var tw := l.create_tween()
-	tw.tween_property(l, "light_energy", 0.0, life)
+	tw.tween_property(l, "light_energy", 0.0, life).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_callback(l.queue_free)
 
 
