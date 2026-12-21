@@ -11,8 +11,13 @@ extends Node
 ##
 ## Звуки — пул плееров; один и тот же звук не чаще раза в MIN_GAP мс и не больше
 ## MAX_VOICES копий одновременно (10 монет за кадр не «трещат»).
-## В assets/audio процедурные плейсхолдеры (gen_audio.py, gen_sfx2.py, gen_audio3.py) —
-## дизайнер может заменить файлы с теми же именами.
+## compose_districts.py создаёт музыку, фон и локальные варианты игровых эффектов.
+const LOCAL_EVENTS := ["coin", "orb", "land", "crusher", "phase", "gate_open",
+	"zap", "explosion", "damage", "whoosh", "blade", "pulse"]
+var _district_sfx := {}
+var _crossfade: Tween
+var _amb_fade: Tween
+var _victory_fade: Tween
 
 const SFX_DIR := "res://assets/audio/sfx/"
 const AMB_DIR := "res://assets/audio/ambient/"
@@ -58,6 +63,7 @@ var _music_path := ""
 var _amb: AudioStreamPlayer
 var _amb_path := ""
 var _duck := 0.0
+var _duck_target := 0.0
 var _last_played := {}
 var _intensity := 0.0
 var _intensity_target := 0.0
@@ -127,7 +133,7 @@ func set_volume(bus: String, v: float, save: bool = true) -> void:
 	if i < 0:
 		return
 	AudioServer.set_bus_mute(i, v <= 0.001)
-	AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 0.001)))
+	AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 0.001)) - (_duck if bus in ["Music", "Ambient"] else 0.0))
 	match bus:
 		"Music":
 			music_volume = v
@@ -162,8 +168,14 @@ func play_music(path: String) -> void:
 	if base == null:
 		push_warning("[Audio] нет музыки: %s" % path)
 		return
+	_kill_fades()
 	_music_path = path
 	var world := path.get_file().get_basename().trim_prefix("music_")
+	_district_sfx.clear()
+	for event in LOCAL_EVENTS:
+		var file := "res://assets/audio/districts/%s/%s.wav" % [world, event]
+		if ResourceLoader.exists(file):
+			_district_sfx[event] = load(file)
 	var stream: AudioStream = _with_loop(base)
 	var drive_path := path.get_base_dir().path_join("drive_%s.ogg" % world)
 	if ResourceLoader.exists(drive_path):
@@ -181,11 +193,20 @@ func play_music(path: String) -> void:
 	nw.volume_db = -40.0
 	nw.play()
 	var tw := create_tween().set_parallel()
-	tw.tween_property(nw, "volume_db", MUSIC_BASE_DB - _duck, 0.8)
+	_crossfade = tw
+	tw.tween_property(nw, "volume_db", MUSIC_BASE_DB, 0.8)
 	if old.playing:
+		play("whoosh", -12.0)
 		tw.tween_property(old, "volume_db", -60.0, 0.8)
 		tw.chain().tween_callback(old.stop)
 	_play_ambient(AMB_DIR + "amb_%s.ogg" % world)
+
+
+func _kill_fades() -> void:
+	# A pending callback must never stop a player reused for the next district.
+	for fade in [_crossfade, _amb_fade, _victory_fade]:
+		if fade != null and fade.is_valid():
+			fade.kill()
 
 
 func _with_loop(s: AudioStream) -> AudioStream:
@@ -204,6 +225,7 @@ func _play_ambient(path: String) -> void:
 		_amb.stop()
 		return
 	var tw := create_tween()
+	_amb_fade = tw
 	if _amb.playing:
 		tw.tween_property(_amb, "volume_db", -60.0, 0.5)
 	tw.tween_callback(func() -> void:
@@ -231,12 +253,21 @@ func victory_sting(perfect: bool) -> void:
 		get_tree().create_timer(0.55, true, false, true).timeout.connect(func() -> void: play("perfect", -3.0))
 	var m := _music[_cur]
 	var tw := create_tween()
+	if _victory_fade and _victory_fade.is_valid():
+		_victory_fade.kill()
+	_victory_fade = tw
 	tw.tween_property(m, "volume_db", MUSIC_BASE_DB - 14.0, 0.2)
 	tw.tween_interval(2.2)
-	tw.tween_property(m, "volume_db", MUSIC_BASE_DB - _duck, 1.2)
+	tw.tween_property(m, "volume_db", MUSIC_BASE_DB, 1.2)
 
 
 func _process(delta: float) -> void:
+	# Pause attenuation is independent of player crossfades and saved volume.
+	if not is_equal_approx(_duck, _duck_target):
+		_duck = move_toward(_duck, _duck_target, 34.0 * delta)
+		for bus in ["Music", "Ambient"]:
+			var gain := linear_to_db(maxf(float(volumes[bus]), 0.001))
+			AudioServer.set_bus_volume_db(AudioServer.get_bus_index(bus), gain - _duck)
 	if not is_equal_approx(_intensity, _intensity_target):
 		_intensity = move_toward(_intensity, _intensity_target, delta * (1.2 if _intensity_target > _intensity else 0.5))
 		var s := _music[_cur].stream as AudioStreamSynchronized
@@ -295,7 +326,7 @@ func play(sfx_name: String, volume_db: float = 0.0, pitch: float = 1.0, pitch_ji
 	if now - int(_last_played.get(sfx_name, -1000)) < int(MIN_GAP.get(sfx_name, 30)):
 		_count(sfx_name, "gap")
 		return
-	var stream: AudioStream = _sfx[sfx_name]
+	var stream: AudioStream = _district_sfx.get(sfx_name, _sfx[sfx_name])
 	var pool := _ui_pool if ui else _pool
 	var voices := 0
 	for q in pool:
@@ -327,10 +358,7 @@ func has_sfx(sfx_name: String) -> bool:
 
 ## Приглушить музыку (пауза, экран смерти) и вернуть обратно.
 func duck_music(duck: bool, amount: float = 10.0) -> void:
-	_duck = amount if duck else 0.0
-	var tw := create_tween().set_parallel()
-	tw.tween_property(_music[_cur], "volume_db", MUSIC_BASE_DB - _duck, 0.3)
-	tw.tween_property(_amb, "volume_db", AMB_BASE_DB - _duck, 0.3)
+	_duck_target = amount if duck else 0.0
 
 
 ## Старый переключатель «звук вкл/выкл»: выключает и музыку, и звуки.
@@ -385,6 +413,7 @@ func set_page_hidden(hidden: bool) -> void:
 
 ## Остановить все звуки (выход из игры: иначе движок жалуется на незакрытые потоки).
 func stop_all() -> void:
+	_kill_fades()
 	for p in _pool + _ui_pool:
 		p.stop()
 		p.stream = null
