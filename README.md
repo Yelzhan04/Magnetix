@@ -6,6 +6,9 @@ Godot **4.7.2** · портрет 720×1280 · рендерер Compatibility (�
 Физика и логика — 2D, картинка — 3D (2.5D): металлические платформы, светящиеся магнитные поверхности,
 отражения, мягкие тени, свечение (bloom), частицы.
 
+## Телефоны (Android / iOS)
+Сборка APK/AAB и загрузка в TestFlight через GitHub Actions — см. **BUILD_MOBILE.md**.
+
 ## Как запустить
 1. Godot 4.7.2 (стандартная версия, не .NET): https://godotengine.org/download
 2. Project Manager → **Import** → `project.godot` из этой папки.

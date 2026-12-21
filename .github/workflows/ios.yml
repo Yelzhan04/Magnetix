@@ -1,0 +1,74 @@
+# Сборка iOS и загрузка в TestFlight.
+# Запускается вручную (Actions → iOS → TestFlight → Run workflow) и при пуше тега вида v1.0.0.
+# Минуты на Mac дорогие (в приватном репозитории бесплатно ~200 мин/мес, одна сборка ≈ 15 мин),
+# поэтому на каждый пуш в main она НЕ запускается.
+# Настройка секретов — BUILD_MOBILE.md.
+name: iOS → TestFlight
+
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: "Загрузить в TestFlight"
+        type: boolean
+        default: true
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: ios
+  cancel-in-progress: false
+
+jobs:
+  ios:
+    # Машина с macOS и Xcode. Можно поменять без правки файла: Settings → Variables → IOS_RUNNER
+    runs-on: ${{ vars.IOS_RUNNER || 'macos-26' }}
+    timeout-minutes: 60
+    env:
+      GODOT_VERSION: "4.7.2"
+      GODOT_CACHE_DIR: ${{ github.workspace }}/../godot-cache
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Самый новый Xcode на машине
+        run: |
+          XC=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
+          if [ -n "$XC" ]; then sudo xcode-select -s "$XC/Contents/Developer"; fi
+          xcodebuild -version
+
+      - name: Кэш Godot
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/../godot-cache
+          key: godot-${{ env.GODOT_VERSION }}-ios
+
+      - name: Godot и шаблон iOS
+        run: bash tools/ci/get_godot.sh ios
+
+      - name: Сборка (и загрузка в TestFlight)
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          IOS_P12_BASE64: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
+          IOS_P12_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+          IOS_PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          # Номер сборки должен расти с каждой загрузкой; BUILD_NUMBER_OFFSET — если нужно начать с большего
+          BUILD_NUMBER: ${{ github.run_number }}
+          BUILD_NUMBER_OFFSET: ${{ vars.BUILD_NUMBER_OFFSET || 0 }}
+          UPLOAD: ${{ (github.event_name == 'push' || inputs.upload) && '1' || '0' }}
+        run: |
+          export BUILD_NUMBER=$(( BUILD_NUMBER + BUILD_NUMBER_OFFSET ))
+          bash tools/ci/ios_build.sh
+
+      - name: Сохранить .ipa и логи
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: magnetix-ios-${{ github.run_number }}
+          path: |
+            build/ios/ipa/*.ipa
+            build/ios/*.log
+          if-no-files-found: ignore
+          retention-days: 14

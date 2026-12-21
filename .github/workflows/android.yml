@@ -1,0 +1,122 @@
+# Сборка Android: APK (ставится на телефон напрямую) и AAB (для Google Play).
+# Запускается при каждом пуше в main и вручную (Actions → Android → Run workflow).
+# Готовые файлы: страница запуска → Artifacts → magnetix-android.
+# Если заданы секреты Google Play, AAB сразу уходит во внутреннее тестирование.
+# Настройка — BUILD_MOBILE.md.
+name: Android
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      GODOT_VERSION: "4.7.2"
+      GODOT_CACHE_DIR: ${{ github.workspace }}/../godot-cache
+      # Номер сборки растёт сам; BUILD_NUMBER_OFFSET (Settings → Variables) — если нужно начать с большего числа
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Кэш Godot
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/../godot-cache
+          key: godot-${{ env.GODOT_VERSION }}-android
+
+      - name: Godot и шаблоны Android
+        run: bash tools/ci/get_godot.sh android
+
+      - name: Android SDK (build-tools и платформа под шаблон Godot)
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "build-tools;36.1.0" "platforms;android-36" >/dev/null
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-4.7.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          EOF
+          sed -i 's/^ *//' ~/.config/godot/editor_settings-4.7.tres
+          cat ~/.config/godot/editor_settings-4.7.tres
+
+      - name: Ключ подписи
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::Нет секрета ANDROID_KEYSTORE_BASE64 (см. BUILD_MOBILE.md)"; exit 1
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          {
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$RUNNER_TEMP/release.keystore"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=$KEYSTORE_ALIAS"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$KEYSTORE_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      - name: Номер сборки
+        run: |
+          CODE=$(( BUILD_NUMBER + ${{ vars.BUILD_NUMBER_OFFSET || 0 }} ))
+          sed -i "s/^version\/code=.*/version\/code=$CODE/" export_presets.cfg
+          echo "VERSION_CODE=$CODE" >> "$GITHUB_ENV"
+          grep -m1 '^version/name' export_presets.cfg
+          echo "version/code=$CODE"
+
+      - name: Импорт ресурсов
+        run: |
+          mkdir -p build && touch build/.gdignore
+          "$GODOT_BIN" --headless --path . --import || true
+
+      - name: Экспорт APK
+        run: |
+          mkdir -p build/android
+          "$GODOT_BIN" --headless --path . --export-release "Android" build/android/Magnetix.apk
+          test -s build/android/Magnetix.apk
+
+      - name: Экспорт AAB (Gradle)
+        run: |
+          # Шаблон Gradle ставится в android/ (папка в .gitignore) прямо перед экспортом
+          "$GODOT_BIN" --headless --path . --install-android-build-template --export-release "Android AAB" build/android/Magnetix.aab
+          test -s build/android/Magnetix.aab
+
+      - name: Сохранить файлы
+        uses: actions/upload-artifact@v4
+        with:
+          name: magnetix-android-${{ env.VERSION_CODE }}
+          path: |
+            build/android/Magnetix.apk
+            build/android/Magnetix.aab
+          retention-days: 30
+
+      - name: Проверить, настроен ли Google Play
+        id: play
+        env:
+          PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: echo "enabled=$([ -n "$PLAY_JSON" ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+
+      - name: Загрузка в Google Play (внутреннее тестирование)
+        if: steps.play.outputs.enabled == 'yes'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.yelzhan.magnetix
+          releaseFiles: build/android/Magnetix.aab
+          track: internal
+          status: ${{ vars.PLAY_RELEASE_STATUS || 'completed' }}

@@ -2,3 +2,10 @@
 /android/
 /build/
 *.tmp
+# ключи подписи (tools/ci/signing.sh) — никогда не коммитить
+/signing/
+*.keystore
+*.jks
+*.p12
+*.p8
+*.mobileprovision
