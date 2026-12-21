@@ -49,7 +49,7 @@ class _Card extends Control:
 		ci.draw_style_box(frame, sr)
 		# Логотип
 		var brand := TrackStyles.by_id("classic").font(900)
-		_center(ci, brand, "MAGNETIX", 86, 64, Color.WHITE, 12, Color(0.18, 0.4, 1.0, 0.8))
+		_center(ci, brand, "MAGNETIXX", 86, 64, Color.WHITE, 12, Color(0.18, 0.4, 1.0, 0.8))
 		var f9 := st.font(900)
 		var f7 := st.font(700)
 		var title_c := Color.WHITE

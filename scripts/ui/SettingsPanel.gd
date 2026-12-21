@@ -16,7 +16,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.55)
+	dim.color = Color("030a1ac9")
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 	var v := UIKit.center_panel(self, 560)
@@ -104,14 +104,14 @@ func _slider_row(v: VBoxContainer, title: String, value: float, cb: Callable) ->
 	s.step = 0.05
 	s.value = value
 	s.focus_mode = Control.FOCUS_NONE
-	s.custom_minimum_size = Vector2(0, 40)
+	s.custom_minimum_size = Vector2(0, 48)
 	var grab := StyleBoxFlat.new()
 	grab.bg_color = UIKit.st().ui_accent
 	grab.content_margin_top = 6
 	grab.content_margin_bottom = 6
 	grab.set_corner_radius_all(6)
 	var track := StyleBoxFlat.new()
-	track.bg_color = Color(UIKit.st().ui_text, 0.18)
+	track.bg_color = Color("344b6b")
 	track.content_margin_top = 6
 	track.content_margin_bottom = 6
 	track.set_corner_radius_all(6)

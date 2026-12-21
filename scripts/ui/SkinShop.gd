@@ -125,7 +125,7 @@ class SkinTile extends Button:
 		elif anim == "pulse":
 			beat = 1.0 + 0.12 * pow(maxf(0.0, sin(_t * 3.2)), 12.0)
 		var sb := UIKit.panel_style(glow if selected else Color(st.ui_border, 0.35), 22)
-		sb.bg_color = Color(0.03, 0.04, 0.09, 0.92)
+		sb.bg_color = st.ui_bg.lerp(glow, 0.14) if selected else st.ui_bg
 		if selected:
 			sb.set_border_width_all(4)
 			sb.shadow_color = Color(glow, 0.45)
@@ -197,18 +197,18 @@ func _ready() -> void:
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	box.offset_left = 32
 	box.offset_right = -32
-	box.offset_top = 56
-	box.offset_bottom = -30
+	box.offset_top = maxf(36, UIKit.inset() + 8)
+	box.offset_bottom = -maxf(30, UIKit.inset(true))
 	box.add_theme_constant_override("separation", 12)
 	add_child(box)
 	UIKit.top_bar(box, "СКИНЫ ШАРА", _back)
 
 	_frame = PreviewFrame.new()
-	_frame.custom_minimum_size = Vector2(656, 440)
+	_frame.custom_minimum_size = Vector2(656, clampf(get_viewport_rect().size.y * 0.30, 300, 440))
 	_frame.mouse_filter = Control.MOUSE_FILTER_STOP
 	_frame.gui_input.connect(_on_frame_input)
 	box.add_child(_frame)
-	_preview = SkinPreview.new(Vector2(644, 428))
+	_preview = SkinPreview.new(_frame.custom_minimum_size - Vector2(12, 12))
 	_preview.position = Vector2(6, 6)
 	_frame.preview = _preview
 	_frame.add_child(_preview)
@@ -232,6 +232,7 @@ func _ready() -> void:
 	box.add_child(_name)
 	_info = UIKit.label("", 22, 600, Color(st.ui_text, 0.75))
 	_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_info)
 	_action = UIKit.button("", 32, true)
 	_action.custom_minimum_size = Vector2(440, 84)
@@ -242,6 +243,7 @@ func _ready() -> void:
 	# Зачем копить монеты: ближайший скин и сколько до него осталось
 	_goal = UIKit.label("", 22, 800, Color("ffd34d"))
 	_goal.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_goal)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -293,7 +295,7 @@ func _mode_toggle() -> HBoxContainer:
 		var b := Button.new()
 		b.text = "ВИТРИНА" if i == 0 else "В ИГРЕ"
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(124, 44)
+		b.custom_minimum_size = Vector2(132, 62)
 		b.add_theme_font_override("font", TrackStyles.current().font(800))
 		b.add_theme_font_size_override("font_size", 18)
 		b.pressed.connect(_set_mode.bind(i))
@@ -359,7 +361,7 @@ func _update_goal() -> void:
 	elif int(g["need"]) == 0:
 		_goal.text = "Монет хватает на новый скин — выбирай со значком «КУПИ»"
 	else:
-		_goal.text = "Монеты — за уровни, задания дня и забеги. До «%s» ещё %d" % [g["skin"]["name"], int(g["need"])]
+		_goal.text = "До скина «%s» осталось монет — %d" % [g["skin"]["name"], int(g["need"])]
 
 
 func _refresh_action() -> void:

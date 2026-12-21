@@ -21,7 +21,6 @@ class TrackCard extends Button:
 	var total := 5
 	var locked := false
 	var lock_hint := ""
-	var _t := 0.0
 
 	func _init(st: TrackStyle, i: int) -> void:
 		style = st
@@ -30,7 +29,7 @@ class TrackCard extends Button:
 		focus_mode = Control.FOCUS_NONE
 		clip_contents = true
 		custom_minimum_size = Vector2(640, 176)
-		_t = i * 1.3
+
 		for sname in ["normal", "hover", "pressed", "focus", "disabled"]:
 			add_theme_stylebox_override(sname, StyleBoxEmpty.new())
 		button_down.connect(func() -> void:
@@ -122,8 +121,9 @@ class DailyCard extends Button:
 			create_tween().tween_property(self, "scale", Vector2.ONE, 0.15).set_trans(Tween.TRANS_BACK))
 
 	func _process(delta: float) -> void:
-		_t += delta
-		queue_redraw()
+		if not locked:
+			_t += delta
+			queue_redraw()
 
 	func _draw() -> void:
 		_paint(self)
@@ -206,7 +206,7 @@ func _ready() -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 12)
 	box.add_child(top)
-	var gear := UIKit.icon_button("gear", 76)
+	var gear := UIKit.icon_button("gear", 84)
 	gear.pressed.connect(func() -> void: add_child(SettingsPanel.new()))
 	top.add_child(gear)
 	var spacer := Control.new()
@@ -215,14 +215,14 @@ func _ready() -> void:
 	var coins := UIKit.CoinCounter.new(30)
 	coins.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(coins)
-	var ach := UIKit.icon_button("crown", 76)
+	var ach := UIKit.icon_button("crown", 84)
 	ach.pressed.connect(func() -> void:
 		AudioManager.play("ui_open", -6.0)
 		add_child(AchievementsPanel.new()))
 	top.add_child(ach)
 	if "--qa-achievements" in OS.get_cmdline_user_args():   # QA-снимок панели достижений
 		add_child.call_deferred(AchievementsPanel.new())
-	var skins := UIKit.icon_button("ball", 76)
+	var skins := UIKit.icon_button("ball", 84)
 	skins.pressed.connect(GameManager.open_skins)
 	top.add_child(skins)
 	if Skins.can_buy_any():   # монет хватает на скин — точка на кнопке
@@ -245,6 +245,8 @@ func _ready() -> void:
 	while idx + 1 < GameManager.level_count(sid_now) and GameManager.is_unlocked(sid_now, idx + 1):
 		idx += 1
 	var play := UIKit.button("ИГРАТЬ", 40, true)
+	play.icon = UIKit.glyph("play")
+	play.add_theme_constant_override("icon_max_width", 44)
 	play.position = Vector2(288, 24)
 	play.custom_minimum_size = Vector2(314, 84)
 	play.pressed.connect(GameManager.play_level.bind(sid_now, idx))

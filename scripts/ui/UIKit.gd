@@ -3,6 +3,39 @@ extends RefCounted
 ## Общие элементы интерфейса в оформлении текущего стиля трассы:
 ## панели, кнопки, подписи, значки (сердце, монета, сфера, звезда, бонусы, пауза).
 
+const ICONS := ["gear","crown","ball","coin","heart","star","lock","pause","back","check",
+	"play","restart","home","bolt","crystal","orb","shield","magnet","fire","flag",
+	"speed","slowmo","double","phase","pulse"]
+const ICON_X := [10,264,498,746,982,1246]
+const ICON_Y := [22,265,516,756,995,1248]
+static var _atlas := {}
+
+
+static func glyph(kind: String) -> AtlasTexture:
+	if ArtPack.disabled:
+		return null
+	var key := kind.trim_prefix("bonus_").trim_suffix("_empty")
+	if key == "health":
+		key = "heart"
+	if key == "gem":
+		key = "crystal"
+	if _atlas.has(key):
+		return _atlas[key]
+	var i := ICONS.find(key)
+	if i < 0:
+		return null
+	var x := i % 5
+	var y := floori(i / 5.0)
+	var tex := AtlasTexture.new()
+	tex.atlas = preload("res://art/flux/icons.png")
+	var ratio := tex.atlas.get_size() / 1254.0
+	tex.region = Rect2(Vector2(ICON_X[x], ICON_Y[y]) * ratio,
+		Vector2(ICON_X[x+1]-ICON_X[x], ICON_Y[y+1]-ICON_Y[y]) * ratio)
+	tex.filter_clip = true
+	_atlas[key] = tex
+	return tex
+
+
 static func inset(bottom := false) -> float:
 	if OS.get_name() not in ["iOS", "Android"]:
 		return 0.0
@@ -77,6 +110,7 @@ static func style_label(l: Label, size: int, weight: int = 700, color: Color = C
 
 static func button(text: String, size: int = 30, accent: bool = false) -> Button:
 	var b := Button.new()
+	b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
 	style_button(b, size, accent)
@@ -117,11 +151,10 @@ static func style_button(b: Button, size: int = 30, accent: bool = false) -> voi
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(k, txt)
 	b.add_theme_color_override("font_disabled_color", Color(s.ui_text, 0.4))
-	if not b.has_meta("art_bg"):
-		b.add_theme_stylebox_override("normal", normal)
-		b.add_theme_stylebox_override("hover", hover)
-		b.add_theme_stylebox_override("pressed", pressed)
-		b.add_theme_stylebox_override("disabled", disabled)
+	b.add_theme_stylebox_override("normal", normal)
+	b.add_theme_stylebox_override("hover", hover)
+	b.add_theme_stylebox_override("pressed", pressed)
+	b.add_theme_stylebox_override("disabled", disabled)
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	b.button_down.connect(func() -> void:
 		b.pivot_offset = b.size * 0.5
@@ -147,6 +180,7 @@ class Icon extends Control:
 	var glow := 0.0
 
 	func _init(k: String = "coin", c: Color = Color.WHITE, sz: float = 40.0) -> void:
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		kind = k
 		color = c
 		custom_minimum_size = Vector2(sz, sz)
@@ -211,7 +245,7 @@ static var _baking := {}         # key -> Array[WeakRef] значков, жду�
 
 
 static func baked_icon(kind: String, c: Color, px: Vector2, who: CanvasItem) -> Texture2D:
-	if ArtPack.texture("icons/icon_%s.svg" % kind):
+	if glyph(kind) or ArtPack.texture("icons/icon_%s.svg" % kind):
 		return null   # SVG-значок и так одна текстура
 	var sz := Vector2i(maxi(4, roundi(px.x)), maxi(4, roundi(px.y)))
 	var key := "%s|%s|%d|%d" % [kind, c.to_html(), sz.x, sz.y]
@@ -272,9 +306,11 @@ static func draw_icon(ci, kind: String, r: Rect2, c: Color, fill: float = 1.0, g
 	if glow > 0.0:
 		ci.draw_texture_rect(Magnetism.glow_texture(), Rect2(ctr - Vector2(s, s), Vector2(s, s) * 2.0), false, Color(c, glow))
 	# v9: свой рисунок из art/…/icons/icon_<kind>.svg (пак графики) вместо нарисованного кодом
-	var art := ArtPack.texture("icons/icon_%s.svg" % kind)
+	var art: Texture2D = glyph(kind)
+	if not art:
+		art = ArtPack.texture("icons/icon_%s.svg" % kind)
 	if art:
-		ArtPack.draw_fit(ci, art, r, Color(1, 1, 1, c.a))
+		ArtPack.draw_fit(ci, art, r, Color(0.55, 0.67, 0.84, c.a * 0.42) if kind.ends_with("_empty") else Color(1, 1, 1, c.a))
 		if fill < 1.0:
 			ci.draw_arc(ctr, s * 0.52, -PI * 0.5, -PI * 0.5 + TAU * fill, 32, Color(c, 0.95), maxf(3.0, s * 0.08), true)
 		return
@@ -427,28 +463,8 @@ static func bonus_glyph(ci, kind: String, ctr: Vector2, s: float, c: Color) -> v
 				ci.draw_arc(ctr, s * (0.1 + k * 0.1), 0, TAU, 24, Color(c, 1.0 - k * 0.25), w * 0.6, true)
 
 
-## v9: фон кнопки из art/…/ui/button_bg.svg (button_accent_bg, button_disabled_bg), если он есть.
-static func _art_button(b: Button, normal: StyleBox, disabled: StyleBox, accent: bool) -> void:
-	var tn := ArtPack.stylebox("ui/button_accent_bg.svg" if accent else "ui/button_bg.svg", normal)
-	if tn == null:
-		return
-	var hover := tn.duplicate() as StyleBoxTexture
-	hover.modulate_color = Color(1.12, 1.12, 1.12)
-	var pressed := tn.duplicate() as StyleBoxTexture
-	pressed.modulate_color = Color(0.82, 0.82, 0.82)
-	var td := ArtPack.stylebox("ui/button_disabled_bg.svg", disabled)
-	if td == null:
-		td = tn.duplicate() as StyleBoxTexture
-		td.modulate_color = Color(1, 1, 1, 0.45)
-	b.add_theme_stylebox_override("normal", tn)
-	b.add_theme_stylebox_override("hover", hover)
-	b.add_theme_stylebox_override("pressed", pressed)
-	b.add_theme_stylebox_override("disabled", td)
-	b.set_meta("art_bg", true)
-
-
 ## Карточка-панель по центру экрана.
-static func center_panel(parent: Control, width: float) -> VBoxContainer:
+static func center_panel(parent: Control, width: float, animate := true) -> VBoxContainer:
 	var pc := PanelContainer.new()
 	var psb := panel_style(st().ui_accent, 34, maxf(st().ui_bg.a, 0.92))
 	# v10: окно приподнято над экраном — мягкая тень снизу
@@ -461,8 +477,9 @@ static func center_panel(parent: Control, width: float) -> VBoxContainer:
 	pc.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	pc.grow_vertical = Control.GROW_DIRECTION_BOTH
 	parent.add_child(pc)
-	pc.modulate.a = 0
-	pc.create_tween().set_ignore_time_scale(true).tween_property(pc, "modulate:a", 1.0, 0.19).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if animate:
+		pc.modulate.a = 0
+		pc.create_tween().set_ignore_time_scale(true).tween_property(pc, "modulate:a", 1.0, 0.19).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 14)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -532,6 +549,11 @@ static func menu_background(parent: Control) -> ColorRect:
 	sky.material = mat
 	Background.configure_sky(mat, st())
 	parent.add_child(sky)
+	var veil := ColorRect.new()
+	veil.color = Color("050d21b5")
+	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sky.add_child(veil)
 	return sky
 
 
