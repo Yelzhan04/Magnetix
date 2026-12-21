@@ -78,7 +78,10 @@ class LevelCard extends Button:
 			ci.draw_string(f, c + Vector2(-tsz.x * 0.5, fs * 0.36), ns, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, st.ui_title)
 		var x := 132.0
 		var text_col := Color(st.ui_text, 1.0 if not locked else 0.45)
-		ci.draw_string(st.font(800), Vector2(x, 54), title, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 20, int(32 * st.font_size_scale), text_col)
+		var heading := ("%02d   " % num if locked else "") + title
+		var width := size.x - x - 20
+		var pts := UIKit.fit_size(st.font(800), heading, width, 32)
+		ci.draw_string(st.font(800), Vector2(x, 54), heading, HORIZONTAL_ALIGNMENT_LEFT, width, pts, text_col)
 		for i in 3:
 			UIKit.draw_icon(ci, "star" if i < stars else "star_empty", Rect2(x + i * 42, 70, 36, 36), Color("ffd34d") if not locked else Color(st.ui_text, 0.25))
 		var sub: String = "Пройди уровень %d" % (num - 1) if locked else ("Рекорд: %d" % best if best > 0 else _kind(num))
@@ -139,8 +142,8 @@ class EndlessCard extends Button:
 		var text_col := Color(st.ui_text, 1.0 if not locked else 0.45)
 		ci.draw_string(st.font(900), Vector2(x, 54), "БЕСКОНЕЧНЫЙ ЗАБЕГ", HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 20,
 				int(30 * st.font_size_scale), st.ui_title if not locked else text_col)
-		var sub := "Пройди уровень 1" if locked else ("Рекорд: %d м" % best if best > 0 else "Беги, пока есть сердца. Монеты сохраняются")
-		ci.draw_string(st.font(600), Vector2(x, 96), sub, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 20, int(22 * st.font_size_scale), Color(text_col, 0.8))
+		var sub := "Пройди уровень 1" if locked else ("Рекорд: %d м" % best if best > 0 else "Беги до потери всех сердец. Монеты останутся")
+		ci.draw_string(st.font(600), Vector2(x, 96), sub, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 20, UIKit.fit_size(st.font(600), sub, size.x - x - 20, 22), Color(text_col, 0.8))
 
 
 func _ready() -> void:
@@ -199,10 +202,6 @@ func _ready() -> void:
 		card.create_tween().tween_property(card, "modulate:a", 1.0, 0.22).set_delay(mini(i, 5) * 0.035)
 		card.pressed.connect(_play.bind(i))
 		list.add_child(card)
-		card.modulate.a = 0.0
-		var tw := create_tween()
-		tw.tween_interval(0.08 * i)
-		tw.tween_property(card, "modulate:a", 1.0, 0.25)
 	if not levels.is_empty():
 		var first_done := bool(SaveManager.level_record(levels[0]["id"]).get("completed", false))
 		var ec := EndlessCard.new(style, SaveManager.endless_best(sid), not first_done)

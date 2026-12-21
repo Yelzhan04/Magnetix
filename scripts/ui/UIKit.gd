@@ -36,6 +36,12 @@ static func glyph(kind: String) -> AtlasTexture:
 	return tex
 
 
+static func fit_size(font: Font, text: String, width: float, points: int) -> int:
+	while points > 16 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, points).x > width:
+		points -= 1
+	return points
+
+
 static func inset(bottom := false) -> float:
 	if OS.get_name() not in ["iOS", "Android"]:
 		return 0.0

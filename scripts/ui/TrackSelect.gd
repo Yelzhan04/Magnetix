@@ -1,5 +1,5 @@
 extends Control
-## Экран выбора трассы: пять стилей, у каждого живое превью в своём оформлении.
+## Экран выбора трассы: пять панорам и быстрый запуск последнего доступного уровня.
 ## Касание карточки — экран уровней этой трассы. Вверху: настройки, монеты, скины шара.
 
 var _sky_mat: ShaderMaterial
@@ -11,7 +11,7 @@ var _daily: DailyCard
 var _drag: UIKit.DragScroll
 
 
-## Карточка стиля: фон стиля, анимированное превью (стены, шипы, шар), название.
+## Карточка стиля: панорама, название, прогресс и звёзды.
 class TrackCard extends Button:
 	var style: TrackStyle
 	var index := 0
@@ -156,8 +156,10 @@ class DailyCard extends Button:
 					size.x - x - 110, 22, Color(1, 1, 1, 0.75))
 		else:
 			var world: String = st.title if st else ""
-			ci.draw_string(Magnetism.font(700), Vector2(x, 84), world + " · " + RunModes.goal_text(info),
-					HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 24, 22, Color(1, 1, 1, 0.9))
+			var goal := world + " · " + RunModes.goal_text(info)
+			var width := size.x - x - 24
+			ci.draw_string(Magnetism.font(700), Vector2(x, 84), goal,
+					HORIZONTAL_ALIGNMENT_LEFT, width, UIKit.fit_size(Magnetism.font(700), goal, width, 22), Color(1, 1, 1, 0.9))
 			var line := "Выполнено! Завтра новое задание" if done else "Награда +%d" % RunModes.daily_reward(info)
 			ci.draw_string(Magnetism.font(800), Vector2(x, 122), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 24,
 					Color("29ffd1") if done else gold)
@@ -200,7 +202,7 @@ func _ready() -> void:
 	box.offset_right = -40
 	box.offset_top = maxf(28, UIKit.inset() + 8)
 	box.offset_bottom = -maxf(24, UIKit.inset(true))
-	box.add_theme_constant_override("separation", 16)
+	box.add_theme_constant_override("separation", 12)
 	add_child(box)
 
 	var top := HBoxContainer.new()
@@ -235,7 +237,7 @@ func _ready() -> void:
 	_title.add_theme_constant_override("shadow_offset_y", 6)
 	box.add_child(_title)
 	var hero := Control.new()
-	hero.custom_minimum_size.y = 180
+	hero.custom_minimum_size.y = 166
 	hero.draw.connect(func() -> void: UIKit.panorama(hero, Rect2(Vector2.ZERO, hero.size), 0))
 	box.add_child(hero)
 	var sid_now := GameManager.style_id
@@ -247,12 +249,12 @@ func _ready() -> void:
 	var play := UIKit.button("ИГРАТЬ", 40, true)
 	play.icon = UIKit.glyph("play")
 	play.add_theme_constant_override("icon_max_width", 44)
-	play.position = Vector2(288, 24)
+	play.position = Vector2(288, 18)
 	play.custom_minimum_size = Vector2(314, 84)
 	play.pressed.connect(GameManager.play_level.bind(sid_now, idx))
 	hero.add_child(play)
 	var target := UIKit.label("%s  ·  %02d" % [TrackStyles.by_id(sid_now).title, idx + 1], 22)
-	target.position = Vector2(282, 124)
+	target.position = Vector2(282, 114)
 	target.size.x = 326
 	target.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hero.add_child(target)
@@ -266,7 +268,7 @@ func _ready() -> void:
 	_drag = UIKit.drag_scroll(scroll)
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 18)
+	list.add_theme_constant_override("separation", 12)
 	scroll.add_child(list)
 
 	var daily := DailyCard.new()
@@ -313,8 +315,7 @@ func _process(delta: float) -> void:
 
 
 func _on_daily_pressed(card: DailyCard) -> void:
-	if _drag.moved:
-		return
+	# This action is pinned outside the scroll container.
 	if card.locked:
 		AudioManager.play("combo_break", -6.0)
 		var tw0 := card.create_tween()
