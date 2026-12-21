@@ -94,25 +94,37 @@ func _build_view(root: Node3D) -> void:
 	var th := theme
 	var W := width * Theme3D.U
 	var c := th.c_special
-	var frame := th.mat_metal(Color(0.3, 0.28, 0.36), 0.25)
-	for sx in [-1.0, 1.0]:
-		th.mi(th.box_mesh(Vector3(0.26, 0.5, 1.6)), frame, Vector3(sx * (W * 0.5 + 0.05), 0, Theme3D.FLOOR_Z + 0.8), root)
-		th.mi(th.box_mesh(Vector3(0.06, 0.52, 1.5)), th.mat_neon(c, 2.0), Vector3(sx * (W * 0.5 - 0.1), 0, Theme3D.FLOOR_Z + 0.8), root)
-	th.mi(th.box_mesh(Vector3(W + 0.4, 0.5, 0.2)), frame, Vector3(0, 0, Theme3D.FLOOR_Z + 1.65), root)
+	th.arch(root,W,1.64)
+	var panel := th.mat_body()
 	for side in [-1, 1]:
 		var door := Node3D.new()
 		root.add_child(door)
 		_doors.append(door)
-		th.mi(th.box_mesh(Vector3(W * 0.5, 0.26, 1.2)), th.mat_metal(Color(0.2, 0.18, 0.26), 0.3), Vector3(side * W * 0.25, 0, Theme3D.FLOOR_Z + 0.6), door)
+		th.mi(th.box_mesh(Vector3(W * 0.5, 0.26, 1.2)), panel, Vector3(side * W * 0.25, 0, Theme3D.FLOOR_Z + 0.6), door)
 		th.mi(th.box_mesh(Vector3(0.05, 0.28, 1.2)), th.mat_neon(c, 2.5), Vector3(side * 0.03, 0, Theme3D.FLOOR_Z + 0.6), door)
-		for k in 3:
-			th.mi(th.box_mesh(Vector3(W * 0.42, 0.27, 0.04)), th.mat_neon(c.darkened(0.2), 1.2), Vector3(side * W * 0.25, 0, Theme3D.FLOOR_Z + 0.25 + k * 0.35), door)
+		var trim := th.mat_trim()
+		for k in 5:
+			var px: float = side*W*(0.055+0.097*k)
+			var z := Theme3D.FLOOR_Z+0.6
+			match th.kind:
+				"neon":
+					th.mi(th.box_mesh(Vector3(0.1,0.3,0.52+0.12*k)),th.mat_neon(c,1.15),Vector3(px,0,z),door)
+				"space":
+					th.mi(th.crystal_mesh(0.19,0.46),th.mat_neon(c,0.9),Vector3(px,-0.12,z),door)
+				"deco":
+					var ray := th.mi(th.box_mesh(Vector3(0.065,0.04,1.02)),trim,Vector3(px,-0.16,z),door)
+					ray.rotation.y = side*(k-2)*0.19
+				"toon":
+					var star := th.mi(th.star_mesh(5,0.25,0.12),th.mat_neon(Color("ff354d"),0.48),Vector3(px,-0.17,z),door)
+					star.rotation.x = PI*0.5
+				"plastic":
+					th.mi(th.box_mesh(Vector3(0.22,0.29,1.0)),trim,Vector3(px,0,z),door).rotation.y = 0.37
 	_field_mat = th.new_glow(c, 1, 0.8)
 	_field_mat.set_shader_parameter("freq", 4.0)
 	var f := th.mi(th.quad_mesh(Vector2(W, 1.4)), _field_mat, Vector3(0, 0, Theme3D.FLOOR_Z + 0.7), root)
 	f.rotation.x = PI * 0.5
 	f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_label = th.label("", 110, Color.WHITE, root, Vector3(0, 0, Theme3D.FLOOR_Z + 2.1), Color(c.darkened(0.5), 0.9))
+	_label = th.label("", 110, Color.WHITE, root, Vector3(0, 0, Theme3D.FLOOR_Z + 2.72), Color(c.darkened(0.5), 0.9))
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 
 
