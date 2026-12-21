@@ -729,7 +729,7 @@ func fly_to_counter(screen_from: Vector2, kind: String) -> void:
 
 ## Всплывающий текст в точке экрана.
 func popup(text: String, c: Color, screen_at: Vector2, size: int = 30) -> void:
-	var l := UIKit.label(text, size, 900, c)
+	var l := UIKit.label(text, mini(size, 34), 900, c)
 	l.add_theme_constant_override("outline_size", 8)
 	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
 	# Ширина по тексту; центр не ближе 20 px к краю экрана
@@ -737,14 +737,20 @@ func popup(text: String, c: Color, screen_at: Vector2, size: int = 30) -> void:
 	var vw := get_viewport().get_visible_rect().size.x
 	var cx := clampf(screen_at.x, w * 0.5 + 20.0, vw - w * 0.5 - 20.0)
 	l.size = Vector2(w, 40)
-	l.position = Vector2(cx - w * 0.5, screen_at.y - 30.0)
+	var y := screen_at.y - 30.0
+	for other in get_tree().get_nodes_in_group("hud_rewards"):
+		if absf(other.position.x + other.size.x * 0.5 - cx) < (other.size.x + w) * 0.5:
+			if absf(other.position.y - y) < 54.0:
+				y = other.position.y - 58.0
+	l.position = Vector2(cx - w * 0.5, maxf(y, _top + 180))
+	l.add_to_group("hud_rewards")
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.pivot_offset = Vector2(w * 0.5, 20)
 	root.add_child(l)
 	l.scale = Vector2(0.6, 0.6)
 	var tw := l.create_tween()
-	tw.tween_property(l, "scale", Vector2(1.1, 1.1), 0.12).set_trans(Tween.TRANS_BACK)
-	tw.parallel().tween_property(l, "position:y", l.position.y - 90, 0.9).set_ease(Tween.EASE_OUT)
+	tw.tween_property(l, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(l, "position:y", l.position.y - 74, 0.7).set_ease(Tween.EASE_OUT)
 	tw.tween_property(l, "modulate:a", 0.0, 0.3)
 	tw.tween_callback(l.queue_free)
 
@@ -772,8 +778,7 @@ func bonus_started(kind: String, duration: float, c: Color) -> void:
 	if duration <= 0.0:
 		return
 	if not _bonus_icons.has(kind):
-		# Figma-макет: значок бонуса в оправе (art/<мир>/icons/icon_bonus_<бонус>.svg), если он есть
-		var ik := ("bonus_" + kind) if ArtPack.has("icons/icon_bonus_%s.svg" % kind) else kind
+		var ik := kind
 		var ic := UIKit.Icon.new(ik, c, 68.0 if ik != kind else 54.0)   # у значка в оправе поля под свечение
 		_bonus_row.add_child(ic)
 		_bonus_icons[kind] = {"icon": ic, "dur": duration}
@@ -826,6 +831,7 @@ func fade_out(duration: float = 0.25) -> Tween:
 
 func _open_overlay(dim: float = 0.6) -> VBoxContainer:
 	close_overlay()
+	get_tree().call_group(&"gameplay_hints", &"hide")
 	_overlay = Control.new()
 	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -860,6 +866,7 @@ func lock_buttons() -> void:
 func close_overlay() -> void:
 	if _overlay and is_instance_valid(_overlay):
 		_overlay.queue_free()
+		get_tree().call_group(&"gameplay_hints", &"show")
 	_overlay = null
 
 
@@ -970,8 +977,8 @@ func show_victory(res: Dictionary, has_next: bool) -> void:
 				s.kind = "star"
 				s.glow = 0.4
 				s.pivot_offset = s.size * 0.5
-				s.scale = Vector2(1.8, 1.8)
-				s.create_tween().tween_property(s, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK)
+				s.scale = Vector2(1.25, 1.25)
+				s.create_tween().tween_property(s, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 				s.queue_redraw()
 				AudioManager.play("star", -4.0, 1.0 + i * 0.12))
 	if res.get("perfect", false):

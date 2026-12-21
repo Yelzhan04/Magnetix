@@ -14,6 +14,18 @@ var _games := 0      # сколько раз создавалась игрова
 var _last_game: Node
 
 
+func _capture(screen: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shot-dir="):
+			await _wait(1.2 if screen == "victory" else 0.35)
+			await RenderingServer.frame_post_draw
+			var path := arg.trim_prefix("--shot-dir=").path_join(screen + ".png")
+			_check(get_viewport().get_texture().get_image().save_png(path) == OK, screen)
+			return
+
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_tree().node_added.connect(_on_node_added)
@@ -198,6 +210,7 @@ func _run() -> void:
 	var t_game: float = g._time
 	await _wait(0.6)
 	_check(g.player.global_position == p0 and is_equal_approx(g._time, t_game), "на паузе шар и время стоят")
+	await _capture("pause")
 	g.hud.resume_requested.emit()
 	g.hud.resume_requested.emit()
 	await _frame()
@@ -224,6 +237,7 @@ func _run() -> void:
 	_check(bool(SaveManager.level_record("classic_01").get("completed", false)), "прогресс уровня 1 сохранён")
 	_check(GameManager.is_unlocked("classic", 1), "уровень 2 открылся")
 	_check(g.hud._overlay != null and is_instance_valid(g.hud._overlay), "экран победы показан")
+	await _capture("victory")
 
 	# 6. «Дальше» двойным нажатием → уровень 2
 	var games0 := _games
@@ -266,6 +280,7 @@ func _run() -> void:
 	await _wait(2.0)
 	_check(not get_tree().paused, "пауза во время смерти не включается")
 	_check(g.hud._overlay != null and is_instance_valid(g.hud._overlay), "экран поражения показан")
+	await _capture("defeat")
 	_check(is_equal_approx(Engine.time_scale, 1.0), "после смерти скорость времени 1 (%.2f)" % Engine.time_scale)
 	games0 = _games
 	gid = g.get_instance_id()

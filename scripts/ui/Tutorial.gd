@@ -55,6 +55,7 @@ static func arrows_wanted() -> bool:
 
 
 func _ready() -> void:
+	add_to_group(&"gameplay_hints")
 	layer = 4
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	_ov = _Overlay.new()
@@ -371,6 +372,7 @@ class _Overlay extends Control:
 			var e := fmod(ph + i * 0.5, 1.0)
 			ci.draw_arc(c, 34.0 + 70.0 * e, 0.0, TAU, 48, Color(1, 1, 1, a * (1.0 - e) * 0.8), 5.0, true)
 		var press := 0.5 + 0.5 * sin(real_t * TAU * 1.3)
+		ci.draw_arc(c, 38.0 + 12.0 * press, 0, TAU, 32, Color(st.ui_accent, a * (1.0 - press)), 3.0, true)
 		ci.draw_circle(c, 30.0 - 6.0 * press, Color(1, 1, 1, a * 0.9), true, -1.0, true)
 		ci.draw_circle(c, 20.0 - 4.0 * press, Color(st.ui_accent, a), true, -1.0, true)
 		var f := st.font(900)
