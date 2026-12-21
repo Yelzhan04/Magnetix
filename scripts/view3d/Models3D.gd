@@ -140,9 +140,10 @@ static func _lathe(st: SurfaceTool, prof: PackedVector2Array, segs: int) -> void
 
 
 ## Монета: ободок с фасками, утопленное поле, выпуклая звезда с обеих сторон. Радиус 0.18.
-static func coin_mesh() -> ArrayMesh:
-	if _cache.has("coin"):
-		return _cache["coin"]
+static func coin_mesh(kind := "toon") -> ArrayMesh:
+	var key := "coin_" + kind
+	if _cache.has(key):
+		return _cache[key]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# профиль сверху вниз: центр поля → ободок → ребро → низ
@@ -150,15 +151,26 @@ static func coin_mesh() -> ArrayMesh:
 		Vector2(0.0, 0.014), Vector2(0.122, 0.014), Vector2(0.134, 0.027), Vector2(0.166, 0.027),
 		Vector2(0.18, 0.015), Vector2(0.18, -0.015), Vector2(0.166, -0.027), Vector2(0.134, -0.027),
 		Vector2(0.122, -0.014), Vector2(0.0, -0.014)])
-	_lathe(st, prof, 28)
+	var sides := int({"neon":8, "space":6, "toon":16, "deco":20, "plastic":12}[kind])
+	_lathe(st, prof, sides)
 	# звезда: выпуклая с фаской, на обеих сторонах
-	var star := extrude("coin_star", star_outline(5, 0.082, 0.036), 0.016, 0.009, false)
+	var emblem := star_outline(5, 0.093, 0.043)
+	match kind:
+		"neon":
+			emblem = PackedVector2Array([Vector2(0.038,0.1),Vector2(-0.07,0),Vector2(-0.015,0),Vector2(-0.04,-0.1),Vector2(0.07,0.018),Vector2(0.018,0.018)])
+		"space":
+			emblem = star_outline(4,0.106,0.045)
+		"deco":
+			emblem = star_outline(8,0.1,0.064)
+		"plastic":
+			emblem = star_outline(6,0.1,0.07)
+	var star := extrude(key+"_stamp",emblem,0.016,0.006,false)
 	var up := Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0, 0.012, 0))     # +Z → +Y
 	var down := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, -0.012, 0))   # +Z → −Y
 	st.append_from(star, 0, up)
 	st.append_from(star, 0, down)
 	var mesh := st.commit()
-	_cache["coin"] = mesh
+	_cache[key] = mesh
 	return mesh
 
 

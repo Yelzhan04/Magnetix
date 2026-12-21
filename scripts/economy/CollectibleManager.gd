@@ -134,7 +134,7 @@ func _make_chunk(group: Array[Dictionary]) -> void:
 	var th := Stage3D.current.theme
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = Models3D.coin_mesh()
+	mm.mesh = Models3D.coin_mesh(th.kind)
 	mm.instance_count = group.size()
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
@@ -224,10 +224,16 @@ func _make_view(kind: String, sub: String, pos: Vector2) -> Node3D:
 		return root
 	match kind:
 		"coin":
-			var m := th.mi(Models3D.coin_mesh(), th.mat_coin(), Vector3.ZERO, root)
+			var m := th.mi(Models3D.coin_mesh(th.kind), th.mat_coin(), Vector3.ZERO, root)
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		"orb":
-			var core := th.mi(th.sphere_mesh(0.13, 16), th.mat_neon(th.c_special.lightened(0.22), 1.65), Vector3.ZERO, root)
+			var shape: Mesh = th.sphere_mesh(0.13, 16)
+			match th.kind:
+				"space": shape = th.crystal_mesh(0.15,0.37)
+				"deco": shape = th.gear_mesh(0.16,8,0.07)
+				"toon": shape = th.star_mesh(5,0.20,0.11)
+				"plastic": shape = th.box_mesh(Vector3.ONE*0.21)
+			var core := th.mi(shape, th.mat_neon(th.c_special.lightened(0.22), 1.65), Vector3.ZERO, root)
 			core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var shell := th.mi(th.sphere_mesh(0.22, 20), _orb_shell(th), Vector3.ZERO, root)
 			shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

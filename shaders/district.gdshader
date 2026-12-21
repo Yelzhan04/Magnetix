@@ -43,7 +43,7 @@ void vertex(){
 	float wave=power*side;
 	if(city_type==2 && mode==3.){VERTEX.z+=wave*0.43;}
 	float diffuse=max(0.,dot(NORMAL,normalize(vec3(-0.38,-0.55,0.77))));
-	float k=city_type==2 ? 0.58+step(0.5,diffuse)*0.45 : 0.29+0.64*diffuse;
+	float k=city_type==2 ? 0.46+step(0.5,diffuse)*0.35 : 0.29+0.64*diffuse;
 	float gleam=0.5+0.5*sin(pos.x*3.3+pos.y*1.6+t*0.7);
 	if(city_type==3 || city_type==4){k+=0.4*pow(gleam,6.)*diffuse;}
 	COLOR.rgb=COLOR.rgb*(k+lamp*0.67)+charge.rgb*wave*(0.08+lamp*0.25);
@@ -54,7 +54,7 @@ void fragment(){
 		vec2 grid=vec2((plane>0.5?pos.x:pos.y)*4.5,pos.z*3.8);
 		vec2 cell=fract(grid);
 		float lit=step(0.37,fract(dot(floor(grid),vec2(0.618,0.37))+0.13*sin(clock)));
-		col+=vec3(0.16,0.59,1.)*lit*step(0.3,cell.x)*step(0.5,cell.y);
+		col+=vec3(0.12,0.39,0.78)*lit*step(0.3,cell.x)*step(0.5,cell.y);
 	}
-	ALBEDO=col*mix(0.28,0.88,smoothstep(-5.,1.,pos.z));
+	ALBEDO=col*mix(0.38,0.81,smoothstep(-5.,1.,pos.z));
 }

@@ -133,7 +133,13 @@ func _build_electric(th: Theme3D, L: float, D: float, s: float, root: Node3D) ->
 	var n := maxi(2, int(length / 70.0))
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = th.cyl_mesh(0.05, 0.07, 0.12, 10)
+	mm.mesh = th.cyl_mesh(0.065,0.11,0.19,8)
+	for sy in [-1,1]:
+		var anchor := Vector3(s*0.06, sy*(L-0.23)*0.5,Theme3D.FLOOR_Z+0.73)
+		var cap := th.mi(th.torus_mesh(0.11,0.17,12),_lamp_mat,anchor,root)
+		cap.rotation.x = PI*0.5
+		var gen := th.mi(th.cyl_mesh(0.14,0.18,0.64,8),th.mat_trim(),anchor-Vector3.BACK*0.33,root)
+		gen.rotation.x = PI*0.5
 	mm.instance_count = n
 	var rot := Basis(Vector3.FORWARD, PI * 0.5 * s)
 	for i in n:
@@ -172,7 +178,7 @@ func _build_clock(th: Theme3D, L: float, D: float, s: float) -> void:
 	sp.material_override = th.mat_metal(Color("eef0f6"), 0.15)
 	_holder.add_child(sp)
 	# Шестерёнка-«часы» в середине панели: мигает перед ударом
-	var gear := th.mi(th.cyl_mesh(0.16, 0.16, 0.04, 12), _lamp_mat, Vector3(s * 0.07, 0, Theme3D.FLOOR_Z + Theme3D.WALL_H * 0.75), view)
+	var gear := th.mi(th.gear_mesh(0.18,8,0.05), _lamp_mat, Vector3(s * 0.07, 0, Theme3D.FLOOR_Z + Theme3D.WALL_H * 0.75), view)
 	gear.rotation.z = PI * 0.5
 
 
@@ -180,6 +186,9 @@ func _build_press(th: Theme3D, L: float, D: float, s: float) -> void:
 	# Стальная плита с жёлто-чёрной кромкой и поршни в стене
 	var steel := th.mat_metal(Color(0.42, 0.44, 0.48), 0.45)
 	th.mi(th.box_mesh(Vector3(D, L - 0.06, Theme3D.WALL_H * 0.85)), steel, Vector3(s * D * 0.5, 0, Theme3D.FLOOR_Z + Theme3D.WALL_H * 0.45), _holder)
+	for j in 3:
+		var py := L*(j-1)*0.34
+		th.mi(th.box_mesh(Vector3(D*0.26,L*0.17,0.12)),steel,Vector3(s*D*0.82,py,Theme3D.FLOOR_Z+0.72),_holder)
 	var stripe := th.new_glow(Color("f7c613"), 1, 0.9)
 	stripe.set_shader_parameter("freq", length / 40.0)
 	stripe.set_shader_parameter("speed", 0.0)

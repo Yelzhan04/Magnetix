@@ -78,6 +78,13 @@ func _build_view(root: Node3D) -> void:
 	_floor_mat.set_shader_parameter("freq", length / 60.0)
 	var fl := th.mi(th.quad_mesh(Vector2(LANE * Theme3D.U, L)), _floor_mat, Vector3(s * LANE * Theme3D.U * 0.5, 0, Theme3D.FLOOR_Z + 0.013), root)
 	fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var edge := th.mat_metal(Color("b9bec9"),0.32)
+	var rail := th.mat_metal(Color("273246"),0.42)
+	for j in 2:
+		th.mi(th.box_mesh(Vector3(0.052,L,0.026)),rail,Vector3(s*(0.07+j*LANE*Theme3D.U*0.86),0,Theme3D.FLOOR_Z+0.016),root)
+	var ribs := maxi(2,int(L/0.34))
+	for j in ribs:
+		th.mi(th.box_mesh(Vector3(LANE*Theme3D.U*0.78,0.047,0.024)),edge,Vector3(s*LANE*Theme3D.U*0.5,L*((j+0.5)/ribs-0.5),Theme3D.FLOOR_Z+0.017),root)
 	# Валы на концах ленты
 	for k in [-1.0, 1.0]:
 		var r := th.mi(th.cyl_mesh(0.09, 0.09, Theme3D.WALL_H * 0.7, 12), th.mat_metal(Color(0.6, 0.62, 0.66), 0.3), Vector3(s * 0.08, k * L * 0.5, Theme3D.FLOOR_Z + Theme3D.WALL_H * 0.45), root)

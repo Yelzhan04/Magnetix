@@ -13,6 +13,8 @@ uniform float alpha_mul = 1.0;
 uniform float flash = 0.0;
 uniform float hurt = 0.0;
 uniform float metal = 0.25;
+uniform bool north = true;
+uniform float surge = 0.;
 uniform float spin = 1.0;
 
 varying vec3 lp;
@@ -154,6 +156,23 @@ void fragment() {
 		ALBEDO = mix(enamel * (0.6 + 0.4 * facing), hurt_col, hurt);
 		em = enamel * (0.28 + 0.25 * center + fres * 1.5) + vec3(spec + pat * 0.44);
 	}
+	// Camera-facing enamel badge. Signed distance strokes stay crisp in the shop.
+	vec2 badge=NORMAL.xy;
+	float aperture=length(badge);
+	float disc=1.-smoothstep(0.54,0.60,aperture);
+	float bezel=1.-smoothstep(0.018,0.058,abs(aperture-0.60));
+	vec2 q=badge*vec2(1.,0.85);
+	float stem=abs(abs(q.x)-0.195);
+	float diag=abs(q.y+q.x*1.32)*0.60;
+	float letter=min(stem,diag);
+	if(!north){
+		float bars=min(abs(q.y),abs(abs(q.y)-0.255));
+		letter=min(bars,abs(q.x+0.192*sign(q.y)));
+	}
+	float mask=(1.-smoothstep(0.035,0.083,letter))*(1.-smoothstep(0.0,0.046,max(abs(q.x)-0.224,abs(q.y)-0.28)));
+	ALBEDO=mix(ALBEDO,vec3(0.012,0.02,0.05),disc);
+	em=mix(em,vec3(0.018,0.027,0.06)+vec3(mask),disc);
+	em+=pole_color.rgb*(bezel*0.74+surge*(1.-smoothstep(0.,0.14,abs(aperture-(1.-surge)))));
 	em += vec3(flash * 0.65) + hurt_col * hurt * 1.35;
 	EMISSION = em * intensity;
 	ALPHA = alpha_mul;
