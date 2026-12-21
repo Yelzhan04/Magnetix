@@ -1,5 +1,5 @@
 extends Control
-## Экран выбора трассы: пять стилей, у каждого живое превью в своём оформлении.
+## Экран выбора трассы: пять панорам и быстрый запуск последнего доступного уровня.
 ## Касание карточки — экран уровней этой трассы. Вверху: настройки, монеты, скины шара.
 
 var _sky_mat: ShaderMaterial
@@ -11,7 +11,7 @@ var _daily: DailyCard
 var _drag: UIKit.DragScroll
 
 
-## Карточка стиля: фон стиля, анимированное превью (стены, шипы, шар), название.
+## Карточка стиля: панорама, название, прогресс и звёзды.
 class TrackCard extends Button:
 	var style: TrackStyle
 	var index := 0
@@ -21,7 +21,6 @@ class TrackCard extends Button:
 	var total := 5
 	var locked := false
 	var lock_hint := ""
-	var _t := 0.0
 
 	func _init(st: TrackStyle, i: int) -> void:
 		style = st
@@ -30,7 +29,7 @@ class TrackCard extends Button:
 		focus_mode = Control.FOCUS_NONE
 		clip_contents = true
 		custom_minimum_size = Vector2(640, 176)
-		_t = i * 1.3
+
 		for sname in ["normal", "hover", "pressed", "focus", "disabled"]:
 			add_theme_stylebox_override(sname, StyleBoxEmpty.new())
 		button_down.connect(func() -> void:
@@ -39,69 +38,31 @@ class TrackCard extends Button:
 		button_up.connect(func() -> void:
 			create_tween().tween_property(self, "scale", Vector2.ONE, 0.15).set_trans(Tween.TRANS_BACK))
 
-	func _process(delta: float) -> void:
-		_t += delta
-		queue_redraw()
-
 	func _draw() -> void:
 		_paint(self)
 
-
-	## Рисунок на любом холсте: на экране (self) или в SVG (SvgPen, пак графики).
 	func _paint(ci) -> void:
 		var st := style
 		var r := Rect2(Vector2.ZERO, size)
-		# Фон в цветах стиля (вертикальный градиент неба)
-		st.box(ci, r, st.sky_top.lerp(st.sky_bottom, 0.35), 26)
-		_bottom_fade(ci, st.sky_bottom, 26.0)
-		# Превью слева
-		var pv := Rect2(16, 10, 230, size.y - 20)
-		st.draw_preview(ci, pv, _t)
-		# Текст
-		var x := 272.0
-		var tf := st.font(800)
-		var tfs := int(40 * st.font_size_scale)
-		var title_col := st.ui_title
-		var outline := 0 if st.ui_outline.a <= 0.0 and st.id != "popart" else 6
-		var oc := Color(0, 0, 0, 0.6) if st.id != "popart" else Color(0.06, 0.04, 0.1)
-		# Цифры прогресса и звёзд — цветом названия; на светлой карточке Поп-арта красный по
-		# розовому почти не читался (v8): там название белое в толстой комикс-обводке, цифры тёмные
-		var info_col := title_col
-		if st.id == "popart":
-			title_col = Color.WHITE
-			outline = 10
-			info_col = Color(0.08, 0.04, 0.14)
+		if ci is CanvasItem:
+			UIKit.panorama(ci, r, index + 1)
+		else:
+			st.draw_preview(ci, r, 0)
+		var x := 285.0
+		var tf := st.font(900)
 		if locked:
 			_draw_locked(ci, st, r, x, tf)
 			return
-		if outline > 0:
-			ci.draw_string_outline(tf, Vector2(x, 78), st.title, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 20, tfs, outline, oc)
-		ci.draw_string(tf, Vector2(x, 78), st.title, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 20, tfs, title_col)
-		# Прогресс мира: 5 делений (пройденные уровни) и звёзды — вместо длинного описания
-		# 2.0: деления делят одну и ту же ширину полосы — влезает и 5, и 12 уровней
-		var bar_w := 5.0 * 48.0 - 6.0
-		var gap := 6.0 if total <= 8 else 4.0
-		var seg_w := (bar_w - gap * (total - 1)) / maxf(1.0, total)
+		ci.draw_string(st.font(800), Vector2(x, 36), "МИР  %02d" % (index + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 19, st.ui_accent)
+		ci.draw_string(tf, Vector2(x, 83), st.title, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 10, 36, Color.WHITE)
+		var step := 315.0 / maxf(total, 1)
 		for i in total:
-			var rr := Rect2(x + i * (seg_w + gap), 102, seg_w, 12)
-			st.box(ci, rr, Color(st.ui_accent, 0.95) if i < done else Color(0, 0, 0, 0.35), minf(6.0, seg_w * 0.5))
-		ci.draw_string(st.font(800), Vector2(x + bar_w + 14, 116), "%d/%d" % [done, total],
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(info_col, 0.9))
-		if stars.y > 0:
-			UIKit.draw_icon(ci, "star", Rect2(x, 126, 30, 30), Color("ffd34d"))
-			if st.id == "popart":
-				ci.draw_string_outline(st.font(800), Vector2(x + 36, 150), "%d/%d" % [stars.x, stars.y],
-						HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 4, Color(1, 1, 1, 0.7))
-			ci.draw_string(st.font(800), Vector2(x + 36, 150), "%d/%d" % [stars.x, stars.y],
-					HORIZONTAL_ALIGNMENT_LEFT, -1, 22, info_col)
-		if last_played and not locked:
-			st.box(ci, Rect2(x + 130, 128, 150, 28), Color(st.ui_accent, 0.9), 14)
-			ci.draw_string(Magnetism.font(700), Vector2(x + 144, 149), "ПОСЛЕДНИЙ", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(0.05, 0.05, 0.1))
-		# Номер мира
-		ci.draw_string(st.font(900), Vector2(size.x - 52, 50), "%d" % (index + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(info_col, 0.45))
+			ci.draw_rect(Rect2(x + step * i, 102, step - 4, 7), st.ui_accent if i < done else Color("374763"))
+		ci.draw_string(st.font(700), Vector2(x, 149), "%d / %d" % [done, total], HORIZONTAL_ALIGNMENT_LEFT, -1, 23, Color("daebff"))
+		UIKit.draw_icon(ci, "star", Rect2(x + 178, 122, 32, 32), Color("ffd34d"))
+		ci.draw_string(st.font(700), Vector2(x + 218, 149), "%d / %d" % [stars.x, stars.y], HORIZONTAL_ALIGNMENT_LEFT, -1, 23, Color("ffe195"))
 		_frame(ci)
 
-	## Закрытый мир: тёмная вуаль, большой замок, название и условие открытия в две строки.
 	func _draw_locked(ci, st: TrackStyle, r: Rect2, x: float, tf: Font) -> void:
 		var veil := StyleBoxFlat.new()
 		veil.bg_color = Color(0.02, 0.02, 0.05, 0.72)
@@ -115,7 +76,7 @@ class TrackCard extends Button:
 		var fs := int(34 * st.font_size_scale)
 		while fs > 22 and tf.get_string_size(st.title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w:
 			fs -= 2
-		ci.draw_string(tf, Vector2(x, 72), st.title, HORIZONTAL_ALIGNMENT_LEFT, w, fs, Color(1, 1, 1, 0.6))
+		ci.draw_string(tf, Vector2(x, 72), st.title, HORIZONTAL_ALIGNMENT_LEFT, w, fs, Color("cfdef0"))
 		var lines := lock_hint.split("\n")
 		var hf := Magnetism.font(600)
 		for i in lines.size():
@@ -127,29 +88,14 @@ class TrackCard extends Button:
 		_frame(ci)
 
 	## Нижнее затемнение карточки по форме скруглённого прямоугольника (без торчащих углов).
-	func _bottom_fade(ci, c: Color, rad: float) -> void:
-		var w := size.x
-		var h := size.y
-		var pts := PackedVector2Array([Vector2(0, h * 0.5), Vector2(w, h * 0.5)])
-		for k in 7:
-			var a := PI * 0.5 * k / 6.0
-			pts.append(Vector2(w - rad, h - rad) + Vector2(cos(a), sin(a)) * rad)
-		for k in 7:
-			var a := PI * 0.5 + PI * 0.5 * k / 6.0
-			pts.append(Vector2(rad, h - rad) + Vector2(cos(a), sin(a)) * rad)
-		var cols := PackedColorArray()
-		for p in pts:
-			cols.append(Color(c, 0.8 * clampf((p.y - h * 0.5) / (h * 0.5), 0.0, 1.0)))
-		UIKit.fill_poly_grad(ci, pts, cols)
-
 	func _frame(ci) -> void:
 		var st := style
 		var r := Rect2(Vector2.ZERO, size)
 		var sb := StyleBoxFlat.new()
 		sb.draw_center = false
-		sb.set_corner_radius_all(26)
+		sb.set_corner_radius_all(0)
 		sb.set_border_width_all(3)
-		sb.border_color = Color(1, 1, 1, 0.15) if locked else (Color(st.ui_accent, 0.9) if is_hovered() else Color(st.ui_border, 0.9 if st.ui_border_width > 2 else 0.55))
+		sb.border_color = Color(1, 1, 1, 0.15) if locked else (Color(st.ui_accent, 0.9) if is_hovered() or last_played else Color(st.ui_border, 0.9 if st.ui_border_width > 2 else 0.55))
 		sb.anti_aliasing = true
 		ci.draw_style_box(sb, r)
 
@@ -165,7 +111,7 @@ class DailyCard extends Button:
 		flat = true
 		focus_mode = Control.FOCUS_NONE
 		clip_contents = true
-		custom_minimum_size = Vector2(640, 150)
+		custom_minimum_size = Vector2(640, 138)
 		for sname in ["normal", "hover", "pressed", "focus", "disabled"]:
 			add_theme_stylebox_override(sname, StyleBoxEmpty.new())
 		button_down.connect(func() -> void:
@@ -175,8 +121,9 @@ class DailyCard extends Button:
 			create_tween().tween_property(self, "scale", Vector2.ONE, 0.15).set_trans(Tween.TRANS_BACK))
 
 	func _process(delta: float) -> void:
-		_t += delta
-		queue_redraw()
+		if not locked:
+			_t += delta
+			queue_redraw()
 
 	func _draw() -> void:
 		_paint(self)
@@ -188,7 +135,7 @@ class DailyCard extends Button:
 		var done := bool(info.get("done", false))
 		var gold := Color("ffd34d")
 		var bg := StyleBoxFlat.new()
-		bg.bg_color = Color(0.12, 0.08, 0.02, 0.92) if not locked else Color(0.05, 0.05, 0.08, 0.85)
+		bg.bg_color = Color(0.12, 0.08, 0.02, 0.92) if not locked else Color("101d35")
 		bg.set_corner_radius_all(26)
 		bg.anti_aliasing = true
 		ci.draw_style_box(bg, r)
@@ -202,15 +149,17 @@ class DailyCard extends Button:
 					Color("29ffd1") if done else gold, 1.0, 0.3)
 		var x := 172.0 if not locked else 32.0
 		var f := Magnetism.font(900)
-		ci.draw_string(f, Vector2(x, 48), "ЗАДАНИЕ ДНЯ", HORIZONTAL_ALIGNMENT_LEFT, -1, 32, gold if not locked else Color(1, 1, 1, 0.6))
+		ci.draw_string(f, Vector2(x, 49), "ЗАДАНИЕ ДНЯ", HORIZONTAL_ALIGNMENT_LEFT, -1, 32, gold if not locked else Color("cfdef0"))
 		if locked:
 			UIKit.draw_icon(ci, "lock", Rect2(size.x - 92, size.y * 0.5 - 28, 56, 56), Color(1, 1, 1, 0.8))
-			ci.draw_string(Magnetism.font(600), Vector2(x, 92), "Откроется после первого уровня", HORIZONTAL_ALIGNMENT_LEFT,
+			ci.draw_string(Magnetism.font(600), Vector2(x, 96), "Откроется после первого уровня", HORIZONTAL_ALIGNMENT_LEFT,
 					size.x - x - 110, 22, Color(1, 1, 1, 0.75))
 		else:
 			var world: String = st.title if st else ""
-			ci.draw_string(Magnetism.font(700), Vector2(x, 84), world + " · " + RunModes.goal_text(info),
-					HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 24, 22, Color(1, 1, 1, 0.9))
+			var goal := world + " · " + RunModes.goal_text(info)
+			var width := size.x - x - 24
+			ci.draw_string(Magnetism.font(700), Vector2(x, 84), goal,
+					HORIZONTAL_ALIGNMENT_LEFT, width, UIKit.fit_size(Magnetism.font(700), goal, width, 22), Color(1, 1, 1, 0.9))
 			var line := "Выполнено! Завтра новое задание" if done else "Награда +%d" % RunModes.daily_reward(info)
 			ci.draw_string(Magnetism.font(800), Vector2(x, 122), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 24,
 					Color("29ffd1") if done else gold)
@@ -251,15 +200,15 @@ func _ready() -> void:
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	box.offset_left = 40
 	box.offset_right = -40
-	box.offset_top = 40
-	box.offset_bottom = -30
-	box.add_theme_constant_override("separation", 16)
+	box.offset_top = maxf(28, UIKit.inset() + 8)
+	box.offset_bottom = -maxf(24, UIKit.inset(true))
+	box.add_theme_constant_override("separation", 12)
 	add_child(box)
 
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 12)
 	box.add_child(top)
-	var gear := UIKit.icon_button("gear", 76)
+	var gear := UIKit.icon_button("gear", 84)
 	gear.pressed.connect(func() -> void: add_child(SettingsPanel.new()))
 	top.add_child(gear)
 	var spacer := Control.new()
@@ -268,47 +217,49 @@ func _ready() -> void:
 	var coins := UIKit.CoinCounter.new(30)
 	coins.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(coins)
-	var ach := UIKit.icon_button("crown", 76)
+	var ach := UIKit.icon_button("crown", 84)
 	ach.pressed.connect(func() -> void:
 		AudioManager.play("ui_open", -6.0)
 		add_child(AchievementsPanel.new()))
 	top.add_child(ach)
 	if "--qa-achievements" in OS.get_cmdline_user_args():   # QA-снимок панели достижений
 		add_child.call_deferred(AchievementsPanel.new())
-	var skins := UIKit.icon_button("ball", 76)
+	var skins := UIKit.icon_button("ball", 84)
 	skins.pressed.connect(GameManager.open_skins)
 	top.add_child(skins)
 	if Skins.can_buy_any():   # монет хватает на скин — точка на кнопке
 		UIKit.add_badge(skins)
 
-	_title = Label.new()
-	_title.text = "MAGNETIX"
+	_title = UIKit.label("MAGNETIXX", 76, 900)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.add_theme_font_override("font", Magnetism.font(900))
-	_title.add_theme_font_size_override("font_size", 78)
-	_title.add_theme_color_override("font_color", Color.WHITE)
-	_title.add_theme_constant_override("outline_size", 14)
-	_title.add_theme_color_override("font_outline_color", Color(0.18, 0.4, 1.0, 0.55))
+	_title.add_theme_font_override("font", preload("res://assets/fonts/RussoOne-Regular.ttf"))
+	_title.add_theme_color_override("font_shadow_color", Color("2160aa"))
+	_title.add_theme_constant_override("shadow_offset_y", 6)
 	box.add_child(_title)
-	var logo_art := ArtPack.texture("logo.svg")   # v9: свой логотип из art/common/logo.svg
-	if logo_art:
-		_title.text = " "
-		var lr := TextureRect.new()
-		lr.texture = logo_art
-		lr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		lr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		lr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		lr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_title.add_child(lr)
-
-	var sub := Label.new()
-	sub.text = "Выбери трассу"
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.add_theme_font_override("font", Magnetism.font(600))
-	sub.add_theme_font_size_override("font_size", 30)
-	sub.add_theme_color_override("font_color", Color(1, 1, 1, 0.7))
+	var hero := Control.new()
+	hero.custom_minimum_size.y = 166
+	hero.draw.connect(func() -> void: UIKit.panorama(hero, Rect2(Vector2.ZERO, hero.size), 0))
+	box.add_child(hero)
+	var sid_now := GameManager.style_id
+	if not GameManager.is_world_unlocked(sid_now) or GameManager.level_count(sid_now) == 0:
+		sid_now = "classic"
+	var idx := 0
+	while idx + 1 < GameManager.level_count(sid_now) and GameManager.is_unlocked(sid_now, idx + 1):
+		idx += 1
+	var play := UIKit.button("ИГРАТЬ", 40, true)
+	play.icon = UIKit.glyph("play")
+	play.add_theme_constant_override("icon_max_width", 44)
+	play.position = Vector2(288, 18)
+	play.custom_minimum_size = Vector2(314, 84)
+	play.pressed.connect(GameManager.play_level.bind(sid_now, idx))
+	hero.add_child(play)
+	var target := UIKit.label("%s  ·  %02d" % [TrackStyles.by_id(sid_now).title, idx + 1], 22)
+	target.position = Vector2(282, 114)
+	target.size.x = 326
+	target.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hero.add_child(target)
+	var sub := UIKit.label("ВЫБОР МИРА", 24, 800, Color("a5bcd8"))
 	box.add_child(sub)
-
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -317,7 +268,7 @@ func _ready() -> void:
 	_drag = UIKit.drag_scroll(scroll)
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 18)
+	list.add_theme_constant_override("separation", 12)
 	scroll.add_child(list)
 
 	var daily := DailyCard.new()
@@ -326,7 +277,7 @@ func _ready() -> void:
 		daily.info = RunModes.daily_info()
 		daily.st = TrackStyles.by_id(str(daily.info.get("style", "classic")))
 	daily.pressed.connect(_on_daily_pressed.bind(daily))
-	list.add_child(daily)
+	box.add_child(daily)
 	_daily = daily
 
 	var styles := TrackStyles.all()
@@ -364,8 +315,7 @@ func _process(delta: float) -> void:
 
 
 func _on_daily_pressed(card: DailyCard) -> void:
-	if _drag.moved:
-		return
+	# This action is pinned outside the scroll container.
 	if card.locked:
 		AudioManager.play("combo_break", -6.0)
 		var tw0 := card.create_tween()

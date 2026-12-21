@@ -26,6 +26,7 @@ class LevelCard extends Button:
 		return KIND[4]
 	var num := 1
 	var title := ""
+	var current := false
 	var stars := 0
 	var best := 0
 	var locked := false
@@ -57,8 +58,11 @@ class LevelCard extends Button:
 	## Рисунок на любом холсте: на экране (self) или в SVG (SvgPen, пак графики).
 	func _paint(ci) -> void:
 		var r := Rect2(Vector2.ZERO, size)
-		var sb := UIKit.panel_style(st.ui_accent if (is_hovered() and not locked) else st.ui_border, 28)
-		sb.bg_color = Color(st.ui_bg, 0.92 if not locked else 0.6)
+		var sb := UIKit.panel_style(st.ui_accent if (current or (is_hovered() and not locked)) else st.ui_border, 28)
+		sb.bg_color = st.ui_bg.lerp(st.ui_accent, 0.16) if current else Color(st.ui_bg, 0.94 if not locked else 0.72)
+		if current:
+			sb.shadow_size = 8
+			sb.shadow_color = Color(st.ui_accent, 0.22)
 		ci.draw_style_box(sb, r)
 		# Номер в круге
 		var c := Vector2(72, size.y * 0.5)
@@ -68,13 +72,16 @@ class LevelCard extends Button:
 		if locked:
 			UIKit.draw_icon(ci, "lock", Rect2(c - Vector2(26, 26), Vector2(52, 52)), Color(st.ui_text, 0.6))
 		else:
-			var ns := str(num)
+			var ns := "%02d" % num
 			var fs := int(46 * st.font_size_scale)
 			var tsz := f.get_string_size(ns, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 			ci.draw_string(f, c + Vector2(-tsz.x * 0.5, fs * 0.36), ns, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, st.ui_title)
-		var x := 140.0
+		var x := 132.0
 		var text_col := Color(st.ui_text, 1.0 if not locked else 0.45)
-		ci.draw_string(st.font(800), Vector2(x, 54), title, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 20, int(32 * st.font_size_scale), text_col)
+		var heading := ("%02d   " % num if locked else "") + title
+		var width := size.x - x - 20
+		var pts := UIKit.fit_size(st.font(800), heading, width, 32)
+		ci.draw_string(st.font(800), Vector2(x, 54), heading, HORIZONTAL_ALIGNMENT_LEFT, width, pts, text_col)
 		for i in 3:
 			UIKit.draw_icon(ci, "star" if i < stars else "star_empty", Rect2(x + i * 42, 70, 36, 36), Color("ffd34d") if not locked else Color(st.ui_text, 0.25))
 		var sub: String = "Пройди уровень %d" % (num - 1) if locked else ("Рекорд: %d" % best if best > 0 else _kind(num))
@@ -131,12 +138,12 @@ class EndlessCard extends Button:
 		ci.draw_circle(c, 44, Color(st.ui_accent, 0.25 if not locked else 0.08), true, -1.0, true)
 		UIKit.draw_icon(ci, "lock" if locked else "bolt", Rect2(c - Vector2(28, 28), Vector2(56, 56)),
 				Color(st.ui_text, 0.6) if locked else st.ui_title)
-		var x := 140.0
+		var x := 132.0
 		var text_col := Color(st.ui_text, 1.0 if not locked else 0.45)
 		ci.draw_string(st.font(900), Vector2(x, 54), "БЕСКОНЕЧНЫЙ ЗАБЕГ", HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 20,
 				int(30 * st.font_size_scale), st.ui_title if not locked else text_col)
-		var sub := "Пройди уровень 1" if locked else ("Рекорд: %d м" % best if best > 0 else "Беги, пока есть сердца. Монеты сохраняются")
-		ci.draw_string(st.font(600), Vector2(x, 96), sub, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 20, int(22 * st.font_size_scale), Color(text_col, 0.8))
+		var sub := "Пройди уровень 1" if locked else ("Рекорд: %d м" % best if best > 0 else "Беги до потери всех сердец. Монеты останутся")
+		ci.draw_string(st.font(600), Vector2(x, 96), sub, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 20, UIKit.fit_size(st.font(600), sub, size.x - x - 20, 22), Color(text_col, 0.8))
 
 
 func _ready() -> void:
@@ -150,24 +157,30 @@ func _ready() -> void:
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	box.offset_left = 32
 	box.offset_right = -32
-	box.offset_top = 56
-	box.offset_bottom = -40
+	box.offset_top = maxf(36, UIKit.inset() + 8)
+	box.offset_bottom = -maxf(32, UIKit.inset(true))
 	box.add_theme_constant_override("separation", 22)
 	add_child(box)
 	UIKit.top_bar(box, style.title, _back)
 
 	var sid := GameManager.style_id
 	var got := GameManager.style_stars(sid)
-	var stars_row := HBoxContainer.new()
-	stars_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	stars_row.add_theme_constant_override("separation", 8)
-	stars_row.add_child(UIKit.Icon.new("star", Color("ffd34d"), 40))
-	stars_row.add_child(UIKit.label("%d / %d" % [got.x, got.y], 32, 900, UIKit.gold_text()))
-	box.add_child(stars_row)
-	var sub := UIKit.label(style.subtitle, 24, 500, Color(style.ui_text, 0.8))
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var header := Control.new()
+	header.custom_minimum_size.y = 160
+	header.draw.connect(func() -> void:
+		UIKit.panorama(header, Rect2(Vector2.ZERO, header.size), TrackStyles.IDS.find(sid) + 1))
+	box.add_child(header)
+	var count := UIKit.label("%d / %d" % [got.x, got.y], 36, 900, UIKit.gold_text())
+	count.position = Vector2(360, 24)
+	header.add_child(count)
+	var star := UIKit.Icon.new("star", Color.WHITE, 48)
+	star.position = Vector2(300, 24)
+	header.add_child(star)
+	var sub := UIKit.label(style.subtitle, 21, 600)
+	sub.position = Vector2(300, 80)
+	sub.size.x = 336
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(sub)
+	header.add_child(sub)
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -184,12 +197,11 @@ func _ready() -> void:
 		var rec := SaveManager.level_record(info["id"])
 		var card := LevelCard.new(style, i + 1, str(info["title"]), int(rec.get("stars", 0)), int(rec.get("best_score", 0)),
 				not GameManager.is_unlocked(sid, i))
+		card.current = not card.locked and not bool(rec.get("completed", false))
+		card.modulate.a = 0
+		card.create_tween().tween_property(card, "modulate:a", 1.0, 0.22).set_delay(mini(i, 5) * 0.035)
 		card.pressed.connect(_play.bind(i))
 		list.add_child(card)
-		card.modulate.a = 0.0
-		var tw := create_tween()
-		tw.tween_interval(0.08 * i)
-		tw.tween_property(card, "modulate:a", 1.0, 0.25)
 	if not levels.is_empty():
 		var first_done := bool(SaveManager.level_record(levels[0]["id"]).get("completed", false))
 		var ec := EndlessCard.new(style, SaveManager.endless_best(sid), not first_done)

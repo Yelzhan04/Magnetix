@@ -156,8 +156,8 @@ class _Art extends Control:
 		var sz := size
 		var c := sz * 0.5
 		# Небо: вертикальный градиент цветов мира и два мягких пятна дымки
-		var top := style.sky_top
-		var bot := style.sky_bottom
+		var top := Color("061025")
+		var bot := Color("101831")
 		UIKit.fill_poly_grad(ci, PackedVector2Array([Vector2.ZERO, Vector2(sz.x, 0), sz, Vector2(0, sz.y)]),
 			PackedColorArray([top, top, bot, bot]))
 		var g := Magnetism.glow_texture()
@@ -171,35 +171,14 @@ class _Art extends Control:
 		style.draw_grid(ci, grid_c, sz * 0.5 + Vector2(0, style.grid_cell))
 		style.draw_dust(ci, Vector2(c.x, c.y - _scroll * 0.6), sz * 0.5, 0.35, 0.5 * style.dust_alpha, 1.6, 150.0, _t, 0.4)
 
-		# Эмблема: синяя и красная стены, шар перелетает от одной к другой
-		var ey := sz.y * 0.36
-		var half_w := 150.0
-		var wall_h := 300.0
-		var ph := fmod(_t / 1.5, 1.0)
-		var k := smoothstep(0.08, 0.42, ph) - smoothstep(0.58, 0.92, ph)   # 0 у синей, 1 у красной
-		var to_red := ph >= 0.25 and ph < 0.75
-		style.set_frame(ci, Transform2D(0.0, Vector2.ONE, 0.0, Vector2(c.x - half_w, ey)))
-		style.draw_surface(ci, Vector2(34, wall_h), 0.0, Magnetism.Pole.BLUE, 1.0 - k, 0.0, _t)
-		style.set_frame(ci, Transform2D(0.0, Vector2.ONE, 0.0, Vector2(c.x + half_w, ey)))
-		style.draw_surface(ci, Vector2(34, wall_h), 0.0, Magnetism.Pole.RED, k, 0.0, _t)
-		style.set_frame(ci, Transform2D.IDENTITY)
-		var bx := lerpf(c.x - half_w + 48.0, c.x + half_w - 48.0, k)
-		var by := ey + sin(_t * 2.2) * 10.0
-		var pole: int = Magnetism.Pole.RED if to_red else Magnetism.Pole.BLUE
-		var bc := style.pole_color(pole)
-		# След от шара
-		for i in 6:
-			var kk := clampf(k + (0.05 * (i + 1)) * (-1.0 if to_red else 1.0), 0.0, 1.0)
-			var tx := lerpf(c.x - half_w + 48.0, c.x + half_w - 48.0, kk)
-			ci.draw_circle(Vector2(tx, by + i * 4.0), 26.0 - i * 3.5, Color(bc, 0.16 - i * 0.022), true, -1.0, true)
-		if style.additive_fx:
-			ci.draw_texture_rect(g, Rect2(Vector2(bx, by) - Vector2(110, 110), Vector2(220, 220)), false, Color(bc, 0.5))
-		style.draw_ball(ci, 34.0, bc, Magnetism.pole_letter(pole), _t, Transform2D(0.0, Vector2(bx, by)))
-		style.restore(ci)
+		ci.draw_rect(Rect2(Vector2.ZERO, sz), Color("040c1fbb"))
+		if ci is CanvasItem:
+			UIKit.panorama(ci, Rect2(0, sz.y * 0.33 - 90, sz.x, 180), TrackStyles.IDS.find(style.id) + 1, false)
+		UIKit.draw_icon(ci, "ball", Rect2(c.x - 60, sz.y * 0.33 + 30 + 6 * sin(_t * 3), 120, 120), Color.WHITE)
 
 		# Подписи
 		var f := style.font(900)
-		var fs := int(64 * style.font_size_scale)
+		var fs := int(54 * style.font_size_scale)
 		_text_c(ci, world_title.to_upper(), Vector2(c.x, sz.y * 0.56), fs, style.ui_title, f, 10)
 		_text_c(ci, level_line, Vector2(c.x, sz.y * 0.56 + 70), int(32 * style.font_size_scale), Color(style.ui_text, 0.92), style.font(700), 6)
 

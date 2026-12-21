@@ -42,7 +42,7 @@ func _row(a: Dictionary, done: bool) -> Control:
 	var gold := Color("ffd34d")
 	var pc := PanelContainer.new()
 	var sb := UIKit.panel_style(gold if done else Color(UIKit.st().ui_border, 0.4), 16)
-	sb.bg_color = Color(0.12, 0.09, 0.02, 0.85) if done else Color(0, 0, 0, 0.3)
+	sb.bg_color = Color("3c3025") if done else Color("091328")
 	sb.content_margin_left = 12
 	sb.content_margin_right = 12
 	sb.content_margin_top = 6

@@ -73,15 +73,19 @@ static func _chunk(th: Theme3D, root: Node3D, a: float, b: float, hq: bool, idx:
 			var y := a + 2.0
 			while y < b:
 				for sx in [-1.0, 1.0]:
-					towers.append(Transform3D(Basis.IDENTITY, Vector3(sx * 4.6, y, Z + 1.2)))
+					var h := rng.randf_range(1.3, 2.7)
+					towers.append(Transform3D(Basis.IDENTITY.scaled(Vector3(1, 1, h / 2.4)), Vector3(sx * 4.6, y, Z + h * 0.5)))
+					if hq:
+						for k in 3:
+							panels.append(Transform3D(Basis.IDENTITY, Vector3(sx * 4.6, y, Z + h - 0.18 * (k + 1))))
 					# Лампы — на вершинах опор, а не на стенах: на стене жёлтое читалось как опасность
-					panels.append(Transform3D(Basis.IDENTITY, Vector3(sx * 4.6, y, Z + 2.42)))
+					panels.append(Transform3D(Basis.IDENTITY, Vector3(sx * 4.6, y, Z + h)))
 				y += 4.0
 			for sx in [-1.0, 1.0]:
 				for k in 2:
 					cables.append(Transform3D(Basis.IDENTITY, Vector3(sx * (4.45 + k * 0.3), (a + b) * 0.5, Z + 2.35 - k * 0.12)))
-			_mm(th.box_mesh(Vector3(0.18, 0.18, 2.4)), towers, th.mat_metal(Color(0.2, 0.22, 0.28), 0.35), root)
-			_mm(th.box_mesh(Vector3(0.3, 0.3, 0.08)), panels, th.mat_neon(Color("7fd4ff"), 0.5), root)
+			_mm(th.box_mesh(Vector3(0.56, 0.72, 2.4)), towers, th.mat_metal(Color(0.2, 0.22, 0.28), 0.35), root)
+			_mm(th.box_mesh(Vector3(0.59, 0.75, 0.055)), panels, _colored(0.24, 0.25, 0.9), root, [Color("28bcff"), Color("ab53ff"), Color("ff428e")])
 			if hq:
 				_mm(th.box_mesh(Vector3(0.02, b - a, 0.02)), cables, th.mat_neon(Color("2ea8ff"), 1.6), root)
 		"space":
@@ -98,7 +102,7 @@ static func _chunk(th: Theme3D, root: Node3D, a: float, b: float, hq: bool, idx:
 					gems.append(Transform3D(basis, p))
 			_mm(th.crystal_mesh(0.14, 0.4), gems, th.mat_neon(th.c_special.lerp(th.c_n, 0.4), 1.2), root)
 			if hq:
-				_mm(th.sphere_mesh(0.22, 8), rocks, th.mat_metal(Color(0.22, 0.18, 0.3), 0.6), root)
+				_mm(th.torus_mesh(0.24, 0.28, 16), rocks, th.mat_neon(Color("ae68ff"), 0.85), root)
 		"toon":
 			var boards: Array[Transform3D] = []
 			var bars: Array[Transform3D] = []
@@ -106,7 +110,7 @@ static func _chunk(th: Theme3D, root: Node3D, a: float, b: float, hq: bool, idx:
 			while y2 < b:
 				for sx in [-1.0, 1.0]:
 					var h := rng.randf_range(0.9, 1.8)
-					boards.append(Transform3D(Basis.IDENTITY.scaled(Vector3(1, 1, h)), Vector3(sx * rng.randf_range(4.4, 5.4), y2 + rng.randf(), Z + h * 0.6)))
+					boards.append(Transform3D(Basis(Vector3.UP, sx * 0.32).scaled(Vector3(1, 1, h)), Vector3(sx * rng.randf_range(4.4, 5.4), y2 + rng.randf(), Z + h * 0.6)))
 					bars.append(Transform3D(Basis.IDENTITY, Vector3(sx * 4.05, y2 + 1.5, Z + 0.06)))
 				y2 += 3.2
 			var cols: Array[Color] = [Color("ff5fa2"), Color("2ec4ff"), Color("ffe14d"), Color("ffffff"), Color("ff2e4d")]
@@ -114,7 +118,7 @@ static func _chunk(th: Theme3D, root: Node3D, a: float, b: float, hq: bool, idx:
 			m.next_pass = th.mat_outline()
 			_mm(th.box_mesh(Vector3(0.9, 0.25, 1.2)), boards, m, root, cols)
 			if hq:
-				_mm(th.box_mesh(Vector3(0.6, 0.9, 0.04)), bars, th.mat_neon(Color("ff5fa2"), 0.25), root)
+				_mm(th.box_mesh(Vector3(0.6, 1.25, 0.04)), bars, th.mat_neon(Color("ff5fa2"), 0.25), root)
 		"deco":
 			var cols2: Array[Transform3D] = []
 			var caps: Array[Transform3D] = []
@@ -125,8 +129,8 @@ static func _chunk(th: Theme3D, root: Node3D, a: float, b: float, hq: bool, idx:
 					caps.append(Transform3D(Basis.IDENTITY, Vector3(sx * 4.3, y3, Z + 2.25)))
 					caps.append(Transform3D(Basis.IDENTITY.scaled(Vector3(0.7, 0.7, 1.0)), Vector3(sx * 4.3, y3, Z + 2.4)))
 				y3 += 3.0
-			_mm(th.cyl_mesh(0.16, 0.2, 2.2, 10), cols2, th.mat_metal(Color(0.05, 0.05, 0.06), 0.2), root)
-			_mm(th.box_mesh(Vector3(0.6, 0.6, 0.12)), caps, th.mat_metal(th.c_trim, 0.2), root)
+			_mm(th.cyl_mesh(0.16, 0.2, 2.2, 10), cols2, th.mat_metal(Color("16453f"), 0.24), root)
+			_mm(th.gear_mesh(0.37, 10, 0.12), caps, th.mat_trim(), root)
 		"plastic":
 			var pillars: Array[Transform3D] = []
 			var bands: Array[Transform3D] = []
@@ -136,7 +140,8 @@ static func _chunk(th: Theme3D, root: Node3D, a: float, b: float, hq: bool, idx:
 			while y4 < b:
 				for sx in [-1.0, 1.0]:
 					pillars.append(Transform3D(Basis.IDENTITY, Vector3(sx * 4.5, y4, Z + 1.6)))
-					bands.append(Transform3D(Basis.IDENTITY, Vector3(sx * 4.5, y4, Z + 0.5)))
+					for z in [0.5, 2.65, 3.05]:
+						bands.append(Transform3D(Basis.IDENTITY, Vector3(sx * 4.5, y4, Z + z)))
 					if rng.randf() < 0.6:
 						var s := rng.randf_range(0.5, 0.8)
 						crates.append(Transform3D(Basis.IDENTITY.scaled(Vector3(s, s, s)), Vector3(sx * rng.randf_range(5.2, 6.2), y4 + 1.6, Z + s * 0.4)))
@@ -145,7 +150,7 @@ static func _chunk(th: Theme3D, root: Node3D, a: float, b: float, hq: bool, idx:
 				pipes.append(Transform3D(Basis.IDENTITY, Vector3(sx * 4.05, (a + b) * 0.5, Z + 1.35)))
 				pipes.append(Transform3D(Basis.IDENTITY.scaled(Vector3(0.7, 1, 0.7)), Vector3(sx * 4.2, (a + b) * 0.5, Z + 1.6)))
 			_mm(th.box_mesh(Vector3(0.3, 0.3, 3.2)), pillars, th.mat_metal(Color(0.36, 0.38, 0.42), 0.45), root)
-			_mm(th.box_mesh(Vector3(0.34, 0.34, 0.3)), bands, th.mat_metal(Color("f7c613"), 0.5), root)
+			_mm(th.box_mesh(Vector3(0.38, 0.38, 0.16)), bands, th.mat_neon(Color("ff841c"), 0.6), root)
 			_mm(th.cyl_mesh(0.08, 0.08, b - a, 10), pipes, th.mat_metal(Color(0.55, 0.3, 0.2), 0.4), root)
 			if hq:
 				var cc: Array[Color] = [Color("2f6fb0"), Color("c9772b"), Color("3f8a4a"), Color("b5482f")]

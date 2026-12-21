@@ -32,8 +32,10 @@ void fragment() {
 	// чуть светлее середина
 	float inner = 1.0 - smoothstep(0.5, 0.56, rr / 0.18);
 	vec3 col = albedo.rgb * (0.94 + 0.1 * inner * cap);
-	ALBEDO = col;
+	float rim = smoothstep(0.76, 0.9, rr / 0.18);
+	float glint = pow(max(0.0, dot(NORMAL, normalize(vec3(-0.55, 0.34, 0.76)))), 12.0);
+	ALBEDO = mix(col, vec3(1.0, 0.74, 0.29), rim * 0.6);
 	METALLIC = metallic_v;
 	ROUGHNESS = roughness_v;
-	EMISSION = emission_color.rgb * emission_energy * (0.8 + 0.4 * inner);
+	EMISSION = emission_color.rgb * emission_energy * (0.74 + 0.38 * inner) + vec3(1.0, 0.86, 0.5) * glint * 0.7;
 }

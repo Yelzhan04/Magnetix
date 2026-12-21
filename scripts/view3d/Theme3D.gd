@@ -56,10 +56,10 @@ func _init(st: TrackStyle) -> void:
 			c_hazard = Color("1b1030")
 		"deco":
 			c_metal = Color(0.035, 0.035, 0.04)
-			c_trim = Color("e0b65a")
+			c_trim = Color("ffc76b")
 			c_hazard = Color("f2f3f8")
 		"plastic":
-			c_metal = Color("5a5f66")
+			c_metal = Color("404656")
 			c_trim = Color("f7c613")
 			c_hazard = Color("f7c613")
 		_:
@@ -87,7 +87,7 @@ func setup_environment(env: Environment, light: DirectionalLight3D, high_quality
 	var sky := Sky.new()
 	var sm := ProceduralSkyMaterial.new()
 	sm.sky_top_color = style.sky_top.lerp(c_n, 0.35)
-	sm.sky_horizon_color = style.sky_bottom.lerp(c_s, 0.25)
+	sm.sky_horizon_color = style.sky_bottom.lerp(style.ui_accent, 0.46)
 	sm.ground_bottom_color = style.sky_bottom
 	sm.ground_horizon_color = style.sky_bottom.lerp(c_special, 0.3)
 	sky.sky_material = sm
@@ -401,7 +401,7 @@ static func soft_dot() -> Texture2D:
 func box_mesh(size: Vector3) -> Mesh:
 	var key := "box_%s" % size
 	if not _meshes.has(key):
-		var b := clampf(minf(size.x, minf(size.y, size.z)) * 0.16, 0.0, 0.045)
+		var b := clampf(minf(size.x, minf(size.y, size.z)) * 0.20, 0.0, 0.052)
 		if b >= 0.004:
 			_meshes[key] = Models3D.bevel_box(size, b)
 		else:
@@ -780,12 +780,12 @@ func make_surface(size2: Vector2, pole: int) -> SurfaceView3D:
 			mi(box_mesh(Vector3(W, L, H)), mat_body(pole), Vector3(0, 0, zc), root)
 			if magnetic:
 				v.accent = new_neon(pc, 0.9)
-				v.accent_base = 0.9
-				v.accent_gain = 2.4
+				v.accent_base = 0.72
+				v.accent_gain = 1.68
 				# Неоновые полосы на обеих длинных гранях + полоса по верху
 				for sx in [-1.0, 1.0]:
 					mi(box_mesh(Vector3(0.03, L - 0.08, 0.14)), v.accent, Vector3(sx * (W * 0.5 + 0.012), 0, FLOOR_Z + H * 0.55), root)
-				mi(box_mesh(Vector3(W * 0.3, L - 0.06, 0.02)), v.accent, Vector3(0, 0, FLOOR_Z + H + 0.008), root)
+				mi(box_mesh(Vector3(W * 0.23, L - 0.06, 0.02)), v.accent, Vector3(0, 0, FLOOR_Z + H + 0.008), root)
 			# Торцы-заглушки
 			for sy in [-1.0, 1.0]:
 				mi(box_mesh(Vector3(W + 0.04, 0.06, H + 0.04)), mat_trim(), Vector3(0, sy * (L * 0.5 - 0.03), zc), root)
@@ -852,7 +852,7 @@ func make_spikes(size2: Vector2, spike_w: float) -> Node3D:
 	var n := maxi(1, roundi(size2.x / spike_w))
 	var w := size2.x / n * U
 	var h := size2.y * U
-	var cone := cyl_mesh(0.0, w * 0.42, h, 10)
+	var cone := cyl_mesh(0.0, w * 0.46, h, 8)
 	var mat := _spike_mat()
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -890,7 +890,7 @@ func _spike_mat() -> StandardMaterial3D:
 				m.roughness = 0.25
 				m.emission_enabled = true
 				m.emission = c_hazard
-				m.emission_energy_multiplier = 1.4
+				m.emission_energy_multiplier = 0.82
 			"toon":
 				m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
 				m.next_pass = mat_outline()
@@ -931,7 +931,11 @@ func make_finish(size2: Vector2) -> Node3D:
 			var m := white if (i + r) % 2 == 0 else black
 			mi(box_mesh(Vector3(cw, cw, 0.03)), m, Vector3(-W * 0.5 + (i + 0.5) * cw, (r - 0.5) * cw, FLOOR_Z + 0.015), root)
 	# Арка
-	var arch_mat := new_neon(c_gold, 2.2) if kind in ["neon", "space", "deco"] else mat_metal(c_gold, 0.3)
+	for sx in [-1.0, 1.0]:
+		for i in 3:
+			mi(box_mesh(Vector3(0.32 - 0.055 * i, 0.4, 0.14)), mat_trim(),
+				Vector3(sx * (W * 0.5 - 0.1), 0, FLOOR_Z + 0.08 + i * 0.15), root)
+	var arch_mat := new_neon(c_gold, 1.7) if kind in ["neon", "space", "deco"] else mat_metal(c_gold, 0.3)
 	for sx in [-1.0, 1.0]:
 		mi(box_mesh(Vector3(0.16, 0.16, 2.2)), arch_mat, Vector3(sx * (W * 0.5 - 0.1), 0, FLOOR_Z + 1.1), root)
 	mi(box_mesh(Vector3(W, 0.16, 0.16)), arch_mat, Vector3(0, 0, FLOOR_Z + 2.2), root)

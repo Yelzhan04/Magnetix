@@ -76,11 +76,13 @@ func _build_view(root: Node3D) -> void:
 		var holder := Node3D.new()
 		holder.position = spots[i] + Vector3(0, 0, 0.02)
 		root.add_child(holder)
-		var m := th.new_neon(cols[i], 2.5)
+		var m := th.new_neon(cols[i], 1.65)
 		_ring_mats.append(m)
 		# Кольцо стоит поперёк трассы — шар пролетает сквозь него
-		var ring := th.mi(th.torus_mesh(R * 0.92, R * 1.1, 36), m, Vector3.ZERO, holder)
+		var ring := th.mi(th.torus_mesh(R * 0.95, R * 1.065, 32), m, Vector3.ZERO, holder)
 		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var rim := th.mi(th.torus_mesh(R * 1.08, R * 1.15, 24), th.mat_trim(), Vector3.ZERO, holder)
+		rim.rotation.z = 0.18 if i == 0 else -0.18
 		var dm := th.new_glow(cols[i], 3, 1.2)
 		dm.set_shader_parameter("freq", 3.0)
 		dm.set_shader_parameter("speed", 1.5 if i == 0 else -1.5)
