@@ -3,6 +3,28 @@ extends RefCounted
 ## Общие элементы интерфейса в оформлении текущего стиля трассы:
 ## панели, кнопки, подписи, значки (сердце, монета, сфера, звезда, бонусы, пауза).
 
+static func inset(bottom := false) -> float:
+	if OS.get_name() not in ["iOS", "Android"]:
+		return 0.0
+	var area := DisplayServer.get_display_safe_area()
+	var screen := DisplayServer.screen_get_size()
+	if area.size.x <= 0:
+		return 0.0
+	return maxf(0, screen.y - area.end.y if bottom else area.position.y) * 720.0 / maxf(1, screen.x)
+
+
+static func panorama(ci: CanvasItem, rect: Rect2, row: int, shade := true) -> void:
+	var tex := preload("res://art/flux/worlds.png")
+	ci.draw_texture_rect_region(tex, rect, Rect2(1, row * 256 + 2, 1022, 252))
+	if shade:
+		var a := Color("06102500")
+		var b := Color("061025ee")
+		var split := rect.position.x + rect.size.x * 0.46
+		ci.draw_polygon(PackedVector2Array([rect.position, Vector2(split, rect.position.y),
+			Vector2(split, rect.end.y), Vector2(rect.position.x, rect.end.y)]), PackedColorArray([a,b,b,a]))
+		ci.draw_rect(Rect2(split, rect.position.y, rect.end.x - split, rect.size.y), b)
+
+
 static func st() -> TrackStyle:
 	return TrackStyles.current()
 
@@ -81,9 +103,16 @@ static func style_button(b: Button, size: int = 30, accent: bool = false) -> voi
 	_lip(hover, lip, 6.0)
 	_lip(pressed, lip, 2.0)
 	_lip(disabled, Color(lip, 0.3), 4.0)
-	_art_button(b, normal, disabled, accent)
+	if accent:
+		normal.bg_color = s.ui_accent
+		hover.bg_color = s.ui_accent.lightened(0.18)
+		pressed.bg_color = s.ui_accent.darkened(0.14)
+		normal.border_color = s.ui_accent.lightened(0.42)
+	else:
+		hover.bg_color = s.ui_bg.lightened(0.1)
+		pressed.bg_color = s.ui_bg.lerp(s.ui_accent, 0.22)
 	var txt := s.ui_text
-	if accent and b.has_meta("art_bg") and s.ui_accent_text.a > 0.0:
+	if accent and s.ui_accent_text.a > 0.0:
 		txt = s.ui_accent_text
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(k, txt)
@@ -96,9 +125,9 @@ static func style_button(b: Button, size: int = 30, accent: bool = false) -> voi
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	b.button_down.connect(func() -> void:
 		b.pivot_offset = b.size * 0.5
-		b.create_tween().tween_property(b, "scale", Vector2(0.95, 0.95), 0.07))
+		b.create_tween().tween_property(b, "scale", Vector2(0.965, 0.965), 0.065))
 	b.button_up.connect(func() -> void:
-		b.create_tween().tween_property(b, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK))
+		b.create_tween().tween_property(b, "scale", Vector2.ONE, 0.21).set_trans(Tween.TRANS_BACK))
 	b.pressed.connect(func() -> void: AudioManager.play("ui_tap", -4.0))
 
 
@@ -426,13 +455,14 @@ static func center_panel(parent: Control, width: float) -> VBoxContainer:
 	psb.shadow_color = Color(0, 0, 0, 0.45)
 	psb.shadow_size = 18
 	psb.shadow_offset = Vector2(0, 10)
-	var art := ArtPack.stylebox("ui/panel_center_bg.svg", psb, 36.0)   # v9: свой фон окна из art/
-	pc.add_theme_stylebox_override("panel", art if art else psb)
+	pc.add_theme_stylebox_override("panel", psb)
 	pc.set_anchors_preset(Control.PRESET_CENTER)
 	pc.custom_minimum_size = Vector2(width, 0)
 	pc.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	pc.grow_vertical = Control.GROW_DIRECTION_BOTH
 	parent.add_child(pc)
+	pc.modulate.a = 0
+	pc.create_tween().set_ignore_time_scale(true).tween_property(pc, "modulate:a", 1.0, 0.19).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 14)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
