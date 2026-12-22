@@ -15,16 +15,11 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.65)
+	dim.color = Color("030a1ae0")
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
-	var v := UIKit.center_panel(self, 620)
-	var head := HBoxContainer.new()
-	head.alignment = BoxContainer.ALIGNMENT_CENTER
-	head.add_theme_constant_override("separation", 12)
-	head.add_child(UIKit.Icon.new("globe", UIKit.st().ui_accent, 48))
-	head.add_child(UIKit.label(Loc.t("LANG_DOC_TITLE" if doc_lang != "" else "LANG_TITLE"), 38, 900, UIKit.st().ui_title))
-	v.add_child(head)
+	var v := UIKit.center_panel(self, 600)
+	UIKit.ribbon_window(v, Loc.t("LANG_DOC_TITLE" if doc_lang != "" else "LANG_TITLE"), close)
 	var cur := doc_lang if doc_lang != "" else Loc.setting()
 	if doc_lang == "":
 		v.add_child(_row(Loc.AUTO, Loc.t("LANG_AUTO"), Loc.lang(), cur == Loc.AUTO))
@@ -35,14 +30,10 @@ func _ready() -> void:
 	v.add_child(grid)
 	for l in Loc.languages():
 		grid.add_child(_row(l["code"], l["name"], l["code"], cur == l["code"]))
-	var back := UIKit.button(Loc.t("BTN_DONE"), 32, true)
-	back.custom_minimum_size = Vector2(0, 84)
-	back.pressed.connect(close)
-	v.add_child(back)
 
 
 func _row(code: String, text: String, font_code: String, on: bool) -> Button:
-	var b := UIKit.button(text, 28, on)
+	var b := UIKit.button(text, 24 if code == Loc.AUTO else 28, on)
 	b.name = "Lang_" + code
 	b.custom_minimum_size = Vector2(0, 80)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL

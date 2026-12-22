@@ -10,15 +10,12 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.65)
+	dim.color = Color("030a1ae0")
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 	var st := UIKit.st()
-	var v := UIKit.center_panel(self, 620)
-	var title := UIKit.label(Loc.t("LEGAL_TITLE"), 38, 900, st.ui_title)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UIKit.fit_text(title)
-	v.add_child(title)
+	var v := UIKit.center_panel(self, 600)
+	UIKit.ribbon_window(v, Loc.t("LEGAL_TITLE"), close)
 	for d in Legal.documents():
 		var id := str(d["id"])
 		var b := UIKit.button(Legal.title(id), 27)
@@ -38,12 +35,11 @@ func _ready() -> void:
 			var rec := Legal.acceptance(d["id"])
 			if not rec.is_empty():
 				_note(v, "%s: %s" % [Legal.title(d["id"]), Loc.t("LEGAL_ACCEPTED", {"v": rec["version"], "date": rec["date"]})])
-	var back := UIKit.button(Loc.t("BTN_DONE"), 32, true)
-	back.custom_minimum_size = Vector2(0, 84)
-	back.pressed.connect(func() -> void:
-		closed.emit()
-		queue_free())
-	v.add_child(back)
+
+
+func close() -> void:
+	closed.emit()
+	queue_free()
 
 
 static func _note(v: Container, text: String, col: Color = Color(0, 0, 0, 0)) -> void:

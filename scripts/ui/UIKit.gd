@@ -445,6 +445,29 @@ static func _icon_shape(ci, kind: String, r: Rect2, c: Color, fill: float) -> vo
 				var a := TAU * i / 32.0
 				gp.append(ctr + Vector2(cos(a) * s * 0.18, sin(a) * s * 0.38))
 			ci.draw_polyline(gp, c, maxf(2.0, s * 0.05), true)
+		"sound":
+			ci.draw_colored_polygon(PackedVector2Array([ctr + Vector2(-s * 0.42, -s * 0.13), ctr + Vector2(-s * 0.24, -s * 0.13), ctr + Vector2(0, -s * 0.34),
+				ctr + Vector2(0, s * 0.34), ctr + Vector2(-s * 0.24, s * 0.13), ctr + Vector2(-s * 0.42, s * 0.13)]), c)
+			for i in 2:
+				ci.draw_arc(ctr + Vector2(s * 0.02, 0), s * (0.2 + 0.18 * i), -0.85, 0.85, 14, c, maxf(2.5, s * 0.08), true)
+		"music":
+			var notes := [Vector2(-s * 0.2, s * 0.26), Vector2(s * 0.24, s * 0.18)]
+			for n: Vector2 in notes:
+				ci.draw_circle(ctr + n, s * 0.13, c, true, -1.0, true)
+				ci.draw_line(ctr + n + Vector2(s * 0.1, 0), ctr + n + Vector2(s * 0.1, -s * 0.54), c, maxf(2.5, s * 0.07), true)
+			ci.draw_line(ctr + Vector2(-s * 0.13, -s * 0.28), ctr + Vector2(s * 0.37, -s * 0.36), c, maxf(4.0, s * 0.14), true)
+		"vibration":
+			ci.draw_rect(Rect2(ctr - Vector2(s * 0.18, s * 0.34), Vector2(s * 0.36, s * 0.68)), c, false, maxf(3.0, s * 0.09))
+			for side in [-1.0, 1.0]:
+				ci.draw_line(ctr + Vector2(side * s * 0.31, -s * 0.16), ctr + Vector2(side * s * 0.31, s * 0.16), c, maxf(2.5, s * 0.06), true)
+				ci.draw_line(ctr + Vector2(side * s * 0.42, -s * 0.08), ctr + Vector2(side * s * 0.42, s * 0.08), c, maxf(2.5, s * 0.06), true)
+		"fps":
+			ci.draw_arc(ctr + Vector2(0, s * 0.12), s * 0.38, PI, TAU, 24, c, maxf(3.0, s * 0.09), true)
+			ci.draw_line(ctr + Vector2(0, s * 0.12), ctr + Vector2(s * 0.18, -s * 0.12), c, maxf(3.0, s * 0.08), true)
+			ci.draw_circle(ctr + Vector2(0, s * 0.12), s * 0.08, c, true, -1.0, true)
+		"close":
+			ci.draw_line(ctr + Vector2(-s * 0.26, -s * 0.26), ctr + Vector2(s * 0.26, s * 0.26), c, maxf(4.0, s * 0.17), true)
+			ci.draw_line(ctr + Vector2(s * 0.26, -s * 0.26), ctr + Vector2(-s * 0.26, s * 0.26), c, maxf(4.0, s * 0.17), true)
 		"doc":
 			ci.draw_polyline(PackedVector2Array([ctr + Vector2(s * 0.12, -s * 0.38), ctr + Vector2(-s * 0.28, -s * 0.38), ctr + Vector2(-s * 0.28, s * 0.38),
 				ctr + Vector2(s * 0.28, s * 0.38), ctr + Vector2(s * 0.28, -s * 0.22), ctr + Vector2(s * 0.12, -s * 0.38)]), c, maxf(2.5, s * 0.06), true)
@@ -565,6 +588,118 @@ static func center_panel(parent: Control, width: float, animate := true) -> VBox
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	pc.add_child(v)
 	return v
+
+
+const PILL_ON := Color("2fc765")
+const PILL_OFF := Color("53647f")
+const PILL_CLOSE := Color("f0435a")
+
+## Объёмная цветная кнопка-«таблетка»: «Вкл/Выкл», выбор из нескольких, крестик.
+static func pill(text: String, size: int, col: Color) -> Button:
+	var b := button(text, size)
+	paint_pill(b, col)
+	b.draw.connect(func() -> void:   # блик по верхней половине
+		var shine := StyleBoxFlat.new()
+		shine.bg_color = Color(1, 1, 1, 0.16)
+		shine.set_corner_radius_all(22)
+		shine.anti_aliasing = true
+		b.draw_style_box(shine, Rect2(7, 5, b.size.x - 14, b.size.y * 0.4)))
+	return b
+
+
+static func paint_pill(b: Button, col: Color) -> void:
+	for state in ["normal", "hover", "pressed"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = col.lightened(0.08) if state == "hover" else (col.darkened(0.1) if state == "pressed" else col)
+		sb.set_corner_radius_all(26)
+		sb.anti_aliasing = true
+		sb.content_margin_left = 10
+		sb.content_margin_right = 10
+		_lip(sb, col.darkened(0.4), 2.0 if state == "pressed" else 6.0)
+		b.add_theme_stylebox_override(state, sb)
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(k, Color.WHITE)
+	b.add_theme_constant_override("outline_size", 6)
+	b.add_theme_color_override("font_outline_color", Color(col.darkened(0.55), 0.8))
+
+
+## Отдельное окно: лента с названием поверх верхнего края и красный крестик в углу.
+## v — то, что вернул center_panel.
+static func ribbon_window(v: VBoxContainer, title: String, on_close: Callable) -> void:
+	var pc := v.get_parent() as PanelContainer
+	var sb := pc.get_theme_stylebox("panel") as StyleBoxFlat
+	sb.bg_color.a = 1.0
+	sb.set_border_width_all(4)
+	sb.content_margin_left = 30
+	sb.content_margin_right = 30
+	sb.content_margin_top = 74
+	sb.content_margin_bottom = 30
+	var deco := Control.new()
+	deco.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pc.add_child(deco)
+	var ribbon := Ribbon.new()
+	deco.add_child(ribbon)
+	ribbon.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	ribbon.offset_left = 10
+	ribbon.offset_right = -10
+	ribbon.offset_top = -122
+	ribbon.offset_bottom = -22
+	var l := label(title, 40, 900, Color.WHITE)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_constant_override("outline_size", 8)
+	l.add_theme_color_override("font_outline_color", Color("2b1a63"))
+	fit_text(l, 20)
+	ribbon.add_child(l)
+	l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	l.offset_left = Ribbon.TAIL + 14
+	l.offset_right = -Ribbon.TAIL - 14
+	l.offset_bottom = -Ribbon.DROP
+	var x := pill("", 30, PILL_CLOSE)
+	x.name = "Close"
+	deco.add_child(x)
+	x.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	x.offset_left = -38
+	x.offset_right = 46
+	x.offset_top = -118
+	x.offset_bottom = -38
+	x.add_child(Icon.new("close", Color.WHITE, 50).pin(Vector2(17, -1)))
+	x.pressed.connect(on_close)
+
+
+## Лента заголовка: плашка и два «хвоста» позади неё.
+class Ribbon extends Control:
+	const TAIL := 46.0
+	const DROP := 20.0
+	const MAIN := Color("7a4df0")
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var h := size.y - DROP
+		for side in [0, 1]:
+			var pts := PackedVector2Array([Vector2(TAIL + 34, DROP), Vector2(0, DROP), Vector2(20, DROP + h * 0.5),
+				Vector2(0, size.y), Vector2(TAIL + 34, size.y)])
+			var fold := PackedVector2Array([Vector2(TAIL, h - 4), Vector2(TAIL + 34, h - 4), Vector2(TAIL + 34, size.y)])
+			if side == 1:
+				for i in pts.size():
+					pts[i].x = size.x - pts[i].x
+				for i in fold.size():
+					fold[i].x = size.x - fold[i].x
+			draw_colored_polygon(pts, MAIN.darkened(0.35))
+			draw_colored_polygon(fold, MAIN.darkened(0.65))
+		var plate := StyleBoxFlat.new()
+		plate.bg_color = MAIN
+		plate.border_color = MAIN.lightened(0.35)
+		plate.set_border_width_all(3)
+		plate.set_corner_radius_all(16)
+		plate.anti_aliasing = true
+		draw_style_box(plate, Rect2(TAIL, 0, size.x - TAIL * 2, h))
+		var shine := StyleBoxFlat.new()
+		shine.bg_color = Color(1, 1, 1, 0.18)
+		shine.set_corner_radius_all(10)
+		draw_style_box(shine, Rect2(TAIL + 9, 7, size.x - TAIL * 2 - 18, h * 0.32))
 
 
 ## Кнопка-значок (назад, настройки, скины).

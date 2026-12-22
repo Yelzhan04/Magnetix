@@ -28,6 +28,7 @@ func _ready() -> void:
 	await _run("задание дня: одно на день, трасса, награда один раз", _test_daily)
 	await _run("пак графики: SVG из кода игры, без своих рисунков — прежний вид", _test_art)
 	await _run("Атласы интерфейса и границы спрайтов", _test_atlases)
+	await _run("настройки: переключатели звука и перенос старой громкости", _test_sound_switches)
 	await _run("3D-модели предметов: у каждой фигуры есть лицевая грань", _test_models)
 	await _run("качество графики: ступени, ручной выбор, перенос старых настроек", _test_quality)
 	await _run("пул эффектов: узлы переиспользуются, лимит соблюдается", _test_vfx_pool)
@@ -848,3 +849,35 @@ func _test_atlases(e: Array[String]) -> void:
 	for style in TrackStyles.all():
 		var width := style.font(900).get_string_size(style.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 36).x
 		_check(e, width <= 345, "Ширина заголовка " + style.id)
+
+
+func _test_sound_switches(e: Array[String]) -> void:
+	var settings: Dictionary = SaveManager.data["settings"]
+	var was := settings.duplicate(true)
+	var on := func() -> Array: return [AudioManager.is_on(AudioManager.SOUND_BUSES), AudioManager.is_on(AudioManager.MUSIC_BUSES)]
+	# старое сохранение: тихая музыка, звуки игры и кнопок выключены
+	settings.erase("sound_switches")
+	settings.merge({"master_volume": 0.3, "music_volume": 0.1, "ambient_volume": 0.0, "sfx_volume": 0.0, "ui_volume": 0.0}, true)
+	AudioManager._drop_sliders()
+	_check(e, on.call() == [false, true], "перенос громкости: %s" % [on.call()])
+	_check(e, is_equal_approx(AudioManager.get_volume("Master"), 1.0) and is_equal_approx(AudioManager.get_volume("Music"), 0.8), "громкость не вернулась к обычной")
+	# общая громкость была на нуле — тишина остаётся
+	settings.erase("sound_switches")
+	settings["master_volume"] = 0.0
+	AudioManager._drop_sliders()
+	_check(e, on.call() == [false, false], "выключенный звук включился сам")
+	# окно: нажатие меняет обе шины и сохраняется
+	var p := SettingsPanel.new()
+	add_child(p)
+	var b := p.find_child("Toggle_sound", true, false) as Button
+	b.button_pressed = true
+	_check(e, on.call() == [true, false] and b.text == Loc.t("SET_ON"), "«Звуки» не включились")
+	AudioManager._drop_sliders()
+	_check(e, on.call() == [true, false] and float(SaveManager.get_setting("ui_volume", 0.0)) > 0.0, "выбор не сохранился")
+	p._set_quality("low")
+	_check(e, SaveManager.get_setting("quality", "") == "low", "качество не сохранилось")
+	(p.find_child("Close", true, false) as Button).pressed.emit()
+	_check(e, p.is_queued_for_deletion(), "крестик не закрыл окно")
+	SaveManager.data["settings"] = was
+	for bus in AudioManager.VOLUMES:
+		AudioManager.set_volume(bus, float(was.get(AudioManager.SETTING_KEYS[bus], AudioManager.VOLUMES[bus])), false)

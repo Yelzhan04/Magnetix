@@ -46,17 +46,16 @@ BTN_DONE,DONE,ГОТОВО,LISTO,ДАЙЫН,FERTIG,TERMINÉ,PRONTO,TAMAM,完了,
 BTN_CLOSE,CLOSE,ЗАКРЫТЬ,CERRAR,ЖАБУ,SCHLIESSEN,FERMER,FECHAR,KAPAT,閉じる,닫기,关闭,إغلاق
 BTN_CONTINUE,CONTINUE,ПРОДОЛЖИТЬ,CONTINUAR,ЖАЛҒАСТЫРУ,WEITER,CONTINUER,CONTINUAR,DEVAM,続ける,계속,继续,متابعة
 SET_TITLE,SETTINGS,НАСТРОЙКИ,AJUSTES,БАПТАУЛАР,EINSTELLUNGEN,RÉGLAGES,CONFIGURAÇÕES,AYARLAR,設定,설정,设置,الإعدادات
-SET_VOL_MASTER,Master volume,Общая громкость,Volumen general,Жалпы дыбыс,Gesamtlautstärke,Volume général,Volume geral,Genel ses,全体の音量,전체 음량,总音量,الصوت العام
-SET_VOL_MUSIC,Music,Музыка,Música,Музыка,Musik,Musique,Música,Müzik,音楽,음악,音乐,الموسيقى
-SET_VOL_SFX,Game sounds,Звуки игры,Sonidos del juego,Ойын дыбыстары,Spielgeräusche,Sons du jeu,Sons do jogo,Oyun sesleri,効果音,효과음,游戏音效,أصوات اللعبة
-SET_VOL_UI,Interface,Интерфейс,Interfaz,Интерфейс,Bedienung,Interface,Interface,Arayüz,操作音,화면 소리,界面音效,أصوات الواجهة
-SET_VOL_AMBIENT,World ambience,Фон миров,Ambiente,Әлемдер фоны,Weltenklang,Ambiance des mondes,Som ambiente,Dünya ortamı,環境音,배경 소리,环境音,أجواء العوالم
+SET_SOUND,Sounds,Звуки,Sonidos,Дыбыстар,Töne,Sons,Sons,Sesler,効果音,효과음,音效,الأصوات
+SET_MUSIC,Music,Музыка,Música,Музыка,Musik,Musique,Música,Müzik,音楽,음악,音乐,الموسيقى
+SET_ON,On,Вкл,Sí,Қосулы,An,Oui,Sim,Açık,オン,켬,开,تشغيل
+SET_OFF,Off,Выкл,No,Өшірулі,Aus,Non,Não,Kapalı,オフ,끔,关,إيقاف
+SET_GFX,Graphics,Графика,Gráficos,Графика,Grafik,Graphismes,Gráficos,Grafik,グラフィック,그래픽,画质,الرسومات
+SET_GFX_AUTO,Auto,Авто,Auto,Авто,Auto,Auto,Auto,Otomatik,自動,자동,自动,تلقائي
+SET_GFX_HIGH,High,Высокая,Altos,Жоғары,Hoch,Élevés,Altos,Yüksek,高,높음,高,عالية
+SET_GFX_MEDIUM,Medium,Средняя,Medios,Орташа,Mittel,Moyens,Médios,Orta,中,중간,中,متوسطة
+SET_GFX_LOW,Low,Низкая,Bajos,Төмен,Niedrig,Bas,Baixos,Düşük,低,낮음,低,منخفضة
 SET_VIBRATION,Vibration,Вибрация,Vibración,Діріл,Vibration,Vibration,Vibração,Titreşim,振動,진동,振动,الاهتزاز
-SET_GFX_HIGH,Graphics: high,Графика: высокая,Gráficos: altos,Графика: жоғары,Grafik: hoch,Graphismes : élevés,Gráficos: altos,Grafik: yüksek,画質：高,그래픽: 높음,画质：高,الرسوميات: عالية
-SET_GFX_MEDIUM,Graphics: medium,Графика: средняя,Gráficos: medios,Графика: орташа,Grafik: mittel,Graphismes : moyens,Gráficos: médios,Grafik: orta,画質：中,그래픽: 중간,画质：中,الرسوميات: متوسطة
-SET_GFX_LOW,Graphics: low (older devices),Графика: низкая (для слабых),Gráficos: bajos (equipos lentos),Графика: төмен (әлсіз құрылғыға),Grafik: niedrig (ältere Geräte),Graphismes : faibles (vieux appareils),Gráficos: baixos (aparelhos antigos),Grafik: düşük (eski cihazlar),画質：低（古い端末向け）,그래픽: 낮음 (구형 기기),画质：低（适合旧设备）,الرسوميات: منخفضة (للأجهزة القديمة)
-SET_GFX_AUTO,Graphics: auto (fits your device),Графика: авто (под устройство),Gráficos: automáticos,Графика: авто (құрылғыға сай),Grafik: automatisch,Graphismes : auto (selon l’appareil),Gráficos: automáticos,Grafik: otomatik (cihaza göre),画質：自動（端末に合わせる）,그래픽: 자동 (기기에 맞춤),画质：自动（适配设备）,الرسوميات: تلقائية (حسب جهازك)
-SET_GFX_NOTE,Takes effect when the next level starts,Качество применится с началом уровня,Se aplica al empezar un nivel,Сапа келесі деңгейден бастап өзгереді,Gilt ab dem nächsten Levelstart,Appliqué au début du prochain niveau,Vale a partir da próxima fase,Bir sonraki bölümde uygulanır,次のレベル開始時に反映,다음 레벨부터 적용돼요,下次进入关卡时生效,يُطبَّق عند بدء المستوى التالي
 SET_FPS,FPS counter,Счётчик FPS,Contador de FPS,FPS санағышы,FPS-Anzeige,Compteur de FPS,Contador de FPS,FPS sayacı,FPS表示,FPS 표시,显示帧率,عدّاد الإطارات
 SET_REPLAY_TUTORIAL,Show the tutorial again,Показать обучение снова,Ver el tutorial otra vez,Үйретуді қайта көрсету,Tutorial erneut zeigen,Revoir le tutoriel,Ver o tutorial de novo,Eğitimi tekrar göster,チュートリアルをもう一度見る,튜토리얼 다시 보기,重新显示教程,عرض الشرح مجددًا
 SET_REPLAY_DONE,Done: tips will appear again,Готово: подсказки покажутся снова,Listo: volverás a ver los consejos,Дайын: кеңестер қайта шығады,Erledigt: Tipps erscheinen wieder,C’est fait : les conseils reviendront,Pronto: as dicas voltarão a aparecer,Tamam: ipuçları yeniden çıkacak,完了：ヒントがまた表示されます,완료: 도움말이 다시 나와요,好了：提示会再次出现,تم: ستظهر التلميحات من جديد

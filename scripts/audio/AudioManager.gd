@@ -45,6 +45,9 @@ const BUSES := ["Music", "SFX", "UI", "Ambient"]
 const VOLUMES := {"Master": 1.0, "Music": 0.8, "SFX": 1.0, "UI": 0.8, "Ambient": 0.6}
 const SETTING_KEYS := {"Master": "master_volume", "Music": "music_volume", "SFX": "sfx_volume",
 		"UI": "ui_volume", "Ambient": "ambient_volume"}
+## Переключатели настроек: «Звуки» — игра и кнопки, «Музыка» — музыка и фон миров.
+const SOUND_BUSES: Array[String] = ["SFX", "UI"]
+const MUSIC_BUSES: Array[String] = ["Music", "Ambient"]
 
 var sfx_enabled := true
 var music_enabled := true
@@ -100,6 +103,7 @@ func _ready() -> void:
 		_music.append(m)
 	_amb = _player(&"Ambient")
 	_amb.volume_db = -60.0
+	_drop_sliders()
 	for bus in VOLUMES:
 		set_volume(bus, float(SaveManager.get_setting(SETTING_KEYS[bus], VOLUMES[bus])), false)
 	play_music(TrackStyles.current().music_path)
@@ -147,6 +151,29 @@ func set_volume(bus: String, v: float, save: bool = true) -> void:
 
 func get_volume(bus: String) -> float:
 	return float(volumes.get(bus, 1.0))
+
+
+func is_on(buses: Array[String]) -> bool:
+	return buses.any(func(b: String) -> bool: return get_volume(b) > 0.001)
+
+
+func switch_buses(buses: Array[String], on: bool) -> void:
+	for b in buses:
+		set_volume(b, VOLUMES[b] if on else 0.0)
+
+
+## Ползунков громкости больше нет, поэтому тихую громкость было бы нечем вернуть: группа, где
+## что-то слышно, один раз получает обычную громкость, а выключенная остаётся выключенной.
+func _drop_sliders() -> void:
+	if bool(SaveManager.get_setting("sound_switches", false)):
+		return
+	var master := float(SaveManager.get_setting("master_volume", 1.0))
+	for group: Array[String] in [SOUND_BUSES, MUSIC_BUSES]:
+		var on := master > 0.001 and group.any(func(b: String) -> bool:
+			return float(SaveManager.get_setting(SETTING_KEYS[b], VOLUMES[b])) > 0.001)
+		switch_buses(group, on)
+	set_volume("Master", 1.0)
+	SaveManager.set_setting("sound_switches", true)
 
 
 ## Старые вызовы (настройки v6).

@@ -1,14 +1,13 @@
 class_name SettingsPanel
 extends Control
-## Настройки: громкость по каналам (общая, музыка, звуки, интерфейс, фон), вибрация, качество графики.
+## Настройки: звуки, музыка, вибрация, счётчик FPS («Вкл/Выкл»), качество графики, язык, документы.
 ## Используется в паузе и в главном меню. Всё сохраняется сразу (SaveManager).
 
 signal closed
 
-var _music: HSlider
-var _sfx: HSlider
-var _vib: CheckButton
-var _quality: Button
+const QUALITY := ["auto", "high", "medium", "low"]
+
+var _quality := {}   # качество → кнопка
 
 
 func _ready() -> void:
@@ -16,70 +15,59 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim := ColorRect.new()
-	dim.color = Color("030a1ac9")
+	dim.color = Color("030a1ae0")
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
-	var v := UIKit.center_panel(self, 560)
-	var title := UIKit.label(Loc.t("SET_TITLE"), 44, 900, UIKit.st().ui_title)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(title)
-	# Язык и правовая информация
+	var v := UIKit.center_panel(self, 600)
+	UIKit.ribbon_window(v, Loc.t("SET_TITLE"), close)
+	_toggle_row(v, "sound", Loc.t("SET_SOUND"), AudioManager.is_on(AudioManager.SOUND_BUSES), func(on: bool) -> void:
+		AudioManager.switch_buses(AudioManager.SOUND_BUSES, on)
+		AudioManager.play("coin", -6.0))
+	_toggle_row(v, "music", Loc.t("SET_MUSIC"), AudioManager.is_on(AudioManager.MUSIC_BUSES), func(on: bool) -> void:
+		AudioManager.switch_buses(AudioManager.MUSIC_BUSES, on))
+	_toggle_row(v, "vibration", Loc.t("SET_VIBRATION"), bool(SaveManager.get_setting("vibration", true)), func(on: bool) -> void:
+		SaveManager.set_setting("vibration", on)
+		AudioManager.vibrate(30))
+	_toggle_row(v, "fps", Loc.t("SET_FPS"), PerfProbe.overlay_on, func(on: bool) -> void:
+		SaveManager.set_setting("fps_overlay", on)
+		PerfProbe.set_overlay(on))
+
+	_heading(v, Loc.t("SET_GFX"))
+	var seg := HBoxContainer.new()
+	seg.add_theme_constant_override("separation", 10)
+	v.add_child(seg)
+	for q: String in QUALITY:
+		var b := UIKit.pill(Loc.t("SET_GFX_" + q.to_upper()), 24, UIKit.PILL_OFF)
+		b.custom_minimum_size = Vector2(0, 68)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UIKit.fit_text(b)
+		b.pressed.connect(_set_quality.bind(q))
+		seg.add_child(b)
+		_quality[q] = b
+	_paint_quality()
+
+	# Язык и документы
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 4
+	v.add_child(gap)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	v.add_child(row)
 	_nav_button(row, "Language", "globe", Loc.info(Loc.lang())["name"], open_language)
 	_nav_button(row, "Legal", "doc", Loc.t("SET_LEGAL"), func() -> void: add_child(LegalCenter.new()))
-	_slider_row(v, Loc.t("SET_VOL_MASTER"), AudioManager.get_volume("Master"), func(x: float) -> void:
-		AudioManager.set_volume("Master", x))
-	_music = _slider_row(v, Loc.t("SET_VOL_MUSIC"), AudioManager.music_volume, func(x: float) -> void: AudioManager.set_music_volume(x))
-	_sfx = _slider_row(v, Loc.t("SET_VOL_SFX"), AudioManager.sfx_volume, func(x: float) -> void:
-		AudioManager.set_sfx_volume(x)
-		AudioManager.play("coin", -6.0))
-	_slider_row(v, Loc.t("SET_VOL_UI"), AudioManager.get_volume("UI"), func(x: float) -> void:
-		AudioManager.set_volume("UI", x)
-		AudioManager.play("ui_tap", -4.0))
-	_slider_row(v, Loc.t("SET_VOL_AMBIENT"), AudioManager.get_volume("Ambient"), func(x: float) -> void:
-		AudioManager.set_volume("Ambient", x))
-	_vib = UIKit.big_toggle(Loc.t("SET_VIBRATION"), bool(SaveManager.get_setting("vibration", true)), func(on: bool) -> void:
-		SaveManager.set_setting("vibration", on)
-		AudioManager.vibrate(30))
-	v.add_child(_vib)
-	_quality = UIKit.button("", 26)
-	_quality.custom_minimum_size = Vector2(0, 70)
-	_update_quality()
-	_quality.pressed.connect(func() -> void:
-		var order := ["auto", "high", "medium", "low"]
-		var cur := str(SaveManager.get_setting("quality", SaveManager.default_quality()))
-		var nxt: String = order[(order.find(cur) + 1) % order.size()]
-		SaveManager.set_setting("quality", nxt)
-		if nxt == "auto":
-			SaveManager.set_setting("auto_level", Stage3D.default_auto_level())
-			Stage3D._session_level = -1
-			Stage3D._stepped_down = false
-			Stage3D._stepped_up = false
-		_update_quality())
-	v.add_child(_quality)
-	var note := UIKit.label(Loc.t("SET_GFX_NOTE"), 18, 500, Color(UIKit.st().ui_text, 0.6))
-	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(note)
-	var fps := UIKit.big_toggle(Loc.t("SET_FPS"), PerfProbe.overlay_on, func(on: bool) -> void:
-		SaveManager.set_setting("fps_overlay", on)
-		PerfProbe.set_overlay(on))
-	v.add_child(fps)
 	var again := UIKit.button(Loc.t("SET_REPLAY_TUTORIAL"), 24)
-	again.custom_minimum_size = Vector2(0, 60)
+	again.custom_minimum_size = Vector2(0, 70)
+	UIKit.fit_text(again)
 	again.pressed.connect(func() -> void:
 		MechanicIntro.reset_all()
 		again.text = Loc.t("SET_REPLAY_DONE")
-		again.disabled = true
-		AudioManager.play("ui_tap", -4.0))
+		again.disabled = true)
 	v.add_child(again)
-	var back := UIKit.button(Loc.t("BTN_DONE"), 32, true)
-	back.custom_minimum_size = Vector2(0, 84)
-	back.pressed.connect(func() -> void:
-		closed.emit()
-		queue_free())
-	v.add_child(back)
+
+
+func close() -> void:
+	closed.emit()
+	queue_free()
 
 
 func open_language() -> void:
@@ -126,51 +114,55 @@ static func show_with_language(parent: Node) -> void:
 	p.ready.connect(p.open_language)
 
 
-func _update_quality() -> void:
-	match str(SaveManager.get_setting("quality", SaveManager.default_quality())):
-		"high":
-			_quality.text = Loc.t("SET_GFX_HIGH")
-		"medium":
-			_quality.text = Loc.t("SET_GFX_MEDIUM")
-		"low":
-			_quality.text = Loc.t("SET_GFX_LOW")
-		_:
-			_quality.text = Loc.t("SET_GFX_AUTO")
+func _set_quality(q: String) -> void:
+	SaveManager.set_setting("quality", q)
+	if q == "auto":
+		SaveManager.set_setting("auto_level", Stage3D.default_auto_level())
+		Stage3D._session_level = -1
+		Stage3D._stepped_down = false
+		Stage3D._stepped_up = false
+	_paint_quality()
 
 
-func _slider_row(v: VBoxContainer, title: String, value: float, cb: Callable) -> HSlider:
-	var row := VBoxContainer.new()
-	row.add_theme_constant_override("separation", 4)
-	var h := HBoxContainer.new()
-	var l := UIKit.label(title, 24, 700)
-	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h.add_child(l)
-	var pct := UIKit.label("%d%%" % roundi(value * 100.0), 22, 800, UIKit.st().ui_accent)
-	h.add_child(pct)
-	row.add_child(h)
-	var s := HSlider.new()
-	s.min_value = 0.0
-	s.max_value = 1.0
-	s.step = 0.05
-	s.value = value
-	s.focus_mode = Control.FOCUS_NONE
-	s.custom_minimum_size = Vector2(0, 48)
-	var grab := StyleBoxFlat.new()
-	grab.bg_color = UIKit.st().ui_accent
-	grab.content_margin_top = 6
-	grab.content_margin_bottom = 6
-	grab.set_corner_radius_all(6)
-	var track := StyleBoxFlat.new()
-	track.bg_color = Color("344b6b")
-	track.content_margin_top = 6
-	track.content_margin_bottom = 6
-	track.set_corner_radius_all(6)
-	s.add_theme_stylebox_override("slider", track)
-	s.add_theme_stylebox_override("grabber_area", grab)
-	s.add_theme_stylebox_override("grabber_area_highlight", grab)
-	s.value_changed.connect(func(x: float) -> void:
-		pct.text = "%d%%" % roundi(x * 100.0)
-		cb.call(x))
-	row.add_child(s)
+func _paint_quality() -> void:
+	var cur := str(SaveManager.get_setting("quality", SaveManager.default_quality()))
+	if not _quality.has(cur):
+		cur = "auto"
+	for q: String in _quality:
+		UIKit.paint_pill(_quality[q], Color("2c8df0") if q == cur else UIKit.PILL_OFF)
+
+
+func _heading(v: VBoxContainer, text: String) -> void:
+	var l := UIKit.label(text, 26, 800)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(l)
+
+
+## Строка «значок — название — Вкл/Выкл».
+func _toggle_row(v: VBoxContainer, icon: String, title: String, on: bool, cb: Callable) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
 	v.add_child(row)
-	return s
+	var ic := UIKit.Icon.new(icon, UIKit.st().ui_accent, 50)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(ic)
+	var l := UIKit.label(title, 28, 700)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.size_flags_vertical = Control.SIZE_FILL
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	UIKit.fit_text(l)
+	row.add_child(l)
+	var b := UIKit.pill("", 26, UIKit.PILL_ON)
+	b.name = "Toggle_" + icon
+	b.toggle_mode = true
+	b.button_pressed = on
+	b.custom_minimum_size = Vector2(142, 72)
+	UIKit.fit_text(b)
+	var paint := func() -> void:
+		b.text = Loc.t("SET_ON" if b.button_pressed else "SET_OFF")
+		UIKit.paint_pill(b, UIKit.PILL_ON if b.button_pressed else UIKit.PILL_OFF)
+	paint.call()
+	b.toggled.connect(func(now: bool) -> void:
+		paint.call()
+		cb.call(now))
+	row.add_child(b)
