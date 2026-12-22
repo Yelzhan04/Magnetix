@@ -48,7 +48,7 @@ class TrackCard extends Button:
 			UIKit.panorama(ci, r, index + 1)
 		else:
 			st.draw_preview(ci, r, 0)
-		var x := 285.0
+		var x := size.x * 0.445
 		var tf := st.font(900)
 		if locked:
 			_draw_locked(ci, st, r, x, tf)
@@ -56,7 +56,7 @@ class TrackCard extends Button:
 		var w := size.x - x - 20
 		Loc.card(ci, size.x, st.font(800), Vector2(x, 36), Loc.t("MENU_WORLD_N", {"n": "%02d" % (index + 1)}), w, 19, st.ui_accent)
 		Loc.card(ci, size.x, tf, Vector2(x, 83), st.title, w, 36, Color.WHITE)
-		var step := 315.0 / maxf(total, 1)
+		var step := size.x * 0.492 / maxf(total, 1)
 		for i in total:
 			ci.draw_rect(Rect2(Loc.mx(size.x, x + step * i, step - 4), 102, step - 4, 7), st.ui_accent if i < done else Color("374763"))
 		Loc.card(ci, size.x, st.font(700), Vector2(x, 149), Loc.num("%d / %d" % [done, total]), 170, 23, Color("daebff"))
@@ -246,16 +246,16 @@ func _ready() -> void:
 	UIKit.fit_text(play, 20)
 	hero.add_child(play)
 	# отступы, а не position: в арабском Godot отразит их сам, когда узнает ширину
-	play.offset_left = 288
-	play.offset_right = 602
+	play.anchor_left = 0.45
+	play.anchor_right = 0.94
 	play.offset_top = 18
 	play.offset_bottom = 102
 	var target := UIKit.label("%s  ·  %s" % [TrackStyles.by_id(sid_now).title, Loc.num("%02d" % (idx + 1))], 22)
 	target.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UIKit.fit_text(target)
 	hero.add_child(target)
-	target.offset_left = 282
-	target.offset_right = 608
+	target.anchor_left = 0.44
+	target.anchor_right = 0.95
 	target.offset_top = 114
 	target.offset_bottom = 148
 	var sub := UIKit.label(Loc.upper(Loc.t("MENU_PICK_WORLD")), 24, 800, Color("a5bcd8"))

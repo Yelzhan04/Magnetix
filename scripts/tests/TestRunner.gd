@@ -28,6 +28,7 @@ func _ready() -> void:
 	await _run("задание дня: одно на день, трасса, награда один раз", _test_daily)
 	await _run("пак графики: SVG из кода игры, без своих рисунков — прежний вид", _test_art)
 	await _run("Атласы интерфейса и границы спрайтов", _test_atlases)
+	await _run("планшет: экран без чёрных полос", _test_tablet_fit)
 	await _run("настройки: переключатели звука и перенос старой громкости", _test_sound_switches)
 	await _run("3D-модели предметов: у каждой фигуры есть лицевая грань", _test_models)
 	await _run("качество графики: ступени, ручной выбор, перенос старых настроек", _test_quality)
@@ -881,3 +882,15 @@ func _test_sound_switches(e: Array[String]) -> void:
 	SaveManager.data["settings"] = was
 	for bus in AudioManager.VOLUMES:
 		AudioManager.set_volume(bus, float(was.get(AudioManager.SETTING_KEYS[bus], AudioManager.VOLUMES[bus])), false)
+
+
+func _test_tablet_fit(e: Array[String]) -> void:
+	var w := get_window()
+	var was := w.size
+	for c in [[Vector2i(1320, 2868), 720], [Vector2i(750, 1334), 720], [Vector2i(2064, 2752), 960], [Vector2i(1668, 2420), 882], [Vector2i(1600, 900), 720]]:
+		w.size = c[0]
+		GameManager._fit_screen()
+		var width := roundi(w.get_visible_rect().size.x)
+		_check(e, absi(width - int(c[1])) <= 1, "%s: ширина экрана игры %d, а нужна %d" % [c[0], width, c[1]])
+	w.size = was
+	GameManager._fit_screen()

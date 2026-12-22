@@ -204,7 +204,7 @@ func _ready() -> void:
 	UIKit.top_bar(box, Loc.t("SKINS_TITLE"), _back)
 
 	_frame = PreviewFrame.new()
-	_frame.custom_minimum_size = Vector2(656, clampf(get_viewport_rect().size.y * 0.30, 300, 440))
+	_frame.custom_minimum_size = Vector2(get_viewport_rect().size.x - 64, clampf(get_viewport_rect().size.y * 0.30, 300, 440))
 	_frame.mouse_filter = Control.MOUSE_FILTER_STOP
 	_frame.gui_input.connect(_on_frame_input)
 	box.add_child(_frame)

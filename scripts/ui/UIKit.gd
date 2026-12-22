@@ -49,7 +49,8 @@ static func inset(bottom := false) -> float:
 	var screen := DisplayServer.screen_get_size()
 	if area.size.x <= 0:
 		return 0.0
-	return maxf(0, screen.y - area.end.y if bottom else area.position.y) * 720.0 / maxf(1, screen.x)
+	var width := (Engine.get_main_loop() as SceneTree).root.get_visible_rect().size.x   # 720, на планшете больше
+	return maxf(0, screen.y - area.end.y if bottom else area.position.y) * width / maxf(1, screen.x)
 
 
 static func panorama(ci: CanvasItem, rect: Rect2, row: int, shade := true) -> void:

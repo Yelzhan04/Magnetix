@@ -49,11 +49,25 @@ var _transition := false
 func _ready() -> void:
 	# Закрытие окна идёт через quit(): сначала гасим звук — чистый выход без предупреждений
 	get_tree().auto_accept_quit = false
+	get_window().size_changed.connect(_fit_screen)
+	_fit_screen()
 	_load_index()
 	var saved := str(SaveManager.data.get("style", "classic"))
 	style_id = saved if levels.has(saved) else "classic"
 	TrackStyles.set_current(style_id)
 	_select(style_id, 0)
+
+
+## Планшет в портрете (iPad 3:4) шире телефона: игра занимает весь экран, без чёрных полос по
+## бокам. Телефоны и очень широкие окна (компьютер, телефон боком) — как раньше.
+const WIDEST_FULL := 0.8
+
+func _fit_screen() -> void:
+	var w := get_window()
+	var ratio := float(w.size.x) / maxf(1.0, w.size.y)
+	var aspect := Window.CONTENT_SCALE_ASPECT_EXPAND if ratio <= WIDEST_FULL else Window.CONTENT_SCALE_ASPECT_KEEP_WIDTH
+	if w.content_scale_aspect != aspect:
+		w.content_scale_aspect = aspect
 
 
 ## Веб: сообщить странице (web/shell.html), что первый экран нарисован, и она убрала
