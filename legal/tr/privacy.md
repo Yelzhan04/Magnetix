@@ -11,6 +11,7 @@ Bu politika, Magnetix oynarken verilerine ne olduğunu açıklar. Oyunun yayınc
 - İlerleme: bölümler, yıldızlar, puanlar, paralar, skinler, başarımlar, günün görevi ve sonsuz koşu rekorları.
 - Ayarlar: dil, ses düzeyi, titreşim, grafik kalitesi.
 - Kabul edilmesi gereken belgeler varsa: kabul ettiğin sürüm ve tarih.
+- İsteğe bağlı istatistikler hakkındaki yanıtın ve tarihi. İstatistiklerin kendisi bağlı değil.
 - “Paylaş” düğmesiyle oluşturduğun sonuç görselleri.
 
 Bu bilgiler oyunun çalışması için gereklidir. Biz bunları göremeyiz. Cihazını yedeklersen, üreticinin kurallarına göre yedeğe dâhil olabilirler.

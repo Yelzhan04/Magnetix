@@ -11,6 +11,7 @@ Esta política explica o que acontece com seus dados quando você joga Magnetix.
 - Progresso: fases, estrelas, pontos, moedas, skins, conquistas, recordes do desafio diário e da corrida infinita.
 - Configurações: idioma, volume, vibração e qualidade gráfica.
 - Se houver documentos para aceitar: a versão aceita e a data.
+- Sua resposta sobre as estatísticas opcionais e a data. As estatísticas em si não estão conectadas.
 - As imagens com seu resultado que você cria com o botão “Compartilhar”.
 
 Essas informações são necessárias para o jogo funcionar. Nós não as vemos. Se você fizer backup do aparelho, elas podem ser incluídas conforme as regras do fabricante.

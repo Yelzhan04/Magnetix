@@ -1,7 +1,7 @@
 {
- "_comment": "Товары за деньги. Идентификаторы должны совпадать с App Store Connect и Google Play Console. Цен здесь нет: их отдаёт магазин. type: consumable (можно купить снова) или non_consumable (навсегда, восстанавливается).",
+ "_comment": "Товары за деньги. Идентификаторы должны совпадать с App Store Connect и Google Play Console. Цен здесь нет: их отдаёт магазин. type: consumable (можно купить снова) или non_consumable (навсегда, восстанавливается). hold: true — товар подготовлен, но не продаётся: «Без рекламы» нечего выключать, пока в игре нет принудительной рекламы.",
  "products": [
-  {"id": "com.dezn.magnetix.remove_ads", "type": "non_consumable", "name": "IAP_remove_ads", "grants": {"entitlement": "no_ads"}},
+  {"id": "com.dezn.magnetix.remove_ads", "type": "non_consumable", "name": "IAP_remove_ads", "grants": {"entitlement": "no_ads"}, "hold": true},
   {"id": "com.dezn.magnetix.starter_pack", "type": "non_consumable", "name": "IAP_starter_pack", "grants": {"coins": 1500, "items": ["set_neon", "trail_neon"]}},
   {"id": "com.dezn.magnetix.coins_500", "type": "consumable", "name": "IAP_coins", "grants": {"coins": 500}},
   {"id": "com.dezn.magnetix.coins_1500", "type": "consumable", "name": "IAP_coins", "grants": {"coins": 1500}},

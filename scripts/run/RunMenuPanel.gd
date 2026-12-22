@@ -3,7 +3,7 @@ extends Control
 ## INFINITE RUN: экран запуска. За ним в это время идёт живой показ забега (RunGame), поэтому
 ## «Старт» начинает игру сразу, без новой загрузки.
 
-signal start_pressed
+signal start_pressed(weekly: bool)
 signal back_pressed
 
 
@@ -37,6 +37,46 @@ class Runs extends Control:
 			var text := str(m)
 			var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
 			draw_string(f, Vector2(x + (step - 12.0 - w) * 0.5, 112), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1, 0.85))
+
+
+## Карточка «Испытание недели»: мир, лучший результат, медали и сколько дней осталось.
+class WeekCard extends Button:
+	const MEDAL_R := 17.0
+
+	func _init(go: Callable) -> void:
+		name = "Weekly"
+		focus_mode = Control.FOCUS_NONE
+		custom_minimum_size = Vector2(0, 116)
+		for n in ["normal", "hover", "pressed", "focus"]:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(0.20, 0.09, 0.30, 0.92) if n != "pressed" else Color(0.28, 0.14, 0.40, 0.95)
+			sb.border_color = Color("ff8a1f")
+			sb.set_border_width_all(3)
+			sb.set_corner_radius_all(22)
+			sb.anti_aliasing = true
+			add_theme_stylebox_override(n, sb)
+		pressed.connect(go)
+
+	func _draw() -> void:
+		var s := WeeklyRun.state()
+		var f := UIKit.st().font(900)
+		var f7 := UIKit.st().font(700)
+		var got := WeeklyRun.medal(int(s["best_m"]))
+		var room := size.x - 230.0
+		Loc.card(self, size.x, f, Vector2(24, 42), Loc.t("WEEKLY_TITLE"), room, 30, Color.WHITE)
+		var world: String = TrackStyles.IDS[int(WeeklyRun.rules(int(s["week"]))["world"])]
+		Loc.card(self, size.x, f7, Vector2(24, 71), Loc.t("WEEKLY_SAME", {"world": Loc.t("WORLD_" + world)}), room, 19, Color(1, 1, 1, 0.8))
+		var line := Loc.t("WEEKLY_BEST", {"n": int(s["best_m"])}) if int(s["runs"]) > 0 else Loc.t("WEEKLY_NONE")
+		Loc.card(self, size.x, f7, Vector2(24, 98), line + "  ·  " + Loc.t("WEEKLY_DAYS", {"n": WeeklyRun.days_left()}), room, 19, Color("ffb066"))
+		for i in 3:
+			var c := Vector2(Loc.mx(size.x, size.x - 190.0 + i * 60.0, MEDAL_R * 2.0) + MEDAL_R, 46)
+			var col: Color = WeeklyRun.MEDAL_COLORS[i]
+			draw_circle(c, MEDAL_R, col if i < got else Color(col, 0.18), true, -1.0, true)
+			draw_arc(c, MEDAL_R + 3.0, 0, TAU, 28, Color(col, 1.0 if i < got else 0.5), 2.5, true)
+			if i < got:
+				UIKit.draw_icon(self, "check", Rect2(c - Vector2(11, 11), Vector2(22, 22)), Color(0.1, 0.05, 0.1))
+			var t := Loc.num(str(WeeklyRun.MEDALS[i]))
+			draw_string(f7, c + Vector2(-f7.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x * 0.5, 44), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(1, 1, 1, 0.85))
 
 
 func _ready() -> void:
@@ -116,11 +156,12 @@ func _ready() -> void:
 	if not last.is_empty():
 		box.add_child(Runs.new(last))
 
+	box.add_child(WeekCard.new(func() -> void: start_pressed.emit(true)))
 	var start := UIKit.button(Loc.t("RUN_START"), 46, true)
 	start.icon = UIKit.glyph("play")
 	start.add_theme_constant_override("icon_max_width", 50)
 	start.custom_minimum_size = Vector2(0, 112)
-	start.pressed.connect(func() -> void: start_pressed.emit())
+	start.pressed.connect(func() -> void: start_pressed.emit(false))
 	UIKit.fit_text(start, 20)
 	box.add_child(start)
 	modulate.a = 0.0

@@ -103,6 +103,24 @@ func take_shock(life: float) -> MeshInstance3D:
 	return m
 
 
+## Плоская фигура косметического эффекта (FxRecipe): свой материал у каждого узла пула.
+func take_figure(life: float) -> MeshInstance3D:
+	_evict_if_full()
+	var m: MeshInstance3D
+	var list: Array = _free.get("@figure", [])
+	if list.is_empty():
+		m = MeshInstance3D.new()
+		m.material_override = FxShapes.new_mat()
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(m)
+		created += 1
+	else:
+		m = list.pop_back()
+		reused += 1
+	_active.append({"node": m, "until": _t + life, "key": "@figure"})
+	return m
+
+
 func active_count() -> int:
 	return _active.size()
 
@@ -127,7 +145,12 @@ func _release(e: Dictionary) -> void:
 		var tw: Variant = n.get_meta("tw", null)
 		if tw is Tween and (tw as Tween).is_valid():
 			(tw as Tween).kill()
-		_free_shock.append(n as MeshInstance3D)
+		if e["key"] == "@figure":
+			var figs: Array = _free.get("@figure", [])
+			figs.append(n)
+			_free["@figure"] = figs
+		else:
+			_free_shock.append(n as MeshInstance3D)
 
 
 func _process(delta: float) -> void:

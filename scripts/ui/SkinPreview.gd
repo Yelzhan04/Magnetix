@@ -45,6 +45,8 @@ var _cam_follow := Vector3.ZERO
 var _win: Dictionary = {}      # эффект победы, который повторяется в превью
 var _win_t := 0.0
 var _px := Vector2.ZERO
+var sway := 1.0             # размах восьмёрки на витрине
+var _outer: Array = []
 
 
 func _init(px: Vector2) -> void:
@@ -94,6 +96,7 @@ func _ready() -> void:
 	cam.keep_aspect = Camera3D.KEEP_HEIGHT
 	world.add_child(cam)
 	cam.make_current()
+	_outer = [Vfx.preview_root, Vfx.preview_theme]
 	Vfx.preview_root = world
 	Vfx.preview_theme = th3d
 	_build_showcase()
@@ -108,8 +111,10 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	if Vfx.preview_root == world:
-		Vfx.preview_root = null
-		Vfx.preview_theme = null
+		# Превью поверх другого превью (награда коллекции): эффекты возвращаются в прежнее
+		var back := not _outer.is_empty() and is_instance_valid(_outer[0])
+		Vfx.preview_root = _outer[0] if back else null
+		Vfx.preview_theme = _outer[1] if back else null
 
 
 func _build_showcase() -> void:
@@ -148,6 +153,7 @@ func _build_track() -> void:
 ## «Витрина» или «В игре».
 func set_mode(m: int) -> void:
 	mode = m
+	Vfx.preview_close = m == Mode.SHOWCASE   # у витрины камера вдвое ближе, эффекты мельче
 	_showcase.visible = m == Mode.SHOWCASE
 	_track.visible = m == Mode.INGAME
 	ball.rotation = Vector3.ZERO
@@ -181,6 +187,7 @@ func show_skin(sk: Dictionary) -> void:
 ## Примерка: шар и набор эффектов (до покупки). show_win — проигрывать эффект победы.
 func show_look(sk: Dictionary, look: Dictionary, show_win: bool) -> void:
 	ball.loadout = look
+	ball.refresh_rigs()
 	ball.trail_duration = 0.55 if not (look.get("trail", {}) as Dictionary).is_empty() else 0.32
 	_reset_trail()
 	show_skin(sk)
@@ -236,8 +243,8 @@ func _process_showcase(delta: float) -> void:
 	# Восьмёрка над постаментом: виден след и частицы скина
 	var w := 1.15
 	var a := _t * w
-	var p3 := Vector3(sin(a) * 0.42, sin(a * 2.0) * 0.14, 0.0)
-	var v3 := Vector3(cos(a) * 0.42 * w, cos(a * 2.0) * 0.28 * w, 0.0)
+	var p3 := Vector3(sin(a) * 0.42, sin(a * 2.0) * 0.14, 0.0) * sway
+	var v3 := Vector3(cos(a) * 0.42 * w, cos(a * 2.0) * 0.28 * w, 0.0) * sway
 	var p2 := Vector2(360.0 + p3.x / Theme3D.U, -p3.y / Theme3D.U)
 	ball.sync(p2, Vector2(v3.x, -v3.y) / Theme3D.U, delta)
 	# Шар парит над постаментом

@@ -595,7 +595,7 @@ static func merge(root: Node3D, keep: Dictionary = {}) -> int:
 func letters_mesh(text: String, size_px: int, spots: Array[Vector3], rot_z: float) -> ArrayMesh:
 	var tm := TextMesh.new()
 	tm.text = text
-	tm.font = _letter_font()
+	tm.font = _letter_font(text)
 	tm.font_size = size_px
 	tm.pixel_size = 0.004
 	tm.depth = 0.0
@@ -606,8 +606,8 @@ func letters_mesh(text: String, size_px: int, spots: Array[Vector3], rot_z: floa
 	return st.commit()
 
 
-static func _letter_font() -> Font:
-	return Loc.sign_font()
+static func _letter_font(text: String = "N") -> Font:
+	return Loc.sign_font(text)
 
 
 func mat_letters(c: Color) -> StandardMaterial3D:
@@ -637,7 +637,7 @@ func sign_mesh(text: String, size_px: int, col: Color, outline: Color) -> ArrayM
 		return _sign_cache[key]
 	var tm := TextMesh.new()
 	tm.text = text
-	tm.font = _letter_font()
+	tm.font = _letter_font(text)
 	tm.font_size = Loc.fit(tm.font, text, size_px, SIGN_MAX_W / 0.004, 24)   # длинный перевод не шире трассы
 	tm.pixel_size = 0.004
 	tm.depth = 0.0

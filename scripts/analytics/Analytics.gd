@@ -12,17 +12,19 @@ const EVENTS := {
 	"level_start": {"level_id": TYPE_STRING, "world": TYPE_STRING, "mode": TYPE_STRING},
 	"level_complete": {"level_id": TYPE_STRING, "mode": TYPE_STRING, "stars": TYPE_INT, "time_s": TYPE_INT, "coins": TYPE_INT},
 	"level_fail": {"level_id": TYPE_STRING, "mode": TYPE_STRING, "reason": TYPE_STRING, "progress_pct": TYPE_INT},
-	"run_start": {"world": TYPE_STRING},
+	"run_start": {"world": TYPE_STRING, "weekly": TYPE_BOOL},
 	"run_end": {"meters": TYPE_INT, "coins": TYPE_INT, "reason": TYPE_STRING, "continued": TYPE_BOOL},
 	"coin_earn": {"source": TYPE_STRING, "amount": TYPE_INT, "balance": TYPE_INT},
 	"coin_spend": {"sink": TYPE_STRING, "amount": TYPE_INT, "balance": TYPE_INT},
 	"skin_purchase": {"item_id": TYPE_STRING, "category": TYPE_STRING, "rarity": TYPE_STRING, "price": TYPE_INT},
+	"collection_complete": {"collection_id": TYPE_STRING},
 	"reward_offer": {"placement": TYPE_STRING},
 	"reward_completed": {"placement": TYPE_STRING},
 	"purchase_start": {"product_id": TYPE_STRING},
 	"purchase_success": {"product_id": TYPE_STRING},
 }
-## Вид согласия в legal.json → optional_consents. Пока его там нет, согласия нет и событий нет.
+## Вид согласия в legal.json → optional_consents. Согласие действует, пока не сменилась старшая
+## версия политики конфиденциальности (Legal.consent): перед подключением сервиса её меняют.
 const CONSENT := "analytics"
 
 var sink: AnalyticsSink

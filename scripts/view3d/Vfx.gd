@@ -8,6 +8,8 @@ extends RefCounted
 ## Слой и тема для эффектов вне игровой сцены (превью скина в магазине).
 static var preview_root: Node3D
 static var preview_theme: Theme3D
+## Камера превью стоит близко («Витрина») — фигуры эффектов мельче.
+static var preview_close := true
 
 
 static func _root() -> Node3D:
@@ -100,6 +102,10 @@ static func warm_materials(th: Theme3D) -> Array[Material]:
 	cf.emission_enabled = true
 	cf.cull_mode = BaseMaterial3D.CULL_DISABLED
 	out.append(cf)
+	out.append(FxShapes.mat())   # фигуры косметики: частицы, вспышки (смешивание и свечение)
+	var add := FxShapes.new_mat()
+	add.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	out.append(add)
 	return out
 
 

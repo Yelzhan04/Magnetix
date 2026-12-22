@@ -155,8 +155,11 @@ static func optional_consents() -> Array:
 
 
 ## Разрешено ли. По умолчанию — нет; модуль обязан спросить это перед запуском.
+## Согласие дано под конкретную политику конфиденциальности: сменилась её старшая версия —
+## прежний ответ больше не считается, игрок решает заново.
 static func consent(kind: String) -> bool:
-	return kind in optional_consents() and bool((SaveManager.data.get("consents", {}) as Dictionary).get(kind, {}).get("on", false))
+	var rec: Dictionary = (SaveManager.data.get("consents", {}) as Dictionary).get(kind, {})
+	return kind in optional_consents() and bool(rec.get("on", false)) and _major(str(rec.get("version", "0"))) >= _major(str(document("privacy").get("version", "0")))
 
 
 static func set_consent(kind: String, on: bool) -> void:

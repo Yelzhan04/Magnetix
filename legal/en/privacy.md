@@ -11,6 +11,7 @@ This policy explains what happens to your data when you play Magnetix. The publi
 - Progress: levels, stars, scores, coins, skins, achievements, daily challenge and endless run records.
 - Settings: language, volume, vibration, graphics quality.
 - If documents require acceptance: the version you accepted and the date.
+- Your answer about optional statistics and its date. The statistics themselves are not connected.
 - Pictures with your result that you create with the “Share” button.
 
 This information is needed for the game to work. We cannot see it. If you back up your device, the backup may include it under the rules of your device’s maker.

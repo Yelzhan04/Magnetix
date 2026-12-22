@@ -183,7 +183,7 @@ func _test_no_double_reward(e: Array[String]) -> void:
 func _test_skins(e: Array[String]) -> void:
 	_fresh_save()
 	var all := Skins.all()
-	_check(e, all.size() == 21, "скинов %d вместо 21 (14 исходных, 5 из комплектов, 2 эксклюзивных)" % all.size())
+	_check(e, all.size() == 57, "скинов %d вместо 57 (21 прежний, 30 новых, 6 из коллекций)" % all.size())
 	# Цены исходных скинов не менялись: купленное не обесценивается
 	var old := {"default": 0, "plasma": 150, "fire": 200, "ice": 200, "toxic": 250, "galaxy": 350, "electric": 350,
 			"golden": 500, "blackhole": 600, "quantum": 700, "cyber": 800, "rainbow": 900, "diamond": 1000, "pulsar": 1200}

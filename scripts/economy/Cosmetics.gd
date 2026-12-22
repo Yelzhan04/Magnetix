@@ -26,7 +26,10 @@ static func look(cat: String) -> Dictionary:
 
 
 static func loadout() -> Dictionary:
-	var out := {"trail": look("trail"), "hit": look("hit"), "switch": look("switch"), "win": look("win"), "frame": look("frame")}
+	var out := {}
+	for cat in Catalog.CATS:
+		if cat != "ball":
+			out[cat] = look(cat)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--qa-wear="):   # QA-снимки: примерить комплект или предметы, ничего не покупая
 			for id in a.trim_prefix("--qa-wear=").split(","):

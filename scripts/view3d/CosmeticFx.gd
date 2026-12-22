@@ -7,6 +7,8 @@ extends RefCounted
 
 ## Во сколько раз след этого вида длиннее обычного.
 static func trail_length(it: Dictionary) -> float:
+	if it.has("len"):
+		return float(it["len"])
 	match str(it.get("fx", "")):
 		"comet":
 			return 1.8
@@ -36,18 +38,155 @@ static func _strand(fx: String, s: int, k: float, ts: float, c1: Color, c2: Colo
 			return [float(s - 1) * 0.95 + sin(ts * 6.0 + s * 2.1) * 0.55, 0.42, Color(col, 0.7), true]
 		"comet":
 			return [0.0, 1.6 * k if s == 0 else 0.6, Color(c2, 0.75) if s == 0 else c1, true]
+		# Ленты новых следов (catalog.json → rib)
+		"thin":
+			return [0.0, 0.22, Color(c2.lerp(c1, k), 0.8), true]
+		"thin2":
+			return [0.75 if s == 0 else -0.75, 0.10, Color(c1, 0.7), true]
+		"steps":   # лесенка из двух уровней
+			var q := posmod(int(ts * 18.0), 2) * 2.0 - 1.0
+			return [q * 0.35 * (1.0 if s == 0 else -1.0), 0.24, c1 if s == 0 else c2, true]
+		"storm":   # ломаная, меняется рывками
+			var j := sin(ts * 91.0 + s * 40.0) * 0.6 + sin(ts * 47.0 + s * 9.0) * 0.5
+			return [j * (1.0 if s < 2 else 0.4), [0.16, 0.13, 0.55][s], [c1, c2, Color(c2, 0.35)][s], true]
+		"dust":
+			return [sin(ts * 5.0 + s * PI) * 0.5, 0.7, Color(c1 if s == 0 else c2, 0.28), true]
+		"cone":
+			return [0.0, 1.25 * k * k if s == 0 else 0.45 * k, Color(c2, 0.8) if s == 0 else c1, true]
+		"mist":
+			return [sin(ts * 7.0 + s * 2.0) * 0.45, 0.95 + 0.25 * sin(ts * 11.0 + s * 3.0), Color(c1 if s == 0 else c2, 0.26), true]
+		"rift":   # тёмный разлом со светящимися краями
+			var j := sin(ts * 33.0) * 0.14 + sin(ts * 71.0) * 0.10
+			if s == 0:
+				return [j, 0.85, Color(0.03, 0.0, 0.07, 0.95), true]
+			return [j + (0.85 if s == 1 else -0.85), 0.12, c1 if s == 1 else c2, true]
+		"rainbow":
+			return [(s - 2.5) * 0.4 + sin(ts * 5.0) * 0.18, 0.21, Color.from_hsv(s / 6.5, 0.72, 1.0), true]
+		"scribble":   # каракули фломастером
+			return [sin(ts * 23.0 + s * 1.3) * (0.9 - 0.25 * s), 0.14, [c1, c2][s], true]
+		"split":   # белый луч распадается на цвета
+			var f := (1.0 - k) * 1.5
+			return [(s - 1.5) * f * 0.55, 0.18, Color.WHITE.lerp(Color.from_hsv([0.95, 0.13, 0.42, 0.62][s], 0.65, 1.0), minf(1.0, f)), true]
+		"beads":
+			var u := fposmod(ts * 22.0, 1.0)
+			return [0.0, 0.52 * sin(PI * u), c1 if posmod(int(ts * 22.0), 3) else c2, true]
+		"smoke":
+			return [sin(ts * 6.0 + s * 2.4) * 0.5, (1.35 - 0.8 * k) * (0.8 + 0.2 * sin(ts * 15.0 + s)), Color(c1 if s == 0 else c2, 0.34), true]
+		"rails":   # два рельса и шпалы
+			if s == 2:
+				return [0.0, 0.95, Color(c2, 0.8), fposmod(ts * 17.0, 1.0) < 0.34]
+			return [0.7 if s == 0 else -0.7, 0.09, c1, true]
+		"chainline":
+			return [0.0, 0.16, c2, fposmod(ts * 26.0, 1.0) < 0.6]
+		"staff":   # нотный стан
+			return [(s - 2) * 0.36 + sin(ts * 5.0) * 0.25, 0.035, Color(c2, 0.75), true]
+		"dragon":   # тело дракона: изгибается, чешуя полосами, светлое брюхо
+			var w := sin(ts * 9.0) * 0.55 * (1.0 - k)
+			if s == 0:
+				return [w, 0.9 * (0.86 + 0.14 * sin(ts * 70.0)), c1, true]
+			if s == 1:
+				return [w, 0.42, c2, fposmod(ts * 24.0, 1.0) < 0.62]
+			return [w + (0.95 if s == 2 else -0.95), 0.22 * fposmod(ts * 12.0, 1.0), c2, true]
 	return [0.0, 1.0, c2.lerp(c1, k), true]   # ribbon
 
 
+const STRANDS := {"aurora": 3, "ribbon": 1, "none": 0, "thin": 1, "storm": 3, "rift": 3, "rainbow": 6, "split": 4, "beads": 1,
+	"rails": 3, "chainline": 1, "staff": 5, "dragon": 4}
+
+
 static func _strands(fx: String) -> int:
-	return 3 if fx == "aurora" else (1 if fx == "ribbon" else 2)
+	return int(STRANDS.get(fx, 2))
+
+
+## Фигуры вдоль пути (catalog.json → spr): каждая рождается в своей точке пути и живёт, пока
+## туда дотягивается след. Место и поворот зависят только от номера фигуры — ничего не дрожит.
+static func _sprites(mesh: ImmediateMesh, spr: Dictionary, pts: Array[Vector3], times: Array[float], sides: Array[Vector3],
+		width: float, up: Vector3, view: Basis, c1: Color, c2: Color, alpha: float) -> bool:
+	var n := pts.size()
+	var now := times[n - 1]
+	var span := maxf(0.05, now - times[0])
+	var rate := float(spr["rate"])
+	var shapes: Array = spr["s"]
+	var move := str(spr["move"])
+	var i := 0
+	var any := false
+	for j in range(ceili(times[0] * rate), floori(now * rate) + 1):
+		var tj := j / rate
+		while i < n - 2 and times[i + 1] < tj:
+			i += 1
+		var f := clampf((tj - times[i]) / maxf(1e-4, times[i + 1] - times[i]), 0.0, 1.0)
+		var u := (now - tj) / span            # возраст 0..1
+		if u > 1.0:
+			continue
+		var h1 := fposmod(sin(j * 12.9898) * 43758.5, 1.0) * 2.0 - 1.0
+		var h2 := fposmod(sin(j * 78.233) * 12543.1, 1.0) * 2.0 - 1.0
+		var side := sides[i]
+		var spread := float(spr["spread"]) * width
+		var p := pts[i].lerp(pts[i + 1], f)
+		var turn := h2 * PI
+		var squeeze := 1.0
+		var grow := 1.0
+		match move:
+			"drift":
+				p += (side * h1 + up * h2 * 0.6) * spread * (0.35 + 0.65 * u)
+			"flutter":
+				p += side * (h1 * spread * (0.4 + 0.6 * u) + sin(now * 6.0 + j) * width * 0.22) + up * h2 * spread * 0.4
+				squeeze = 0.35 + 0.65 * absf(sin(now * 5.0 + j * 1.7))
+			"fall":
+				p += side * h1 * spread * (0.3 + u) - up * width * 1.1 * u * u
+			"rise":
+				p += side * h1 * spread * 0.8 + up * width * 1.3 * u
+				turn = h2 * 0.4
+			"orbit":
+				p += (side * cos(tj * 16.0) + up * sin(tj * 16.0)) * spread * (0.4 + 0.5 * u)
+			"inward":
+				p += (side * h1 + up * h2) * spread * 1.6 * (1.0 - u)
+			"column":   # строки кода: два столбца по сетке
+				p += side * (float(posmod(j, 3)) - 1.0) * spread * 0.62
+				turn = 0.0
+			"steps":
+				p += side * (1.0 if j % 2 else -1.0) * spread * 0.6
+				turn = 0.0
+			"flap":
+				p += side * (h1 * spread + sin(now * 3.0 + j) * width * 0.35) + up * (0.3 + 0.5 * absf(h2)) * width
+				turn = h2 * 0.6
+				squeeze = 0.25 + 0.75 * absf(sin(now * 13.0 + j * 2.1))
+			"bob":
+				p += side * h1 * spread + up * width * (0.4 + 0.3 * sin(now * 6.0 + j))
+				turn = 0.25 * sin(now * 4.0 + j)
+		grow = smoothstep(0.0, 0.18, u + 0.05) * (1.0 - 0.45 * u)
+		if u < 0.10 and move != "steps":   # у самого шара фигур нет: он всегда виден целиком
+			continue
+		if spr.get("align", false):   # вдоль пути
+			var d := pts[mini(i + 1, n - 1)] - pts[i]
+			turn = atan2(-d.dot(view.x), d.dot(view.y))
+		turn += deg_to_rad(float(spr.get("spin", 0.0))) * (now - tj) * (1.0 if j % 2 else -1.0)
+		var a := c1
+		var b := c2
+		if spr.get("hue", false):
+			a = Color.from_hsv(fposmod(j * 0.137, 1.0), 0.5, 1.0)
+		var size := float(spr["size"]) * width * grow * (0.85 + 0.25 * absf(h1))
+		var fade := minf(1.0, (1.0 - u) * 1.8) * minf(1.0, alpha + 0.2)
+		var ca := cos(turn) * size
+		var sa := sin(turn) * size
+		var bx := (view.x * ca + view.y * sa) * squeeze
+		var by := view.y * ca - view.x * sa
+		var tr := FxShapes.tris(str(shapes[posmod(j, shapes.size())]))
+		var v: PackedVector2Array = tr[0]
+		var tints: PackedInt32Array = tr[1]
+		var cols := [Color(a, fade), Color(b, fade), Color(1, 1, 1, fade), Color(0.05, 0.04, 0.12, fade)]
+		for q in v.size():
+			mesh.surface_set_color(cols[tints[q]])
+			mesh.surface_add_vertex(p + bx * v[q].x + by * v[q].y)
+		any = true
+	return any
 
 
 ## Построить след в mesh по точкам pts (старые — первыми) и времени их появления.
 static func trail(mesh: ImmediateMesh, mat: Material, pts: Array[Vector3], times: Array[float], width: float,
-		up: Vector3, it: Dictionary, alpha: float) -> void:
+		up: Vector3, it: Dictionary, alpha: float, view: Basis = Basis.IDENTITY) -> void:
 	var n := pts.size()
-	var fx := str(it.get("fx", "ribbon"))
+	var fx := str(it.get("rib", it.get("fx", "ribbon")))
 	var c1: Color = it["c1_c"]
 	var c2: Color = it["c2_c"]
 	var sides: Array[Vector3] = []
@@ -81,6 +220,8 @@ static func trail(mesh: ImmediateMesh, mat: Material, pts: Array[Vector3], times
 			pb = b
 			pc = col
 			has = visible
+	if it.has("spr") and _sprites(mesh, it["spr"], pts, times, sides, width, up, view, c1, c2, alpha):
+		any = true
 	if not any:   # пустую поверхность движок не принимает
 		for i in 3:
 			mesh.surface_set_color(Color(0, 0, 0, 0))
@@ -110,8 +251,11 @@ static func _stars(at: Vector3, color: Color, amount: int, speed: float, life: f
 
 
 ## Удар о стену или препятствие. k — сила 0..1.
-static func hit(at: Vector3, dir: Vector3, it: Dictionary, k: float) -> void:
+static func hit(at: Vector3, dir: Vector3, it: Dictionary, k: float, node: Node) -> void:
 	if Vfx._theme() == null:
+		return
+	if it.has("steps"):
+		FxRecipe.play(it, at, dir, k, Color.WHITE, node)
 		return
 	var c1: Color = it["c1_c"]
 	var c2: Color = it["c2_c"]
@@ -145,6 +289,9 @@ static func switch(at: Vector3, it: Dictionary, pole: Color, node: Node) -> void
 	var c1: Color = it["c1_c"]
 	var c2: Color = it["c2_c"]
 	Vfx.shock(at, pole, 1.0, 0.3, 1.3)
+	if it.has("steps"):
+		FxRecipe.play(it, at, Vector3.UP, 1.0, pole, node)
+		return
 	match str(it.get("fx", "")):
 		"grid":
 			for d in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, -1, 0)]:
@@ -182,6 +329,9 @@ static func win(at: Vector3, it: Dictionary, node: Node) -> void:
 		return
 	var c1: Color = it["c1_c"]
 	var c2: Color = it["c2_c"]
+	if it.has("steps"):
+		FxRecipe.play(it, at, Vector3.BACK, 1.0, c1, node)
+		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	for i in 6:

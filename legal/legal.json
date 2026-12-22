@@ -19,5 +19,5 @@
     {"id": "deletion", "version": "1.0", "role": "info"},
     {"id": "credits", "version": "1.0", "role": "info"}
   ],
-  "optional_consents": []
+  "optional_consents": ["analytics"]
 }

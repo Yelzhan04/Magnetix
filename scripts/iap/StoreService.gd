@@ -14,6 +14,7 @@ var restore_error := ""
 var last_error := {}     # product_id → вид ошибки
 var _products: Array = []
 var _prices := {}        # product_id → цена строкой от магазина
+var _saved := true       # последняя выдача записана на диск
 var _pending := {}       # product_id → State
 
 
@@ -41,15 +42,16 @@ func set_provider(p: StoreProvider) -> void:
 	p.purchase_updated.connect(_on_purchase)
 	p.restore_finished.connect(_on_restore)
 	if p.is_supported():
-		p.fetch(_products.map(func(x: Dictionary) -> String: return str(x["id"])))
+		p.fetch(products().map(func(x: Dictionary) -> String: return str(x["id"])))
 
 
 func supported() -> bool:
 	return provider.is_supported()
 
 
+## Товары на продажу. Отложенные (hold) не показываются и не покупаются, но восстановятся.
 func products() -> Array:
-	return _products
+	return _products.filter(func(x: Dictionary) -> bool: return not bool(x.get("hold", false)))
 
 
 func product(id: String) -> Dictionary:
@@ -84,7 +86,7 @@ func owned(id: String) -> bool:
 func state(id: String) -> int:
 	if owned(id):
 		return State.OWNED
-	if not supported() or not _prices.has(id):
+	if not supported() or not _prices.has(id) or bool(product(id).get("hold", false)):
 		return State.UNAVAILABLE
 	if _pending.has(id):
 		return _pending[id]
@@ -123,7 +125,8 @@ func _on_purchase(id: String, status: String, transaction_id: String, error: Str
 			else:
 				if _grant(id, transaction_id, false):
 					Analytics.track("purchase_success", {"product_id": id})
-				provider.finish(transaction_id)
+				if _saved:   # не записали на диск — магазин пришлёт покупку снова
+					provider.finish(transaction_id)
 		"deferred":
 			_pending[id] = State.DEFERRED
 		"cancelled":
@@ -143,7 +146,8 @@ func _on_restore(purchases: Array, error: String) -> void:
 		# восстанавливаются только постоянные товары: монеты повторно не выдаются
 		if str(product(id).get("type", "")) == "non_consumable" and provider.verify(id, tx):
 			_grant(id, tx, true)
-			provider.finish(tx)
+			if _saved:
+				provider.finish(tx)
 	changed.emit()
 
 
@@ -152,6 +156,7 @@ func _grant(id: String, transaction_id: String, restored: bool) -> bool:
 	var iap: Dictionary = SaveManager.data["iap"]
 	var seen: bool = transaction_id in iap["transactions"]
 	var p := product(id)
+	_saved = true
 	if seen and (p["type"] == "consumable" or owned(id)):
 		return false
 	var g: Dictionary = p["grants"]
@@ -172,5 +177,5 @@ func _grant(id: String, transaction_id: String, restored: bool) -> bool:
 		iap["transactions"].append(transaction_id)
 	if coins > 0 and not restored:
 		SaveManager.earn(coins, "iap")
-	SaveManager.save_game()
+	_saved = SaveManager.save_game()
 	return true

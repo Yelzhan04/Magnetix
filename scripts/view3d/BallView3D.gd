@@ -26,6 +26,7 @@ var shield_mat: ShaderMaterial
 var trail := MeshInstance3D.new()
 var trail_mesh := ImmediateMesh.new()
 var trail_mat := StandardMaterial3D.new()
+var _trail_mix: StandardMaterial3D   # новые следы: обычное смешивание — цвета фигур не выгорают
 
 var combo_level := 0          # 0..3 — усиливает свечение и частицы
 var speed_boost := false
@@ -49,6 +50,10 @@ var _trail_ts: Array[float] = []
 var _alive := true
 var _appear := 1.0
 var _shield_on := false
+var _rigs: Array[CosmeticRig] = []   # аура, компаньон и детали шара
+var _parts: CosmeticRig
+var _ghost := 0.0                    # эффект переключения «призрак»: шар на миг прозрачен
+var _ghost_len := 0.3
 
 
 func setup(th: Theme3D, sk: Dictionary) -> void:
@@ -111,12 +116,58 @@ func setup(th: Theme3D, sk: Dictionary) -> void:
 
 func apply_skin(sk: Dictionary) -> void:
 	skin = sk
+	var look := str(sk.get("look", ""))
+	core_mat.shader = BallLooks.shader(look) if look != "" else Theme3D.CORE_SHADER
+	core.mesh = BallLooks.mesh(str(sk.get("shape", "sphere")), R) if str(sk.get("shape", "sphere")) != "sphere" else theme.sphere_mesh(R, 36)
 	core_mat.set_shader_parameter("pattern", int(sk.get("pattern", 0)))
 	core_mat.set_shader_parameter("core_color", sk.get("core_c", Color.WHITE))
 	core_mat.set_shader_parameter("glow_color", sk.get("glow_c", theme.c_n))
 	core_mat.set_shader_parameter("metal", 0.8 if sk.get("id") in ["golden", "diamond"] else 0.25)
 	_setup_particles(str(sk.get("particles", "spark")))
+	if _parts:
+		_parts.queue_free()
+		_parts = null
+	if not (sk.get("parts", []) as Array).is_empty():
+		_parts = CosmeticRig.parts(sk)
+		body.add_child(_parts)
+		_parts.set_pole(_col)
 	set_pole(pole, true)
+	refresh_rigs()
+
+
+## Надетые аура и компаньон (loadout) — модели рядом с шаром.
+func refresh_rigs() -> void:
+	for r in _rigs:
+		r.queue_free()
+	_rigs.clear()
+	for cat in ["aura", "pet"]:
+		var it: Dictionary = loadout.get(cat, {})
+		if not it.is_empty():
+			var r := CosmeticRig.make(it)
+			add_child(r)
+			r.set_pole(_col)
+			_rigs.append(r)
+
+
+func ghost(t: float) -> void:
+	_ghost = t
+	_ghost_len = t
+
+
+## Свободная сторона для компаньона: к середине трассы (шар у правой стены — он слева).
+func _free_side() -> Vector3:
+	return Vector3(1.0 if position.x < Theme3D.to3d(Vector2(360, 0)).x else -1.0, 0, 0)
+
+
+func _tick_rigs(delta: float) -> void:
+	var toward := _free_side()
+	for r in _rigs:
+		if r.is_pet:   # шар на витрине вращается, компаньон держится на своём месте
+			r.rotation.z = -rotation.z
+		r.visible = _alive
+		r.tick(delta, _col, toward)
+	if _parts:
+		_parts.tick(delta, _col, Vector3.ZERO)
 
 
 func _setup_particles(kind: String) -> void:
@@ -222,7 +273,8 @@ func sync(pos2: Vector2, side_vel: Vector2, delta: float) -> void:
 	core_mat.set_shader_parameter("intensity", intensity)
 	core_mat.set_shader_parameter("flash", _flash)
 	core_mat.set_shader_parameter("hurt", _hurt)
-	core_mat.set_shader_parameter("alpha_mul", 0.38 + 0.12 * sin(_t * 30.0) if phase_on else 1.0)
+	_ghost = maxf(0.0, _ghost - delta)
+	core_mat.set_shader_parameter("alpha_mul", 0.38 + 0.12 * sin(_t * 30.0) if phase_on else 1.0 - 0.6 * sin(PI * _ghost / _ghost_len))
 	light.light_color = _col
 	light.light_energy = (1.1 + 0.32 * combo_level + 1.6 * _pulse + 1.4 * _flash) * (1.0 if _alive else 0.0)
 	sparks.color = _col.lightened(0.2)
@@ -260,6 +312,7 @@ func sync(pos2: Vector2, side_vel: Vector2, delta: float) -> void:
 		shield.scale = Vector3(ss, ss, ss)
 		shield.rotation.z += delta
 
+	_tick_rigs(delta)
 	_update_trail(delta)
 
 
@@ -307,7 +360,11 @@ func _update_trail(_delta: float) -> void:
 	var width := R * (1.3 if not speed_boost else 1.9)
 	var alpha := 0.65 if theme.kind not in ["toon", "plastic"] else 0.5
 	if not style.is_empty():
-		CosmeticFx.trail(trail_mesh, trail_mat, _trail_pts, _trail_ts, width, _trail_up(), style, alpha + 0.15)
+		if _trail_mix == null:
+			_trail_mix = trail_mat.duplicate()
+			_trail_mix.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+			_trail_mix.vertex_color_is_srgb = true
+		CosmeticFx.trail(trail_mesh, _trail_mix if style.has("rib") else trail_mat, _trail_pts, _trail_ts, width, _trail_up(), style, alpha + 0.15, _view_basis())
 		return
 	trail_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP, trail_mat)
 	for i in n:
@@ -337,6 +394,11 @@ func _trail_up() -> Vector3:
 	return Vector3.BACK
 
 
+func _view_basis() -> Basis:
+	var cam := get_viewport().get_camera_3d()
+	return cam.global_basis.orthonormalized() if cam else Basis.IDENTITY
+
+
 # --- События -------------------------------------------------------------------
 
 ## Надетый эффект удара (если есть) в точке at.
@@ -344,13 +406,15 @@ func hit_fx(at: Vector3, dir: Vector3, k: float) -> bool:
 	var it: Dictionary = loadout.get("hit", {})
 	if it.is_empty():
 		return false
-	CosmeticFx.hit(at, dir, it, k)
+	CosmeticFx.hit(at, dir, it, k, self)
 	return true
 
 
 func on_switch(p: int) -> void:
 	set_pole(p)
 	_pulse = 1.0
+	for r in _rigs:
+		r.react()
 	var c := theme.pole_color(p)
 	var at := global_position
 	var own: Dictionary = loadout.get("switch", {})
@@ -466,16 +530,16 @@ func appear() -> void:
 	var at := global_position
 	var c := theme.pole_color(pole)
 	match str(skin.get("appear", "pop")):
+		"mythic":   # мифический шар рождается в столбе света и двух встречных кольцах
+			var g: Color = skin.get("glow_c", c)
+			FxRecipe.play({"cat": "appear", "c1_c": g, "c2_c": skin.get("core_c", Color.WHITE), "steps": [
+				{"p": "beam", "r": 0.35, "h": 4.0, "life": 0.7, "c": 1},
+				{"p": "halo", "s": "shard", "n": 10, "r": 1.7, "from": 1.6, "size": 0.22, "life": 0.4, "spin": 160, "c": 1, "c2": 3},
+				{"p": "figure", "s": "rays", "r": 1.9, "life": 0.7, "t": 0.32, "spin": 50, "c": 1, "c2": 3, "add": true},
+				{"p": "halo", "s": "star4", "n": 12, "r": 1.9, "size": 0.18, "life": 0.6, "t": 0.36, "spin": -50, "c": 3, "c2": 1},
+				{"p": "shock", "r": 2.0, "life": 0.5, "t": 0.34, "c": 0, "w": 2.2}]}, at, Vector3.UP, 1.0, c, self)
 		"beam":
-			var fx_root := Vfx._root()
-			if fx_root == null:
-				return
-			var beam := theme.mi(theme.cyl_mesh(0.12, 0.3, 6.0, 12), theme.new_glow(c.lightened(0.3), 1, 1.4), Vector3.ZERO, fx_root)
-			beam.global_position = at + Vector3(0, 0, 3.0)
-			beam.rotation.x = PI * 0.5
-			var tw := beam.create_tween()
-			tw.tween_property(beam, "scale", Vector3(0.05, 1, 0.05), 0.5).set_delay(0.15)
-			tw.tween_callback(beam.queue_free)
+			FxRecipe._beam(at, c.lightened(0.3), 0.3, 6.0, 0.65)
 			Vfx.flash(at, c, 6.0, 3.0, 0.5)
 		"implode":
 			var p := Vfx.burst(at, c.lightened(0.3), 40, 0.1, 0.45, 0.08)

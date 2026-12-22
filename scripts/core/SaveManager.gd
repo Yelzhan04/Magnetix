@@ -66,9 +66,11 @@ static func defaults() -> Dictionary:
 		"daily": {},
 		# INFINITE RUN: рекорды и статистика режима, last — последние забеги {m, score, coins, speed}
 		"infinite": {"best_m": 0, "best_score": 0, "coins": 0, "runs": 0, "max_speed": 0.0, "total_m": 0, "last": []},
-		# Первый запуск показан; принятые документы {"terms": {"version", "date", "lang"}}; необязательные согласия
-		# Косметика, кроме шаров (шары — skins_owned/skin): купленное и надетое по категориям
-		"cosmetics": {"owned": [], "equipped": {}},
+		# Косметика, кроме шаров (шары — skins_owned/skin): купленное и надетое по категориям;
+		# seen — новинки, которые игрок уже открывал в магазине
+		"cosmetics": {"owned": [], "equipped": {}, "seen": []},
+		# Награды коллекций миров, которые уже забрали (Collections)
+		"collections": {"claimed": []},
 		# Самое позднее виденное время (TimeGuard) и календарь подарков (DailyRewards)
 		"clock": {"max_seen": 0},
 		"calendar": {"last_day": -1, "streak": 0, "weeks": 0},
@@ -78,6 +80,9 @@ static func defaults() -> Dictionary:
 		"iap": {"transactions": [], "entitlements": []},
 		# Задания дня и недели (Quests)
 		"quests": {"day": -1, "week": -1, "daily": [], "weekly": [], "rerolls": 0, "chests": 0, "chest_week": -1},
+		# Испытание недели INFINITE RUN (WeeklyRun)
+		"weekly_run": {"week": -1, "best_m": 0, "best_score": 0, "runs": 0, "past": []},
+		# Первый запуск показан; принятые документы {"terms": {"version", "date", "lang"}}; необязательные согласия
 		"welcome_done": false,
 		"legal": {},
 		"consents": {},
@@ -100,6 +105,14 @@ func load_game() -> void:
 		d = defaults()
 		_migrate_old_settings(d)
 	data = _merge(defaults(), d)
+	# Счётчик собранных монет появился позже самой игры: у прежних сохранений он начинается с
+	# того, что точно было, — кошелёк и цены купленного
+	if not (d.get("stats", {}) as Dictionary).has("coins_earned"):
+		var sum := coins()
+		for it in Catalog.all():
+			if Cosmetics.owns(str(it["id"])):
+				sum += int(it["price"])
+		data["stats"]["coins_earned"] = sum
 	# v7: в вебе раньше по умолчанию стояло «low» — переводим на «авто» (один раз)
 	if int(d.get("settings", {}).get("quality_v", 1)) < 2:
 		if data["settings"].get("quality", "") == "low" and default_quality() == "auto":
@@ -351,6 +364,7 @@ func record_attempt(died: bool, res: Dictionary = {}) -> void:
 		var before := coins()
 		new_achievements.append_array(Achievements.check(data))
 		if coins() != before:
+			_coin_event("coin_earn", "achievement", coins() - before)
 			coins_changed.emit(coins())
 	save_game()
 
@@ -513,6 +527,8 @@ func _quests(extra: Dictionary, res: Dictionary) -> void:
 
 func _coin_event(event: String, what: String, amount: int) -> void:
 	if amount > 0:
+		if event == "coin_earn":
+			data["stats"]["coins_earned"] = int(data["stats"].get("coins_earned", 0)) + amount
 		Analytics.track(event, {"source" if event == "coin_earn" else "sink": what, "amount": amount, "balance": coins()})
 
 
@@ -645,6 +661,14 @@ func equip(cat: String, id: String) -> bool:
 	save_game()
 	cosmetics_changed.emit()
 	return true
+
+
+## Новинку посмотрели: отметка «новое» пропадает.
+func mark_seen(id: String) -> void:
+	var seen: Array = data["cosmetics"]["seen"]
+	if not id in seen:
+		seen.append(id)
+		save_game()
 
 
 ## Надеть всё купленное из комплекта.

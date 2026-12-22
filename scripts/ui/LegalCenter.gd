@@ -53,6 +53,8 @@ static func add_consents(v: Container) -> void:
 	for kind in Legal.optional_consents():
 		v.add_child(UIKit.big_toggle(Loc.t("CONSENT_" + str(kind).to_upper()), Legal.consent(kind), func(on: bool) -> void:
 			Legal.set_consent(kind, on)))
+		if kind == Analytics.CONSENT and Analytics.sink == null:   # получателя нет — так и говорим
+			_note(v, Loc.t("CONSENT_ANALYTICS_IDLE"))
 
 
 ## Открыть документ на весь экран поверх parent.

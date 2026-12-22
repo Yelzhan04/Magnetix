@@ -315,8 +315,11 @@ static func name_font(code: String, weight: int = 800) -> Font:
 	return TrackStyles.current().font(weight, code)
 
 
-## Шрифт объёмных надписей на трассе (меши): без вариаций насыщенности.
-static func sign_font() -> Font:
+## Шрифт объёмных надписей на трассе (меши): без вариаций насыщенности. Буквы полюсов, стрелки
+## и TNT на всех языках рисует латинский шрифт: из контура N в шрифтах CJK меш не строится.
+static func sign_font(text: String = "") -> Font:
+	if text != "" and Array(text.to_utf32_buffer().to_int32_array()).max() < 128:
+		return load("res://assets/fonts/RussoOne-Regular.ttf")
 	var code := lang()
 	if not _sign_fonts.has(code):
 		var base: Font = load("res://assets/fonts/RussoOne-Regular.ttf")

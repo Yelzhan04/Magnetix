@@ -11,6 +11,7 @@ Esta política explica qué pasa con tus datos cuando juegas a Magnetix. El edit
 - Progreso: niveles, estrellas, puntos, monedas, aspectos, logros y récords del desafío diario y de la carrera infinita.
 - Ajustes: idioma, volumen, vibración y calidad gráfica.
 - Si hay documentos que aceptar: la versión aceptada y la fecha.
+- Tu respuesta sobre las estadísticas opcionales y su fecha. Las estadísticas en sí no están conectadas.
 - Las imágenes con tu resultado que creas con el botón «Compartir».
 
 Esta información es necesaria para que el juego funcione. Nosotros no la vemos. Si haces una copia de seguridad del dispositivo, puede incluirla según las reglas de su fabricante.

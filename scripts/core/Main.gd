@@ -16,6 +16,9 @@ func _ready() -> void:
 		if a.begins_with("--qa-items="):   # витрина 3D-предметов крупным планом (scripts/tools/ItemShowcase.gd)
 			get_tree().root.add_child.call_deferred(load("res://scripts/tools/ItemShowcase.gd").new())
 			return
+		if a.begins_with("--shop-bake=") or a.begins_with("--shop-sheet="):   # карточки магазина и листы эффектов
+			get_tree().root.add_child.call_deferred(load("res://scripts/tools/ShopBake.gd").new())
+			return
 		if a.begins_with("--export-art="):   # пак графики SVG для Figma (scripts/tools/ArtExport.gd)
 			get_tree().root.add_child.call_deferred(load("res://scripts/tools/ArtExport.gd").new())
 			return
@@ -39,6 +42,9 @@ func _ready() -> void:
 		get_tree().root.add_child.call_deferred(load("res://scripts/tools/QaJourney.gd").new())
 	if "--test" in args:
 		get_tree().change_scene_to_file.call_deferred("res://scenes/tests/TestRunner.tscn")
+		return
+	if "--economy-sim" in str(args):   # QA: симуляция экономики (scripts/tools/EconomySim.gd)
+		get_tree().root.add_child.call_deferred(load("res://scripts/tools/EconomySim.gd").new())
 		return
 	if "--infinite" in args:   # QA: INFINITE RUN (`--infinite-bot --seed=N --goal=м`, см. RunGame)
 		if "--shots" in str(args):

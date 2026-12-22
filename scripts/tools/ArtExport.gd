@@ -704,6 +704,7 @@ func _export_screens() -> void:
 	if hub:
 		_common = true
 		sc = await _open(GameManager.SKINS_SCENE)
+		sc._open_tab("ball")
 		await _wait(0.6)
 		_screen("skin_shop", sc, null, SCREEN, "Магазин скинов (общий для всех миров)")
 		var tile := _find(sc, SS.SkinTile, func(n: Node) -> bool: return n.get("selected"))

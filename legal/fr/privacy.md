@@ -11,6 +11,7 @@ Ce document explique ce qui arrive à tes données quand tu joues à Magnetix. L
 - Progression : niveaux, étoiles, scores, pièces, skins, succès, records du défi du jour et de la course infinie.
 - Réglages : langue, volume, vibrations, qualité graphique.
 - Si des documents doivent être acceptés : la version acceptée et la date.
+- Ta réponse sur les statistiques facultatives et sa date. Les statistiques elles-mêmes ne sont pas connectées.
 - Les images de tes résultats créées avec le bouton « Partager ».
 
 Ces informations sont nécessaires au fonctionnement du jeu. Nous ne les voyons pas. Si tu sauvegardes ton appareil, elles peuvent être incluses selon les règles de son fabricant.

@@ -11,6 +11,7 @@ Diese Erklärung beschreibt, was mit deinen Daten geschieht, wenn du Magnetix sp
 - Fortschritt: Level, Sterne, Punkte, Münzen, Skins, Erfolge, Rekorde der Tagesaufgabe und des Endloslaufs.
 - Einstellungen: Sprache, Lautstärke, Vibration, Grafikqualität.
 - Wenn Dokumente angenommen werden müssen: die angenommene Version und das Datum.
+- Deine Antwort zur freiwilligen Statistik und das Datum. Die Statistik selbst ist nicht angebunden.
 - Bilder mit deinem Ergebnis, die du mit der Schaltfläche „Teilen“ erstellst.
 
 Diese Angaben braucht das Spiel, um zu funktionieren. Wir sehen sie nicht. Wenn du dein Gerät sicherst, können sie nach den Regeln des Geräteherstellers in der Sicherung enthalten sein.

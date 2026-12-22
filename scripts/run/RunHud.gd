@@ -591,6 +591,8 @@ func show_over(res: Dictionary, offer: Button = null) -> void:
 	if rec:
 		_record_k = 1.0
 	_title(v, Loc.t("ENDLESS_BEST", {"n": int(SaveManager.infinite()["best_m"])}), Color("ffe195"), 28)
+	if res.has("weekly_record"):   # испытание недели: свой лучший результат этой трассы
+		_title(v, Loc.t("WEEKLY_BEST", {"n": int(WeeklyRun.state()["best_m"])}), Color("29ffd1") if res["weekly_record"] else Color("ffb066"), 26)
 	var c := HBoxContainer.new()
 	c.alignment = BoxContainer.ALIGNMENT_CENTER
 	c.add_theme_constant_override("separation", 8)

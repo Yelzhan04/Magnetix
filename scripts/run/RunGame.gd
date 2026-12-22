@@ -43,6 +43,8 @@ var _first_world := -1          # QA: мир первого забега
 var _event_i := -1              # какое событие уже объявлено
 var _mark := 0                  # сколько отметок по 500 м пройдено
 var _stamp_t := 0.0
+var weekly := false       # идёт испытание недели («ещё раз» остаётся в нём)
+var _week := -1           # неделя, на которой начат забег
 
 
 func _ready() -> void:
@@ -50,6 +52,7 @@ func _ready() -> void:
 	TrackStyles.set_current("classic")
 	var args := OS.get_cmdline_user_args()
 	_auto = "--infinite-bot" in args
+	weekly = "--weekly" in args
 	for a in args:
 		if a.begins_with("--goal="):
 			_goal = float(a.trim_prefix("--goal="))
@@ -135,7 +138,9 @@ func show_menu() -> void:
 	if _menu and is_instance_valid(_menu):
 		_menu.queue_free()
 	_menu = RunMenuPanel.new()
-	_menu.start_pressed.connect(start)
+	_menu.start_pressed.connect(func(for_week: bool) -> void:
+		weekly = for_week
+		start())
 	_menu.back_pressed.connect(leave)
 	hud.root.add_child(_menu)
 
@@ -152,11 +157,17 @@ func start() -> void:
 		_menu.queue_free()
 	_menu = null
 	GameManager.start_level()
+	_week = WeeklyRun.week() if weekly else -1
 	var runs := int(SaveManager.infinite()["runs"])
 	_best = int(SaveManager.infinite()["best_m"])
 	_record_shown = false
-	_new_sim(_seed(), runs % RunStage.KINDS.size() if _first_world < 0 else _first_world)   # каждый забег начинается в новом мире
-	Analytics.track("run_start", {"world": RunStage.KINDS[runs % RunStage.KINDS.size() if _first_world < 0 else _first_world]})
+	var world := runs % RunStage.KINDS.size() if _first_world < 0 else _first_world   # каждый забег начинается в новом мире
+	var seed_v := _seed()
+	if weekly:   # испытание недели: одна трасса на всех
+		seed_v = int(WeeklyRun.rules(_week)["seed"])
+		world = int(WeeklyRun.rules(_week)["world"])
+	_new_sim(seed_v, world)
+	Analytics.track("run_start", {"world": RunStage.KINDS[world], "weekly": weekly})
 	bot = RunBot.new(sim) if _auto else null
 	stage.reset(sim)
 	_result = {}
@@ -221,7 +232,8 @@ func _commit() -> void:
 	_result = {"meters": int(sim.distance()), "score": int(sim.score), "coins": sim.coins, "max_speed": sim.top_speed,
 			"gates": sim.gates, "near": sim.near, "used": sim.used, "near_misses": sim.near,
 			"reason": {"gate": "REASON_wrong_gate", "fall": "RUN_FELL"}.get(sim.death, "REASON_obstacle")}
-	SaveManager.commit_infinite(GameManager.run_token, _result)
+	if SaveManager.commit_infinite(GameManager.run_token, _result) and _week >= 0:
+		WeeklyRun.commit(_week, _result)
 	_run_end()
 
 

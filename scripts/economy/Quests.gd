@@ -86,7 +86,7 @@ static func _collect(q: Dictionary, period: String) -> void:
 	for e in q.get(period, []):
 		if done(e) and not bool(e.get("claimed", false)):
 			e["claimed"] = true
-			SaveManager.data["coins"] = SaveManager.coins() + reward(str(e["id"]))
+			SaveManager.earn(reward(str(e["id"])), "quest_" + period)
 
 
 static func reward(id: String) -> int:

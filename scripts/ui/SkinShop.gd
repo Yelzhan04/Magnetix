@@ -1,33 +1,47 @@
 extends Control
-## Магазин косметики: тёмная неоновая витрина. Большое живое 3D-превью в светящейся рамке
-## (режимы «Витрина» и «В игре»), вкладки категорий и комплектов, редкость, предпросмотр до
-## покупки, покупка за монеты с анимацией. Всё в магазине меняет только внешний вид.
-## Магазин всегда в тёмной неоновой теме (классический мир), выбранный мир возвращается на выходе.
+## Магазин косметики: тёмная неоновая витрина. Сверху живое 3D-превью (режимы «Витрина» и
+## «В игре») с примеркой до покупки, ниже вкладки: подборка недели, всё, категории, мифические,
+## комплекты, коллекции миров, эксклюзив. Фильтры по редкости, миру и наличию, порядок по цене.
+## Всё в магазине меняет только внешний вид. Карточки — ShopTile, окно фильтров — ShopFilter,
+## окно коллекции — CollectionPanel. Магазин всегда в тёмной теме, выбранный мир вернётся на выходе.
 
 const GOLD := Color("ffd34d")
 const SHOP_STYLE := "classic"
+const SkinTile := preload("res://scripts/ui/ShopTile.gd")
+const TABS := ["featured", "all", "ball", "trail", "hit", "switch", "win", "aura", "pet", "frame", "mythic", "sets", "collections", "exclusive"]
+## Вкладки без фильтров: в них свой короткий список.
+const PLAIN_TABS := ["featured", "sets", "collections", "store"]
+const COLUMNS := 3
+
+## Фильтры живут, пока игра запущена: при возврате в магазин список такой же.
+static var filter := ShopFilter.empty()
 
 var _preview: SkinPreview
 var _frame: PreviewFrame
 var _name: Label
 var _rarity: Label
 var _info: Label
+var _info_row: HBoxContainer
 var _action: Button
 var _bought: Label
 var _mode_btns: Array[Button] = []
 var _tiles: Array[SkinTile] = []
 var _tab_btns := {}
+var _filter_bar: HBoxContainer
+var _filter_btn: Button
+var _found: Label
 var _grid: GridContainer
 var _scroll: ScrollContainer
 var _drag: UIKit.DragScroll
+var _tab_scroll: ScrollContainer
 var _tab_drag: UIKit.DragScroll
-var _goal: Label
-var _tab := "ball"
+var _note: Label
+var _tab := ""
+var _list: Array = []        # предметы вкладки после фильтров
+var _built := 0              # сколько карточек уже создано: длинный список строится по частям
 var _selected := ""          # id предмета или комплекта на вкладке "sets"
 var _prev_style := ""
 var _border: FrameBorder
-
-const TABS := ["ball", "sets", "trail", "hit", "switch", "win", "frame", "exclusive"]
 
 
 ## Рамка превью: тёмная подложка и неоновое свечение цвета полярности (золото при покупке).
@@ -96,189 +110,6 @@ class FrameBorder extends Control:
 			FrameFx.paint(ci, r.grow(-12), share_frame)
 
 
-## Плитка предмета (шар, эффект или комплект): рисунок, название, редкость, цена или статус.
-class SkinTile extends Button:
-	var skin: Dictionary          # предмет каталога или комплект ({"cat": "sets", ...})
-	var selected := false
-	var st: TrackStyle
-	var _t := randf() * 6.0
-
-	func _init(s: TrackStyle, it: Dictionary) -> void:
-		st = s
-		skin = it
-		flat = true
-		focus_mode = Control.FOCUS_NONE
-		custom_minimum_size = Vector2(150, 196)
-		for sname in ["normal", "hover", "pressed", "focus", "disabled"]:
-			add_theme_stylebox_override(sname, StyleBoxEmpty.new())
-
-	func _process(delta: float) -> void:
-		_t += delta
-		if is_visible_in_tree():
-			queue_redraw()
-
-	func _draw() -> void:
-		_paint(self)
-
-
-	## Рисунок на любом холсте: на экране (self) или в SVG (SvgPen, пак графики).
-	func _paint(ci) -> void:
-		var is_set: bool = skin["cat"] == "sets"
-		var r := Rect2(Vector2.ZERO, size)
-		var rar := str(skin.get("rarity", "epic"))
-		var rc: Color = Catalog.RARITY_COLOR[rar]
-		var glow: Color = skin.get("glow_c", skin.get("c1_c", rc))
-		var sb := UIKit.panel_style(rc if selected else Color(rc, 0.45), 22)
-		sb.bg_color = st.ui_bg.lerp(glow, 0.14) if selected else st.ui_bg
-		if selected:
-			sb.set_border_width_all(4)
-			sb.shadow_color = Color(rc, 0.45)
-			sb.shadow_size = 12
-		ci.draw_style_box(sb, r)
-		var id := str(skin["id"])
-		var owned: bool
-		var worn: bool
-		var price: int
-		if is_set:
-			var total: int = (skin["items"] as Array).size()
-			owned = Catalog.set_owned_count(id) == total
-			worn = (skin["items"] as Array).all(func(i: String) -> bool: return Cosmetics.equipped(str(Catalog.item(i)["cat"])) == i)
-			price = Catalog.set_price(id)
-		else:
-			owned = Cosmetics.owns(id)
-			worn = Cosmetics.equipped(str(skin["cat"])) == id
-			price = int(skin.get("price", 0))
-		var for_coins := is_set or Catalog.for_coins(skin)
-		var c := Vector2(size.x * 0.5, 68)
-		if is_set:
-			_set_art(ci, c)
-		elif skin["cat"] == "ball":
-			_ball_art(ci, c)
-		else:
-			_item_art(ci, c)
-		var can_buy := not owned and for_coins and SaveManager.coins() >= price
-		if not owned and not can_buy:
-			UIKit.draw_icon(ci, "lock", Rect2(Loc.mx(size.x, 8, 28), 8, 28, 28), Color(1, 1, 1, 0.8))
-		if can_buy:
-			var k := 0.75 + 0.25 * sin(_t * 4.0)
-			st.box(ci, Rect2(Loc.mx(size.x, 8, 74), 8, 74, 24), Color(0.12, 0.75, 0.42, k), 12)
-			_tag(ci, Loc.t("SHOP_TAG_BUY"), Loc.mx(size.x, 8, 74) + 37.0, 60.0)
-		if str(skin.get("anim", "")) != "":
-			st.box(ci, Rect2(Loc.mx(size.x, size.x - 70, 62), 8, 62, 24), Color(0.55, 0.25, 0.95, 0.9), 12)
-			_tag(ci, Loc.t("SHOP_TAG_ANIM"), Loc.mx(size.x, size.x - 70, 62) + 31.0, 50.0)
-		if worn:
-			UIKit.draw_icon(ci, "check", Rect2(Loc.mx(size.x, size.x - 40, 32), 8, 32, 32), glow.lightened(0.3))
-		var f := st.font(800)
-		var fs := int(19 * st.font_size_scale)
-		_line(ci, f, Catalog.set_title(id) if is_set else Catalog.title(skin), 138, fs, st.ui_text)
-		_line(ci, f, Loc.t("RARITY_" + rar) if not is_set else Loc.num("%d / %d" % [Catalog.set_owned_count(id), (skin["items"] as Array).size()]), 160, 15, rc.lightened(0.15))
-		if owned:
-			_line(ci, f, Loc.t("SHOP_OWNED"), 184, fs, Color(st.ui_text, 0.55))
-		elif for_coins:
-			var text := str(price)
-			var ps := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
-			var x0 := (size.x - ps.x - 26) * 0.5
-			ci.draw_string(f, Vector2(x0, 184), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, GOLD if can_buy else Color(GOLD, 0.45))
-			UIKit.draw_icon(ci, "coin", Rect2(x0 + ps.x + 4, 166, 22, 22), Color("ffc535") if can_buy else Color("ffc535", 0.45))
-		else:
-			UIKit.draw_icon(ci, "crown", Rect2(size.x * 0.5 - 12, 164, 24, 24), rc)
-
-	func _line(ci, f: Font, text: String, y: float, fs: int, col: Color) -> void:
-		var n := Loc.fit(f, text, fs, size.x - 14.0, 10)
-		ci.draw_string(f, Vector2((size.x - Loc.text_width(f, text, n)) * 0.5, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, n, col)
-
-	func _ball_art(ci, c: Vector2) -> void:
-		var glow: Color = skin["glow_c"]
-		var core: Color = skin["core_c"]
-		var anim := str(skin.get("anim", ""))
-		var beat := 1.0
-		if anim == "rainbow":
-			glow = Color.from_hsv(fmod(_t * 0.2, 1.0), 0.75, 1.0)
-		elif anim == "pulse":
-			beat = 1.0 + 0.12 * pow(maxf(0.0, sin(_t * 3.2)), 12.0)
-		var pulse := 0.85 + 0.15 * sin(_t * 3.0)
-		var art := ArtPack.texture("skins/skin_%s.svg" % skin["id"])   # v9: свой рисунок скина из art/
-		if art:
-			ArtPack.draw_fit(ci, art, Rect2(c - Vector2(56, 56) * beat, Vector2(112, 112) * beat))
-			return
-		ci.draw_texture_rect(Magnetism.glow_texture(), Rect2(c - Vector2(62, 62), Vector2(124, 124)), false, Color(glow, 0.55 * pulse))
-		ci.draw_circle(c, 34 * beat, glow.darkened(0.35), true, -1.0, true)
-		ci.draw_circle(c, 28 * beat, glow, true, -1.0, true)
-		ci.draw_circle(c, 17 * beat, core, true, -1.0, true)
-		for i in 3:   # частицы скина кружат вокруг шара
-			var a := _t * (1.6 + i * 0.4) + i * TAU / 3.0
-			ci.draw_circle(c + Vector2(cos(a), sin(a) * 0.6) * (46.0 + 4.0 * sin(_t * 2.0 + i)), 3.0, Color(glow.lightened(0.4), 0.85), true, -1.0, true)
-		ci.draw_circle(c + Vector2(-9, -10), 6, Color(1, 1, 1, 0.75), true, -1.0, true)
-		ci.draw_arc(c, 42, _t * 2.0, _t * 2.0 + PI * 1.3, 24, Color(glow.lightened(0.3), 0.9), 4.0, true)
-
-	## Значок эффекта: след — линия, удар — лучи, переключение — дуги, победа — искры, рамка.
-	func _item_art(ci, c: Vector2) -> void:
-		var c1: Color = skin["c1_c"]
-		var c2: Color = skin["c2_c"]
-		var fx := str(skin.get("fx", ""))
-		var seed_v := absi(hash(str(skin["id"])))
-		ci.draw_texture_rect(Magnetism.glow_texture(), Rect2(c - Vector2(56, 56), Vector2(112, 112)), false, Color(c1, 0.3))
-		match str(skin["cat"]):
-			"trail":
-				var strands := 3 if fx == "aurora" else (1 if fx in ["ribbon", "comet", "zigzag"] else 2)
-				for s in strands:
-					var prev := Vector2.ZERO
-					for i in 17:
-						var k := i / 16.0
-						var y := sin(k * 5.0 + s * (PI if fx == "helix" else 0.7) - _t * 3.0) * 14.0 * (1.0 - k * 0.5)
-						if fx == "zigzag":
-							y = (pingpong(k * 6.0 - _t * 2.0, 1.0) * 2.0 - 1.0) * 14.0
-						elif fx in ["dashes", "chain"]:
-							y = (s - 0.5) * 16.0
-						var p := c + Vector2(lerpf(-46.0, 34.0, k), y)
-						if i > 0 and not (fx in ["dashes", "chain"] and i % 2 == 0):
-							var w := (2.0 + 9.0 * k) * (1.6 if fx in ["comet", "royal"] and s == 0 else 0.75)
-							ci.draw_line(prev, p, Color(c1 if s == 0 else c2, 0.3 + 0.7 * k), w, true)
-						prev = p
-				ci.draw_circle(c + Vector2(36, 0), 9, Color.WHITE, true, -1.0, true)
-			"hit":
-				var k := fmod(_t * 0.8, 1.0)
-				for i in 10:
-					var a := i * TAU / 10.0 + seed_v % 7
-					var dir := Vector2(cos(a), sin(a))
-					ci.draw_line(c + dir * (10 + 26 * k), c + dir * (20 + 30 * k), Color(c1 if i % 2 == 0 else c2, 1.0 - k * 0.7), 5.0, true)
-				ci.draw_circle(c, 11, c2, true, -1.0, true)
-			"switch":
-				var a := _t * 2.4
-				ci.draw_arc(c, 36, a, a + PI, 24, c1, 7.0, true)
-				ci.draw_arc(c, 24, -a, -a + PI, 20, c2, 6.0, true)
-				ci.draw_circle(c, 9, Color.WHITE, true, -1.0, true)
-			"win":
-				for i in 14:
-					var a := i * 2.4 + seed_v % 11
-					var d := 12.0 + fmod(i * 13.0 + _t * 26.0, 36.0)
-					ci.draw_circle(c + Vector2(cos(a), sin(a)) * d, 3.0 + (i % 3), c1 if i % 2 == 0 else c2, true, -1.0, true)
-				UIKit.draw_icon(ci, "star", Rect2(c - Vector2(18, 18), Vector2(36, 36)), c1)
-			_:
-				FrameFx.paint(ci, Rect2(c - Vector2(34, 42), Vector2(68, 84)), skin)
-
-	## Комплект: шар комплекта и четыре точки его эффектов.
-	func _set_art(ci, c: Vector2) -> void:
-		var ball := Catalog.item(str(skin["items"][0]))
-		var glow: Color = ball["glow_c"]
-		ci.draw_texture_rect(Magnetism.glow_texture(), Rect2(c - Vector2(70, 62), Vector2(140, 124)), false, Color(glow, 0.55))
-		ci.draw_circle(c, 30, glow, true, -1.0, true)
-		ci.draw_circle(c, 17, ball["core_c"], true, -1.0, true)
-		ci.draw_circle(c + Vector2(-8, -9), 5, Color(1, 1, 1, 0.75), true, -1.0, true)
-		var items: Array = skin["items"]
-		for i in range(1, items.size()):
-			var it := Catalog.item(str(items[i]))
-			var a := _t * 0.8 + (i - 1) * TAU / (items.size() - 1)
-			var p := c + Vector2(cos(a) * 52.0, sin(a) * 34.0)
-			ci.draw_circle(p, 9, it["c1_c"], true, -1.0, true)
-			ci.draw_circle(p, 4, it["c2_c"], true, -1.0, true)
-
-	func _tag(ci, text: String, cx: float, room: float) -> void:
-		var f := Magnetism.font(800)
-		var fs := Loc.fit(f, text, 15, room, 9)
-		ci.draw_string(f, Vector2(cx - Loc.text_width(f, text, fs) * 0.5, 26), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
-
-
 func _ready() -> void:
 	GameManager.notify_web_ready()
 	_prev_style = TrackStyles.current().id
@@ -294,23 +125,23 @@ func _ready() -> void:
 	add_child(dim)
 	var box := VBoxContainer.new()
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	box.offset_left = 32
-	box.offset_right = -32
+	box.offset_left = 28
+	box.offset_right = -28
 	box.offset_top = maxf(36, UIKit.inset() + 8)
-	box.offset_bottom = -maxf(30, UIKit.inset(true))
-	box.add_theme_constant_override("separation", 12)
+	box.offset_bottom = -maxf(24, UIKit.inset(true))
+	box.add_theme_constant_override("separation", 11)
 	add_child(box)
 	UIKit.top_bar(box, Loc.t("SHOP_TITLE"), _back)
 
 	_frame = PreviewFrame.new()
-	_frame.custom_minimum_size = Vector2(get_viewport_rect().size.x - 64, clampf(get_viewport_rect().size.y * 0.30, 300, 440))
+	_frame.custom_minimum_size = Vector2(get_viewport_rect().size.x - 56, clampf(get_viewport_rect().size.y * 0.30, 300, 440))
 	_frame.mouse_filter = Control.MOUSE_FILTER_STOP
 	_frame.gui_input.connect(_on_frame_input)
 	box.add_child(_frame)
 	_preview = SkinPreview.new(_frame.custom_minimum_size - Vector2(12, 12))
-	_preview.position = Vector2(6, 6)
 	_frame.preview = _preview
 	_frame.add_child(_preview)
+	_preview.position = Vector2(6, 6)   # после add_child: иначе справа налево сдвигается
 	var border := FrameBorder.new()
 	_border = border
 	border.frame = _frame
@@ -318,6 +149,26 @@ func _ready() -> void:
 	border.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_frame.add_child(border)
 	_frame.add_child(_mode_toggle())
+	# Название и редкость — поверх нижнего края превью
+	var cap := VBoxContainer.new()
+	cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cap.add_theme_constant_override("separation", -4)
+	_frame.add_child(cap)
+	cap.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	cap.offset_left = 20
+	cap.offset_right = -20
+	cap.offset_top = -86
+	cap.offset_bottom = -10
+	cap.grow_vertical = Control.GROW_DIRECTION_BEGIN   # высокие строки (арабский) растут вверх, а не за рамку
+	cap.alignment = BoxContainer.ALIGNMENT_END
+	_name = UIKit.label("", 34, 900, Color.WHITE)
+	_rarity = UIKit.label("", 19, 900)
+	for l: Label in [_name, _rarity]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_constant_override("outline_size", 10)
+		l.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.05, 0.9))
+		UIKit.fit_text(l, 14)
+		cap.add_child(l)
 	_bought = UIKit.label(Loc.t("SHOP_BOUGHT"), 64, 900, GOLD)
 	_bought.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_bought.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -327,29 +178,22 @@ func _ready() -> void:
 	_bought.visible = false
 	_frame.add_child(_bought)
 
-	_name = UIKit.label("", 36, 900, st.ui_title)
-	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UIKit.fit_text(_name, 20)
-	box.add_child(_name)
-	_rarity = UIKit.label("", 20, 900)
-	_rarity.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(_rarity)
-	_info = UIKit.label("", 20, 600, Color(st.ui_text, 0.75))
-	_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_info_row = HBoxContainer.new()
+	_info_row.add_theme_constant_override("separation", 14)
+	_info_row.custom_minimum_size.y = 84   # высота не прыгает при выборе
+	box.add_child(_info_row)
+	_info = UIKit.label("", 20, 600, Color(st.ui_text, 0.82))
 	_info.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_info.custom_minimum_size.y = 58   # высота не прыгает при выборе
-	box.add_child(_info)
-	_action = UIKit.button("", 30, true)
-	_action.custom_minimum_size = Vector2(440, 80)
-	_action.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_info.max_lines_visible = 4
+	_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_info.size_flags_vertical = Control.SIZE_FILL
+	_info_row.add_child(_info)
+	_action = UIKit.button("", 28, true)
+	_action.custom_minimum_size = Vector2(290, 80)
+	_action.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_action.pressed.connect(_on_action)
-	box.add_child(_action)
-	# Зачем копить монеты: ближайший шар; на прочих вкладках — что косметика не меняет игру
-	_goal = UIKit.label("", 19, 800, Color("ffd34d"))
-	_goal.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(_goal)
+	_info_row.add_child(_action)
 	var gift := Ads.offer_button("shop_gift", Loc.t("AD_SHOP_GIFT", {"n": Ads.SHOP_GIFT}),
 			func() -> void:
 				SaveManager.earn(Ads.SHOP_GIFT, "ad_shop")
@@ -357,27 +201,42 @@ func _ready() -> void:
 	if gift:
 		box.add_child(gift)
 	_build_tabs(box)
+	_build_filter_bar(box)
+	_note = UIKit.label("", 19, 800, GOLD)
+	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(_note)
 	_scroll = ScrollContainer.new()
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	box.add_child(_scroll)
 	_drag = UIKit.drag_scroll(_scroll)
 	_grid = GridContainer.new()
-	_grid.columns = 4
 	_grid.add_theme_constant_override("h_separation", 12)
-	_grid.add_theme_constant_override("v_separation", 12)
+	_grid.add_theme_constant_override("v_separation", 14)
 	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_grid)
-	_open_tab.call_deferred("ball")
-	# QA-снимки: `--shop-tab=trail`, `--shop-pick=id`, `--shop-ingame`, `--shop-celebrate`
+	_open_tab.call_deferred("featured")
+	_qa.call_deferred()
+
+
+## QA-снимки: `--shop-tab=trail`, `--shop-pick=id`, `--shop-ingame`, `--shop-celebrate`,
+## `--shop-filter`, `--shop-col=neon`, `--shop-reward=neon`
+func _qa() -> void:
 	var args := OS.get_cmdline_user_args()
 	for a in args:
 		if a.begins_with("--shop-tab="):
-			_open_tab.call_deferred(a.trim_prefix("--shop-tab="))
+			_open_tab(a.trim_prefix("--shop-tab="))
 		elif a.begins_with("--shop-pick="):
-			_select.call_deferred(a.trim_prefix("--shop-pick="))
+			_select(a.trim_prefix("--shop-pick="))
+		elif a.begins_with("--shop-col="):
+			_open_collection(a.trim_prefix("--shop-col="))
+		elif a.begins_with("--shop-reward="):
+			_show_reward(a.trim_prefix("--shop-reward="))
+	if "--shop-filter" in args:
+		_open_filter()
 	if "--shop-ingame" in args:
-		_set_mode.call_deferred(SkinPreview.Mode.INGAME)
+		_set_mode(SkinPreview.Mode.INGAME)
 	if "--shop-celebrate" in args:
 		get_tree().create_timer(1.0).timeout.connect(func() -> void:
 			_preview.celebrate()
@@ -386,29 +245,47 @@ func _ready() -> void:
 
 
 func _build_tabs(box: VBoxContainer) -> void:
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size.y = 62
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	box.add_child(scroll)
-	_tab_drag = UIKit.drag_scroll(scroll)
+	_tab_scroll = ScrollContainer.new()
+	_tab_scroll.custom_minimum_size.y = 60
+	_tab_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	_tab_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(_tab_scroll)
+	_tab_drag = UIKit.drag_scroll(_tab_scroll)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
-	scroll.add_child(row)
+	_tab_scroll.add_child(row)
 	for tab in TABS + (["store"] if Store.supported() else []):
 		var b := Button.new()
 		b.text = Loc.t("CAT_" + tab)
 		b.focus_mode = Control.FOCUS_NONE
 		b.mouse_filter = Control.MOUSE_FILTER_PASS
-		b.custom_minimum_size = Vector2(96, 56)
+		b.custom_minimum_size = Vector2(92, 56)
 		b.add_theme_font_override("font", TrackStyles.current().font(800))
-		b.add_theme_font_size_override("font_size", 19)
+		b.add_theme_font_size_override("font_size", 20)
 		b.pressed.connect(func() -> void:
 			if not _tab_drag.moved and tab != _tab:
 				AudioManager.play("ui_tap", -4.0)
 				_open_tab(tab))
+		b.draw.connect(func() -> void:   # точка: есть новинки или награда коллекции
+			if (Collections.any_ready() if tab == "collections" else tab in Catalog.CATS and Catalog.of_cat(tab).any(Catalog.is_new)):
+				b.draw_circle(Vector2(b.size.x - 11, 11), 7.0, Color("ff3d6a"), true, -1.0, true))
 		row.add_child(b)
 		_tab_btns[tab] = b
+
+
+func _build_filter_bar(box: VBoxContainer) -> void:
+	_filter_bar = HBoxContainer.new()
+	_filter_bar.add_theme_constant_override("separation", 12)
+	box.add_child(_filter_bar)
+	_filter_btn = UIKit.pill("", 21, UIKit.PILL_OFF)
+	_filter_btn.custom_minimum_size = Vector2(210, 54)
+	_filter_btn.pressed.connect(_open_filter)
+	_filter_bar.add_child(_filter_btn)
+	_found = UIKit.label("", 20, 700, Color(1, 1, 1, 0.72))
+	_found.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_found.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	UIKit.fit_text(_found, 12)
+	_filter_bar.add_child(_found)
 
 
 func _style_tabs() -> void:
@@ -429,56 +306,110 @@ func _style_tabs() -> void:
 			b.add_theme_color_override(cname, fc)
 
 
-## Предметы вкладки. Премиум без подключённого магазина не показывается.
+## Предметы вкладки без фильтров. Премиум без подключённого магазина не показывается.
 static func tab_items(tab: String) -> Array:
 	var store := Store.supported()
-	if tab == "sets":
-		return Catalog.sets().map(func(s: Dictionary) -> Dictionary:
+	var tagged := func(list: Array, cat: String) -> Array:
+		return list.map(func(s: Dictionary) -> Dictionary:
 			var d := s.duplicate()
-			d["cat"] = "sets"
+			d["cat"] = cat
 			return d)
-	if tab == "exclusive":
-		return Catalog.all().filter(func(it: Dictionary) -> bool: return not Catalog.for_coins(it) and Catalog.visible(it, store))
-	return Catalog.of_cat(tab).filter(func(it: Dictionary) -> bool: return Catalog.for_coins(it) or (Catalog.visible(it, store) and Cosmetics.owns(str(it["id"]))))
+	match tab:
+		"featured":
+			return Catalog.featured(TimeGuard.week_of(TimeGuard.today()))
+		"sets":
+			return tagged.call(Catalog.sets(), "sets")
+		"collections":
+			return tagged.call(Collections.all() + [{"id": "master"}], "collections")
+		"exclusive":
+			return Catalog.all().filter(func(it: Dictionary) -> bool: return not Catalog.for_coins(it) and Catalog.visible(it, store))
+	return Catalog.all().filter(func(it: Dictionary) -> bool:
+		if tab in Catalog.CATS and it["cat"] != tab or tab == "mythic" and it["rarity"] != "mythic":
+			return false
+		return Catalog.for_coins(it) or (Catalog.visible(it, store) and Cosmetics.owns(str(it["id"]))))
 
 
 func _open_tab(tab: String) -> void:
 	_tab = tab
 	_style_tabs()
-	for t in _tiles:
-		t.queue_free()
-	_tiles.clear()
+	_show_tab_button.call_deferred()
 	for c in _grid.get_children():
 		c.queue_free()
-	_name.visible = tab != "store"
-	_rarity.visible = tab != "store"
-	_info.visible = tab != "store"
-	_goal.visible = tab != "store"
+	_tiles.clear()
+	_built = 0
+	var goods := tab not in ["store", "collections"]
+	_info_row.visible = goods
+	_filter_bar.visible = tab not in PLAIN_TABS
+	_scroll.scroll_vertical = 0
+	_list = tab_items(tab) if tab != "store" else []
+	if _filter_bar.visible:
+		_list = ShopFilter.apply(_list, filter)
+		var n := ShopFilter.count(filter)
+		_filter_btn.text = Loc.t("FILTER_BTN") + (" (%d)" % n if n > 0 else "")
+		UIKit.paint_pill(_filter_btn, Color("7a4df0") if n > 0 else UIKit.PILL_OFF)
+		_found.text = Loc.t("FILTER_FOUND", {"n": _list.size()}) + "  ·  " + Loc.t("SORT_" + str(filter["sort"]))
+	_grid.columns = {"sets": 2, "collections": 1, "store": 1}.get(tab, COLUMNS)
+	_update_note()
 	if tab == "store":
-		_action.visible = false
+		_name.text = ""
+		_rarity.text = ""
 		var panel := StorePanel.new()
 		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_grid.columns = 1
 		_grid.add_child(panel)
 		return
-	_grid.columns = 2 if tab == "sets" else 4
-	var list := tab_items(tab)
+	_build_tiles(12)
+	_selected = ""
+	if tab == "collections":
+		_show_preview(Catalog.item(Catalog.master))
+		_name.text = Catalog.title(Catalog.item(Catalog.master))
+		_set_rarity(Catalog.item(Catalog.master))
+		return
+	# Выбран надетый предмет вкладки, иначе первый
+	var pick := Cosmetics.equipped(tab) if tab in Catalog.CATS else ""
+	if _entry(pick).is_empty():
+		pick = str(_list[0]["id"]) if not _list.is_empty() else ""
+	if pick != "":
+		_select(pick, true)
+	else:
+		_info.text = ""
+		_action.visible = false
+
+
+func _build_tiles(limit: int) -> void:
 	var st := TrackStyles.current()
-	for it in list:
+	for i in range(_built, mini(_list.size(), _built + limit)):
+		var it: Dictionary = _list[i]
 		var tile := SkinTile.new(st, it)
+		if _tab == "collections":
+			tile.custom_minimum_size = Vector2(0, 162)
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tile.selected = str(it["id"]) == _selected
 		tile.pressed.connect(func() -> void:
-			if not _drag.moved:
+			if _drag.moved:
+				return
+			if it["cat"] == "collections":
+				_open_collection(str(it["id"]))
+			else:
 				_select(str(it["id"])))
 		_grid.add_child(tile)
 		_tiles.append(tile)
-	_scroll.scroll_vertical = 0
-	# Выбран надетый предмет вкладки, иначе первый
-	var pick := Cosmetics.equipped(tab) if tab not in ["sets", "exclusive"] else ""
-	if pick == "" and not list.is_empty():
-		pick = str(list[0]["id"])
-	_selected = ""
-	_select(pick)
+		_built = i + 1
+
+
+func _process(_delta: float) -> void:
+	if _built < _list.size():
+		_build_tiles(9)
+	var area := _scroll.get_global_rect()
+	for t in _tiles:
+		t.live = area.intersects(t.get_global_rect())
+
+
+## Выбранная вкладка целиком видна в полосе вкладок.
+func _show_tab_button() -> void:
+	if _tab_btns.has(_tab):
+		await get_tree().process_frame
+		if is_instance_valid(_tab_scroll):
+			_tab_scroll.ensure_control_visible(_tab_btns[_tab])
 
 
 func _exit_tree() -> void:
@@ -491,6 +422,60 @@ func _restore_style() -> void:
 		_prev_style = ""
 
 
+# --- Окна -----------------------------------------------------------------------
+
+func _open_filter() -> void:
+	AudioManager.play("ui_tap", -4.0)
+	var w := ShopFilter.new(filter)
+	w.applied.connect(func(f: Dictionary) -> void:
+		filter = f
+		_open_tab(_tab))
+	add_child(w)
+
+
+func _open_collection(id: String) -> void:
+	AudioManager.play("ui_tap", -4.0)
+	var w := CollectionPanel.new(id)
+	w.picked.connect(func(item_id: String) -> void:   # недостающий предмет — сразу к нему в магазине
+		filter = ShopFilter.empty()
+		_open_tab(str(Catalog.item(item_id)["cat"]))
+		_select(item_id)
+		_scroll_to(item_id))
+	w.reward.connect(_show_reward)
+	w.closed.connect(_refresh_marks)
+	add_child(w)
+
+
+## Экран завершённой коллекции: своё превью, поэтому витрина под ним стоит на паузе.
+func _show_reward(id: String) -> void:
+	_pause_preview(true)
+	var w := CollectionReward.new(id)
+	w.closed.connect(func() -> void:
+		_pause_preview(false)
+		_refresh_marks()
+		_open_tab("collections"))
+	add_child(w)
+
+
+func _pause_preview(on: bool) -> void:
+	_preview.process_mode = Node.PROCESS_MODE_DISABLED if on else Node.PROCESS_MODE_INHERIT
+	_preview.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_ALWAYS
+
+
+func _refresh_marks() -> void:
+	for b: Button in _tab_btns.values():
+		b.queue_redraw()
+
+
+func _scroll_to(id: String) -> void:
+	_build_tiles(_list.size())
+	await get_tree().process_frame
+	await get_tree().process_frame
+	for t in _tiles:
+		if is_instance_valid(t) and str(t.skin["id"]) == id:
+			_scroll.scroll_vertical = int(t.position.y)
+
+
 ## Переключатель «Витрина / В игре» в левом верхнем углу рамки.
 func _mode_toggle() -> HBoxContainer:
 	var row := HBoxContainer.new()
@@ -501,7 +486,7 @@ func _mode_toggle() -> HBoxContainer:
 		var b := Button.new()
 		b.text = Loc.t("SHOP_MODE_SHOWCASE") if i == 0 else Loc.t("SHOP_MODE_INGAME")
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(132, 62)
+		b.custom_minimum_size = Vector2(132, 56)
 		b.add_theme_font_override("font", TrackStyles.current().font(800))
 		b.add_theme_font_size_override("font_size", 18)
 		b.pressed.connect(_set_mode.bind(i))
@@ -545,25 +530,30 @@ func _on_frame_input(event: InputEvent) -> void:
 
 
 func _entry(id: String) -> Dictionary:
-	for t in _tiles:
-		if str(t.skin["id"]) == id:
-			return t.skin
+	for it in _list:
+		if str(it["id"]) == id:
+			return it
 	return {}
 
 
-func _select(id: String) -> void:
+func _set_rarity(it: Dictionary) -> void:
+	var rar := str(it["rarity"])
+	var world := str(it.get("world", "any"))
+	_rarity.text = Loc.upper(Loc.t("RARITY_" + rar)) + "  ·  " + Loc.t("ONE_" + str(it["cat"])) + "  ·  " + Loc.t("WORLD_" + world)
+	_rarity.add_theme_color_override("font_color", Catalog.RARITY_COLOR[rar].lightened(0.2))
+
+
+func _select(id: String, quiet: bool = false) -> void:
 	var entry := _entry(id)
 	if entry.is_empty():
 		return
-	var again := _selected != "" and _selected != id
+	var again := _selected != id
 	_selected = id
 	for t in _tiles:
 		t.selected = str(t.skin["id"]) == id
-	if again:
+	if again and not quiet:
 		AudioManager.play("ui_tap", -4.0)
-	var is_set: bool = entry["cat"] == "sets"
-	var cat := str(entry["cat"])
-	if is_set:
+	if entry["cat"] == "sets":
 		_name.text = Catalog.set_title(id)
 		var names: Array = (entry["items"] as Array).map(func(i: String) -> String:
 			return Catalog.title(Catalog.item(i)) + (" (%s)" % Loc.t("SHOP_OWNED") if Cosmetics.owns(i) else ""))
@@ -572,10 +562,14 @@ func _select(id: String) -> void:
 		_rarity.add_theme_color_override("font_color", GOLD)
 	else:
 		_name.text = Catalog.title(entry)
-		var rar := str(entry["rarity"])
-		_rarity.text = Loc.upper(Loc.t("RARITY_" + rar)) + "  ·  " + Loc.t("CAT_" + cat)
-		_rarity.add_theme_color_override("font_color", Catalog.RARITY_COLOR[rar].lightened(0.15))
+		_set_rarity(entry)
 		_info.text = describe(entry)
+		if not quiet and Catalog.is_new(entry):
+			SaveManager.mark_seen(id)
+			_refresh_marks()
+		if again and not quiet and entry["rarity"] == "mythic":   # мифический предмет выходит с эффектом
+			AudioManager.play("powerup", -8.0, 0.8)
+			_frame.gold = 0.8
 	_show_preview(entry)
 	_refresh_action()
 
@@ -610,20 +604,28 @@ func _show_preview(entry: Dictionary) -> void:
 	_preview.show_look(Skins.by_id(ball), look, cat in ["win", "sets"])
 
 
-func _update_goal() -> void:
-	var g := Skins.next_goal()
-	if _tab != "ball":
-		_goal.text = Loc.t("SHOP_DEFAULT_LOOK")
-	elif g.is_empty():
-		_goal.text = Loc.t("SHOP_ALL_OWNED")
-	elif int(g["need"]) == 0:
-		_goal.text = Loc.t("SHOP_CAN_BUY", {"tag": Loc.t("SHOP_TAG_BUY")})
-	else:
-		_goal.text = Loc.t("SHOP_NEED_MORE", {"name": Skins.title(g["skin"]), "n": int(g["need"])})
+## Строка над карточками: ближайшая цель или честное пояснение вкладки.
+func _update_note() -> void:
+	match _tab:
+		"featured": _note.text = Loc.t("SHOP_NOTE_FEATURED")
+		"mythic": _note.text = Loc.t("SHOP_NOTE_MYTHIC")
+		"collections": _note.text = Loc.t("SHOP_NOTE_COLLECTIONS")
+		"ball":
+			var g := Skins.next_goal()
+			if g.is_empty():
+				_note.text = Loc.t("SHOP_ALL_OWNED")
+			elif int(g["need"]) == 0:
+				_note.text = Loc.t("SHOP_CAN_BUY", {"tag": Loc.t("SHOP_TAG_BUY")})
+			else:
+				_note.text = Loc.t("SHOP_NEED_MORE", {"name": Skins.title(g["skin"]), "n": int(g["need"])})
+		_: _note.text = Loc.t("SHOP_DEFAULT_LOOK")
+	if _list.is_empty() and _tab != "store":
+		_note.text = Loc.t("FILTER_EMPTY")
+	_note.visible = _tab != "store"
 
 
 func _refresh_action() -> void:
-	_update_goal()
+	_update_note()
 	var entry := _entry(_selected)
 	_action.visible = not entry.is_empty()
 	if entry.is_empty():

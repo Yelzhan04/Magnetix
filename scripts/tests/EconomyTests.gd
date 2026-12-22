@@ -24,6 +24,7 @@ func all() -> void:
 	await host._run("реклама: продолжение забега не меняет рекорд", _continue)
 	await host._run("покупки: без магазина ничего нет; выдача один раз, ошибки, восстановление", _iap)
 	await host._run("аналитика: без согласия пусто; только разрешённые параметры", _analytics)
+	await CosmeticsTests.new(host).all()
 
 
 func _ok(e: Array[String], ok: bool, what: String) -> void:
@@ -406,6 +407,8 @@ func _iap(e: Array[String]) -> void:
 		_ok(e, str(p["id"]).begins_with("com.dezn.magnetix.") and p["type"] in ["consumable", "non_consumable"], "товар %s" % p["id"])
 	var shop := MockStore.new()
 	Store.set_provider(shop)
+	var no_ads := "com.dezn.magnetix.remove_ads"
+	_ok(e, not Store.products().has(Store.product(no_ads)) and not Store.buy(no_ads), "продаётся «Без рекламы», хотя выключать нечего")
 	_ok(e, Store.buy(coins500) and Store.state(coins500) == Store.State.PURCHASING, "покупка не началась")
 	_ok(e, SaveManager.coins() == 0, "монеты до ответа магазина")
 	_ok(e, not Store.buy(coins500), "двойное нажатие")
@@ -454,9 +457,14 @@ func _analytics(e: Array[String]) -> void:
 	var sink := MemorySink.new()
 	Analytics.sink = sink
 	_ok(e, not Analytics.consent() and not Analytics.track("app_open"), "событие без согласия")
-	SaveManager.data["consents"] = {"analytics": {"on": true}}
+	Legal.set_consent("analytics", true)
+	Legal.config()["optional_consents"] = []
 	_ok(e, not Analytics.track("app_open"), "согласие учтено, хотя вид не объявлен в legal.json")
 	Legal.config()["optional_consents"] = ["analytics"]
+	var ver := str(Legal.document("privacy")["version"])
+	Legal.document("privacy")["version"] = "99.0"
+	_ok(e, not Analytics.consent(), "после смены политики действует старое согласие")
+	Legal.document("privacy")["version"] = ver
 	_ok(e, Analytics.track("coin_earn", {"source": "level", "amount": 5, "balance": 5, "email": "a@b.c"}), "событие не ушло")
 	_ok(e, sink.events.size() == 1 and not sink.events[0]["params"].has("email"), "лишний параметр не вырезан")
 	_ok(e, not Analytics.track("made_up"), "принято неизвестное событие")
@@ -466,8 +474,7 @@ func _analytics(e: Array[String]) -> void:
 	var names := sink.events.map(func(x: Dictionary) -> String: return x["event"])
 	_ok(e, "skin_purchase" in names and "coin_spend" in names, "покупка без событий: %s" % str(names))
 	sink.events.clear()
-	SaveManager.data["consents"] = {"analytics": {"on": false}}
+	Legal.set_consent("analytics", false)
 	Analytics.track("app_open")
 	_ok(e, sink.events.is_empty(), "после отзыва согласия события идут")
-	Legal.config()["optional_consents"] = []
 	Analytics.sink = null
