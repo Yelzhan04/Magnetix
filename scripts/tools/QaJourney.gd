@@ -341,8 +341,63 @@ func _run() -> void:
 	_check(ok, "назад → главное меню")
 	await _wait(0.5)
 	await _mem("menu_after_journey")
-
+	await _infinite()
 	await _loops(loops)
+
+
+## INFINITE RUN с главного меню: экран запуска → забег → пауза → гибель → рестарт → меню.
+func _infinite() -> void:
+	var unlocked := JSON.stringify(SaveManager.data["levels"])
+	var card := get_tree().current_scene.find_child("RunCard", true, false) as Button
+	_check(card != null, "в главном меню есть кнопка INFINITE RUN")
+	if card == null:
+		return
+	var t0 := _ms()
+	card.pressed.emit()
+	card.pressed.emit()
+	var ok := await _until(func() -> bool: return get_tree().current_scene is RunGame and not Loading.is_active(), 30.0)
+	_check(ok, "INFINITE RUN открылся")
+	_out("JOURNEY: TIME infinite_open_ms=%d" % (_ms() - t0))
+	if not ok:
+		return
+	var g := get_tree().current_scene as RunGame
+	await _wait(1.5)
+	_check(g.mode == RunGame.Mode.MENU and int(SaveManager.infinite()["runs"]) == 0, "показан экран запуска, забег не начат")
+	var coins := SaveManager.coins()
+	g.start()
+	g.bot = RunBot.new(g.sim)
+	await _wait(5.0)
+	_check(g.sim.alive and g.sim.distance() > 20.0, "забег идёт (%d м)" % int(g.sim.distance()))
+	g.pause()
+	g.pause()
+	var at := g.sim.distance()
+	await _wait(0.5)
+	_check(get_tree().paused and g.sim.distance() == at, "пауза останавливает забег")
+	var lang := Loc.setting()
+	Loc.set_language("ar")
+	await _wait(0.5)
+	_check(get_tree().paused and g.hud.is_open(), "смена языка на паузе не прерывает забег")
+	Loc.set_language(lang)
+	g.resume()
+	g.resume()
+	await _wait(2.5)
+	_check(not get_tree().paused and g.sim.distance() > at, "после паузы забег продолжается")
+	g.sim._die("crash", {})
+	ok = await _until(func() -> bool: return g.mode == RunGame.Mode.OVER, 6.0)
+	_check(ok and int(SaveManager.infinite()["runs"]) == 1, "после гибели забег засчитан один раз")
+	_check(SaveManager.coins() == coins + g.sim.coins, "монеты забега в кошельке")
+	_check(is_equal_approx(Engine.time_scale, 1.0), "после гибели скорость времени 1")
+	g.start()
+	await _wait(0.5)
+	_check(g.sim.alive and g.mode == RunGame.Mode.PLAY and not g.hud.is_open(), "мгновенный рестарт")
+	g.pause()
+	g.leave()
+	g.leave()
+	ok = await _until(func() -> bool: return _scene_is(GameManager.MENU_SCENE), 15.0)
+	_check(ok and not get_tree().paused, "выход из забега → главное меню")
+	_check(unlocked == JSON.stringify(SaveManager.data["levels"]), "прогресс уровней не изменился")
+	await _wait(0.5)
+	await _mem("menu_after_infinite")
 
 
 func _loops(loops: int) -> void:

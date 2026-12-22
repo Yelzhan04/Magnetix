@@ -374,6 +374,11 @@ func _watch_perf() -> void:
 	if player == null or not player.alive or get_tree().paused:
 		_perf_last_us = 0
 		return
+	_measure_frame()
+
+
+## Один кадр в окно замера (INFINITE RUN зовёт его из своей сцены).
+func _measure_frame() -> void:
 	var now := Time.get_ticks_usec()
 	if _perf_last_us > 0:
 		var ms := (now - _perf_last_us) / 1000.0

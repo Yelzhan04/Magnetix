@@ -1,0 +1,506 @@
+class_name RunGame
+extends Node
+## INFINITE RUN: сцена режима. Экран запуска с живым показом, забег, пауза, итоги и мгновенный
+## рестарт — без смены сцены. Правила считает RunSim, картинку показывает RunStage.
+##
+## QA: `-- --infinite [--seed=N] [--infinite-bot] [--goal=м] [--stay] [--perf]` — забег автопилота.
+
+enum Mode { MENU, PLAY, HOLD, OVER }
+
+const SUB_STEP := 1.0 / 60.0
+const SWIPE := 34.0             # px экрана до срабатывания свайпа
+const TAP := 22.0
+
+var stage := RunStage.new()
+var hud := RunHud.new()
+var sim: RunSim
+var bot: RunBot
+var mode := Mode.MENU
+var _menu: RunMenuPanel
+var _best := 0
+var _record_shown := false
+var _world := -1
+var _coin_run := 0
+var _coin_t := 0.0
+var _dead_t := 0.0
+var _hold := 0.0
+var _result := {}
+var _wind := AudioStreamPlayer.new()
+var _turn_s := -99.0
+var _press := Vector2.ZERO
+var _pressed := false
+var _swiped := false
+var _tip := ""
+var _auto := false              # забег ведёт автопилот (QA)
+var _goal := INF
+var _keep: Array[Resource] = [] # музыка и звуки пяти миров: на смене мира ничего не грузится с диска
+var _ready_done := false
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	TrackStyles.set_current("classic")
+	var args := OS.get_cmdline_user_args()
+	_auto = "--infinite-bot" in args
+	for a in args:
+		if a.begins_with("--goal="):
+			_goal = float(a.trim_prefix("--goal="))
+	Loading.set_progress(0.15, Loc.t("LOAD_TRACK"))
+	add_child(stage)
+	add_child(hud)
+	hud.pause_pressed.connect(pause)
+	hud.resume_pressed.connect(resume)
+	hud.restart_pressed.connect(start)
+	hud.menu_pressed.connect(leave)
+	_wind.bus = &"SFX"
+	_wind.volume_db = -60.0
+	add_child(_wind)
+	_new_sim(_seed(), 0)
+	stage.setup(sim, Skins.by_id(SaveManager.current_skin()))
+	for i in RunStage.KINDS.size():
+		stage.prepare(i)
+		_load_sounds(TrackStyles.IDS[i])
+		Loading.set_progress(0.25 + 0.12 * i, Loc.t("LOAD_LIGHTS"))
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+	Loading.set_progress(0.88, Loc.t("LOAD_SHADERS"))
+	await stage.warmup()
+	if not is_inside_tree():
+		return
+	Loc.bus.changed.connect(_on_language)
+	_ready_done = true
+	if _auto or "--infinite-start" in args:
+		start()
+	else:
+		show_menu()
+	await Loading.finish()
+
+
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
+	AudioManager.set_tempo(1.0)
+	AudioManager.set_intensity(0.0)
+	AudioManager.duck_music(false)
+
+
+func _seed() -> int:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--seed="):
+			return int(a.trim_prefix("--seed="))
+	return randi()
+
+
+func _load_sounds(id: String) -> void:
+	for path in ["res://assets/audio/music/music_%s.ogg", "res://assets/audio/music/drive_%s.ogg", "res://assets/audio/ambient/amb_%s.ogg"]:
+		if ResourceLoader.exists(path % id):
+			_keep.append(load(path % id))
+	for e in AudioManager.LOCAL_EVENTS:
+		var f := "res://assets/audio/districts/%s/%s.wav" % [id, e]
+		if ResourceLoader.exists(f):
+			_keep.append(load(f))
+
+
+# --- Состояния ----------------------------------------------------------------------------------------
+
+func _new_sim(seed_v: int, world: int) -> void:
+	sim = RunSim.new(seed_v, world)
+	sim.event.connect(_on_event)
+	_world = -1
+	_coin_run = 0
+	_turn_s = -99.0
+
+
+## Экран запуска: за ним бежит автопилот.
+func show_menu() -> void:
+	mode = Mode.MENU
+	Engine.time_scale = 1.0
+	hud.show_play(false)
+	hud.close()
+	_new_sim(randi(), randi() % RunStage.KINDS.size())
+	stage.reset(sim)
+	bot = RunBot.new(sim)
+	if _menu and is_instance_valid(_menu):
+		_menu.queue_free()
+	_menu = RunMenuPanel.new()
+	_menu.start_pressed.connect(start)
+	_menu.back_pressed.connect(leave)
+	hud.root.add_child(_menu)
+
+
+## Новый забег: сразу, без загрузки. Незаконченный забег сначала засчитывается.
+func start() -> void:
+	if not _ready_done:
+		return
+	_commit()
+	get_tree().paused = false
+	Engine.time_scale = 1.0
+	hud.close()
+	if _menu and is_instance_valid(_menu):
+		_menu.queue_free()
+	_menu = null
+	GameManager.start_level()
+	var runs := int(SaveManager.infinite()["runs"])
+	_best = int(SaveManager.infinite()["best_m"])
+	_record_shown = false
+	_new_sim(_seed(), runs % RunStage.KINDS.size())   # каждый забег начинается в новом мире
+	bot = RunBot.new(sim) if _auto else null
+	stage.reset(sim)
+	_result = {}
+	_dead_t = 0.0
+	mode = Mode.PLAY
+	PerfProbe.begin_run()
+	AudioManager.duck_music(false)
+	AudioManager.play("run_jump", -8.0)
+	hud.show_play(true)
+	stage.ball.appear()
+	_tip = "swipe" if runs < 3 else ""
+	if _tip != "":
+		hud.tip(Loc.t("RUN_TIP_SWIPE"))
+
+
+func pause() -> void:
+	if mode != Mode.PLAY or not sim.alive or hud.is_open():
+		return
+	GameManager.set_paused(true)
+	AudioManager.play("pause")
+	AudioManager.duck_music(true)
+	_pressed = false
+	hud.show_pause()
+
+
+## После паузы — короткий отсчёт: на скорости нельзя вернуться «с места».
+func resume() -> void:
+	if not get_tree().paused:
+		return
+	hud.close()
+	GameManager.set_paused(false)
+	AudioManager.play("resume")
+	AudioManager.duck_music(false)
+	mode = Mode.HOLD
+	_hold = 1.35
+
+
+func leave() -> void:
+	if not is_inside_tree():   # второе нажатие подряд: меню уже открывается
+		return
+	_commit()
+	get_tree().paused = false
+	GameManager.go_to_menu()
+
+
+## Засчитать забег: монеты в кошелёк, рекорды, статистика. Второй раз не сработает.
+func _commit() -> void:
+	if not _result.is_empty() or mode == Mode.MENU or sim == null or sim.distance() < 1.0:
+		return
+	_result = {"meters": int(sim.distance()), "score": int(sim.score), "coins": sim.coins, "max_speed": sim.top_speed,
+			"gates": sim.gates, "near": sim.near, "used": sim.used, "near_misses": sim.near,
+			"reason": {"gate": "REASON_wrong_gate", "fall": "RUN_FELL"}.get(sim.death, "REASON_obstacle")}
+	SaveManager.commit_infinite(GameManager.run_token, _result)
+
+
+# --- Кадр -------------------------------------------------------------------------------------------------
+
+func _process(delta: float) -> void:
+	if not _ready_done or get_tree().paused:
+		_wind.volume_db = -60.0
+		return
+	delta = minf(delta, 0.1)
+	if mode == Mode.HOLD:
+		var n0 := ceili(_hold / 0.45)
+		_hold -= delta
+		if ceili(_hold / 0.45) != n0 or is_equal_approx(_hold + delta, 1.35):
+			hud.count(ceili(_hold / 0.45))
+		if _hold <= 0.0:
+			mode = Mode.PLAY
+		stage.update(0.0)
+		return
+	var left := delta
+	while left > 0.0001 and sim.alive:
+		if bot:
+			bot.think()
+		sim.step(minf(left, SUB_STEP))
+		left -= SUB_STEP
+	stage.update(delta)
+	if mode == Mode.MENU:
+		if not sim.alive:
+			_new_sim(randi(), randi() % RunStage.KINDS.size())
+			bot = RunBot.new(sim)
+			stage.reset(sim)
+		_sound(delta, 0.0)
+		return
+	hud.refresh(sim, _best, delta)
+	_sound(delta, 1.0)
+	_tips()
+	if mode == Mode.PLAY and not _record_shown and _best > 0 and sim.distance() > _best:
+		_record_shown = true
+		hud.toast(Loc.t("HUD_NEW_RECORD"), "", Color("ffd34d"), 1.6)
+		AudioManager.play("run_record", -3.0)
+		AudioManager.vibrate(30)
+		Vfx.confetti(stage.holder.global_position + stage.holder.global_basis.y * 9.0 + Vector3(0, 0, 1.5), 60)
+	if not sim.alive:
+		_dying(delta)
+	elif sim.distance() >= _goal:
+		_qa_done()
+
+
+func _dying(delta: float) -> void:
+	var real := delta / maxf(Engine.time_scale, 0.05)
+	_dead_t += real
+	if _dead_t > 0.55:
+		Engine.time_scale = 1.0
+	if _dead_t > 1.05 and mode != Mode.OVER:
+		mode = Mode.OVER
+		if _auto and not "--stay" in OS.get_cmdline_user_args():
+			_qa_done()
+			return
+		_commit()
+		hud.show_play(false)
+		hud.show_over(_result)
+		AudioManager.play("run_record" if bool(_result.get("record", false)) else "ui_open", -5.0)
+
+
+## Ветер и музыка следуют за скоростью; на крутых поворотах слышно, как мимо проходит воздух.
+func _sound(delta: float, k: float) -> void:
+	var fast := clampf((sim.speed - RunDirector.V0) / (RunDirector.V1 - RunDirector.V0), 0.0, 1.3) if sim.alive else 0.0
+	AudioManager.set_intensity(0.15 + 0.85 * minf(1.0, fast + (0.4 if sim.smashing() else 0.0)) if sim.alive else 0.0)
+	AudioManager.set_tempo(lerpf(1.0, 1.06, minf(1.0, fast)))
+	if _wind.stream == null:
+		var w := AudioManager.sfx_stream("run_wind") as AudioStreamWAV
+		if w:
+			w = w.duplicate()
+			w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			w.loop_end = int(w.get_length() * w.mix_rate)
+			_wind.stream = w
+	if _wind.stream and not _wind.playing:
+		_wind.play()
+	var want := linear_to_db(maxf(0.0015, k * fast * 0.42)) if AudioManager.sfx_enabled else -60.0
+	_wind.volume_db = move_toward(_wind.volume_db, want, delta * 60.0)
+	_wind.pitch_scale = 0.8 + 0.6 * fast
+	var w3 := sim.path.world(sim.s + 10.0)
+	var world: int = w3[1] if float(w3[2]) > 0.3 else w3[0]
+	if world != _world:
+		var first := _world < 0
+		_world = world
+		var st := TrackStyles.by_id(TrackStyles.IDS[world])
+		AudioManager.play_music(st.music_path, 0.8 if first else 2.6)
+		if not first and k > 0.0:
+			AudioManager.play("run_world", -4.0)
+			hud.toast(st.title, "", st.ui_accent, 1.6)
+	if k > 0.0 and sim.alive:
+		var a := sim.path.ang[sim.path._i(sim.s) % RunPath.N]
+		var b := sim.path.ang[sim.path._i(sim.s + 8.0) % RunPath.N]
+		if absf(a.x - b.x) > 0.2 and sim.s - _turn_s > 40.0:
+			_turn_s = sim.s
+			AudioManager.play("run_turn", -9.0, 0.9 + 0.3 * fast)
+
+
+# --- События забега ------------------------------------------------------------------------------------------
+
+func _on_event(kind: String, info: Dictionary) -> void:
+	var at := stage.holder.global_position
+	var th := stage.theme
+	if mode == Mode.MENU:   # показ за меню — без звуков, только картинка
+		if kind == "flip":
+			stage.ball.on_switch(stage._pole())
+		return
+	match kind:
+		"lane":
+			AudioManager.play("run_lane", -9.0)
+			if _tip == "swipe":
+				_tip = "wait"
+				hud.hide_tip()
+		"edge":
+			AudioManager.play("land", -14.0, 1.4)
+		"flip":
+			stage.ball.on_switch(stage._pole())
+			AudioManager.play(AudioManager.switch_sound(sim.pole == 0), -5.0)
+			AudioManager.vibrate(8)
+			if _tip == "tap":
+				_tip = ""
+				hud.hide_tip()
+		"coin":
+			_coin_run = _coin_run + 1 if sim.time - _coin_t < 0.7 else 0
+			_coin_t = sim.time
+			AudioManager.play("coin", -9.0, 1.0 + 0.035 * mini(_coin_run, 12), 0.0)
+			Vfx.burst(at, th.c_gold, 5, 3.0, 0.3, 0.09)
+		"orb":
+			AudioManager.play("orb", -5.0, 1.0 + 0.05 * sim.charge)
+			Vfx.burst(at, th.c_special, 14, 4.0, 0.4, 0.1)
+			Vfx.shock(at, th.c_special, 1.6, 0.35)
+		"bonus":
+			_on_bonus(info["kind"], at)
+		"over":
+			hud.toast(Loc.t("RUN_OVERDRIVE"), "", RunHud.SLOTS["over"])
+			AudioManager.play("run_over", -2.0)
+			AudioManager.vibrate(35)
+			stage.zoom_punch(7.0)
+			Vfx.shock(at, RunHud.SLOTS["over"], 4.0, 0.6, 2.0)
+			Vfx.burst(at, RunHud.SLOTS["over"], 40, 8.0, 0.6, 0.12)
+		"gate":
+			AudioManager.play("run_gate", -4.0)
+			Vfx.shock(at, th.pole_color(stage._pole()), 2.6, 0.4)
+			Vfx.burst(at, th.pole_color(stage._pole()).lightened(0.3), 16, 6.0, 0.35, 0.09)
+			stage.zoom_punch(3.0)
+		"rail":
+			AudioManager.play("attract", -6.0)
+			Vfx.burst(at, th.pole_color(stage._pole()), 12, 4.0, 0.4, 0.08)
+		"near":
+			AudioManager.play("near_miss", -8.0)
+			hud.toast(Loc.t("RUN_NEAR"), Loc.num("+%d" % int(20.0 * sim.multiplier())), Color("7af0ff"), 0.35)
+		"jump":
+			AudioManager.play("run_jump", -4.0)
+			AudioManager.vibrate(20)
+			stage.zoom_punch(5.0)
+			Vfx.shock(at, Color("5dffb0"), 3.0, 0.5, 1.8)
+			Vfx.burst(at, Color("5dffb0"), 24, 7.0, 0.5, 0.1)
+		"land":
+			AudioManager.play("land", -4.0)
+			stage.shake = maxf(stage.shake, 0.35)
+			Vfx.burst(at, Color.WHITE, 16, 4.0, 0.35, 0.08)
+		"stage":
+			var n := int(info["stage"]) + 1
+			hud.toast(Loc.t("RUN_STAGE", {"n": n}), Loc.t("RUN_STAGE_%d" % n), Color("ffb14a"), 1.4)
+			AudioManager.play("run_stage", -4.0)
+			stage.zoom_punch(4.0)
+		"smash":
+			AudioManager.play("explosion", -6.0, 1.15)
+			AudioManager.vibrate(12)
+			stage.shake = maxf(stage.shake, 0.4)
+			Vfx.shards(at + stage.holder.global_basis.y, Color(RunProps.HAZARD[th.kind][1]), 18, 9.0, 0.16)
+			Vfx.burst(at, Color(RunProps.HAZARD[th.kind][2]), 18, 8.0, 0.4, 0.12)
+		"shield_break":
+			stage.ball.shield_break()
+			AudioManager.play("shield_break", -2.0)
+			AudioManager.vibrate(40)
+			stage.shake = maxf(stage.shake, 0.6)
+		"stumble":
+			AudioManager.play("run_bump", -1.0)
+			AudioManager.vibrate(45)
+			stage.shake = maxf(stage.shake, 0.7)
+			stage.ball.on_hit()
+			hud.toast(Loc.t("RUN_TIP_BUMP"), "", Color("ff5a6e"), 1.0)
+		"ferry":
+			AudioManager.play("magnet", -8.0)
+		"fx_end":
+			AudioManager.play("combo_break", -12.0, 1.2)
+		"death":
+			_on_death(info, at)
+
+
+func _on_bonus(kind: String, at: Vector3) -> void:
+	var col: Color = RunHud.SLOTS.get(kind, Color("7af0ff"))
+	var text := Loc.t("RUN_GIFT", {"n": RunSim.GIFT}) if kind == "gift" else Loc.t("PU_" + kind)
+	hud.toast(text, "", col, 0.7)
+	AudioManager.play({"gift": "crystal", "double": "powerup"}.get(kind, kind), -3.0)
+	AudioManager.vibrate(18)
+	stage.zoom_punch(3.0)
+	Vfx.shock(at, col, 2.4, 0.45)
+	Vfx.burst(at, col.lightened(0.2), 26, 6.0, 0.5, 0.11)
+
+
+func _on_death(info: Dictionary, at: Vector3) -> void:
+	_commit()
+	Engine.time_scale = 0.35
+	AudioManager.set_intensity(0.0)
+	AudioManager.duck_music(true, 7.0)
+	AudioManager.vibrate(90)
+	hud.hide_tip()
+	if info["why"] == "fall":
+		AudioManager.play("run_fall", -2.0)
+	else:
+		AudioManager.play("run_crash", 0.0)
+		stage.shake = 1.0
+		stage.ball.explode()
+		Vfx.burst(at, Color(1.0, 0.6, 0.2), 36, 9.0, 0.7, 0.16)
+
+
+## Подсказки первых забегов: свайп, касание перед воротами, развилка.
+func _tips() -> void:
+	if _tip == "wait":
+		for o in sim.director.obstacles:
+			var ds := float(o["s"]) - sim.s
+			if o["kind"] == "gate" and ds > 0.0 and ds < sim.speed * 2.6 and int(o["pole"]) != sim.pole:
+				_tip = "tap"
+				hud.tip(Loc.t("RUN_TIP_TAP"))
+				return
+	elif _tip == "swipe" and sim.time > 9.0:
+		_tip = "wait"
+		hud.hide_tip()
+
+
+# --- Управление --------------------------------------------------------------------------------------------------
+
+## Свайп срабатывает на ходу, не дожидаясь отпускания пальца; продолжив движение, можно
+## перейти ещё на полосу. Касание без движения меняет полюс, как в обычной игре.
+func _unhandled_input(e: InputEvent) -> void:
+	if e.is_action_pressed("ui_cancel"):
+		_back()
+		return
+	if mode != Mode.PLAY or get_tree().paused or bot:
+		return
+	if e is InputEventKey and e.pressed and not e.echo:
+		match (e as InputEventKey).physical_keycode:
+			KEY_LEFT, KEY_A:
+				sim.swipe(-1)
+			KEY_RIGHT, KEY_D:
+				sim.swipe(1)
+			KEY_SPACE, KEY_UP, KEY_W, KEY_ENTER:
+				sim.flip()
+			KEY_P:
+				pause()
+	elif e is InputEventMouseButton and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		var b := e as InputEventMouseButton
+		if b.pressed:
+			_press = b.position
+			_pressed = true
+			_swiped = false
+		elif _pressed:
+			_pressed = false
+			if not _swiped and b.position.distance_to(_press) < TAP:
+				sim.flip()
+			elif not _swiped and absf(b.position.x - _press.x) > absf(b.position.y - _press.y):
+				sim.swipe(1 if b.position.x > _press.x else -1)
+	elif e is InputEventMouseMotion and _pressed:
+		var d := (e as InputEventMouseMotion).position - _press
+		if absf(d.x) > (SWIPE if not _swiped else SWIPE * 2.4) and absf(d.x) > absf(d.y) * 0.8:
+			sim.swipe(1 if d.x > 0.0 else -1)
+			_swiped = true
+			_press = (e as InputEventMouseMotion).position
+
+
+func _back() -> void:
+	if mode == Mode.MENU or mode == Mode.OVER:
+		leave()
+	elif get_tree().paused:
+		resume()
+	else:
+		pause()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		if _ready_done and not _auto and DisplayServer.get_name() != "headless":
+			pause()
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_back()
+
+
+func _on_language() -> void:
+	hud.relabel()
+	if mode == Mode.MENU:
+		show_menu()
+	elif get_tree().paused:
+		hud.show_pause()
+		SettingsPanel.show_with_language(hud.overlay())
+
+
+func _qa_done() -> void:
+	_commit()
+	print("INFINITE: %s m=%d score=%d coins=%d stage=%d vmax=%.1f nodes=%d" % ["DIED:" + sim.death if not sim.alive else "GOAL",
+			int(sim.distance()), int(sim.score), sim.coins, sim.stage + 1, sim.top_speed, stage.created])
+	if "--perf" in OS.get_cmdline_user_args():
+		print("PERFX: ", PerfProbe.report_line())
+	mode = Mode.OVER
+	set_process(false)
+	GameManager.quit(0)

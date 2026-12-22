@@ -31,6 +31,9 @@ const SFX_NAMES := [
 	# v8: свой звук смены полярности в каждом мире (у Классики — общий switch_n / switch_s)
 	"switch_n_scifi", "switch_s_scifi", "switch_n_popart", "switch_s_popart",
 	"switch_n_artdeco", "switch_s_artdeco", "switch_n_brick", "switch_s_brick",
+	# INFINITE RUN (assets/audio/gen_run_sfx.py)
+	"run_lane", "run_turn", "run_jump", "run_stage", "run_world", "run_gate", "run_over",
+	"run_record", "run_crash", "run_fall", "run_bump", "run_wind",
 ]
 ## Эти звуки идут в шину UI (своя громкость «Интерфейс»).
 const UI_SOUNDS := ["ui_tap", "ui_open", "pause", "resume", "star"]
@@ -188,7 +191,8 @@ func set_sfx_volume(v: float, save: bool = true) -> void:
 # --- Музыка и фон -----------------------------------------------------------------------------
 
 ## Музыка мира по пути основной петли (music_<мир>.ogg). Тот же мир — без перезапуска.
-func play_music(path: String) -> void:
+## fade — длина перекрёстного затухания, с (INFINITE RUN меняет миры на ходу — дольше).
+func play_music(path: String, fade: float = 0.8) -> void:
 	if path == _music_path and _music[_cur].playing:
 		return
 	var base := load(path) as AudioStreamOggVorbis
@@ -221,10 +225,11 @@ func play_music(path: String) -> void:
 	nw.play()
 	var tw := create_tween().set_parallel()
 	_crossfade = tw
-	tw.tween_property(nw, "volume_db", MUSIC_BASE_DB, 0.8)
+	nw.pitch_scale = _tempo
+	tw.tween_property(nw, "volume_db", MUSIC_BASE_DB, fade)
 	if old.playing:
 		play("whoosh", -12.0)
-		tw.tween_property(old, "volume_db", -60.0, 0.8)
+		tw.tween_property(old, "volume_db", -60.0, fade)
 		tw.chain().tween_callback(old.stop)
 	_play_ambient(AMB_DIR + "amb_%s.ogg" % world)
 
@@ -264,6 +269,21 @@ func _play_ambient(path: String) -> void:
 ## Напряжение музыки 0..1: громкость слоя drive (комбо, события). Меняется плавно.
 func set_intensity(k: float) -> void:
 	_intensity_target = clampf(k, 0.0, 1.0)
+
+
+## Темп музыки: 1 — как записана. INFINITE RUN чуть поднимает его вместе со скоростью.
+var _tempo := 1.0
+
+
+func set_tempo(k: float) -> void:
+	_tempo = clampf(k, 0.8, 1.25)
+	for m in _music:
+		m.pitch_scale = _tempo
+
+
+## Поток звука по имени — для петель, которыми управляет сама сцена (ветер скорости).
+func sfx_stream(sfx_name: String) -> AudioStream:
+	return _sfx.get(sfx_name)
 
 
 ## Опасность (последнее сердце): музыка «глохнет» фильтром, звуки остаются чёткими.

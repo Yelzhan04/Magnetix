@@ -11,6 +11,18 @@ var _fail := 0
 
 func _ready() -> void:
 	SaveManager.use_files("test_save")
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--infinite-soak="):
+			var sd := 1
+			for b in OS.get_cmdline_user_args():
+				if b.begins_with("--seed="):
+					sd = int(b.trim_prefix("--seed="))
+			await RunTests.soak(self, float(a.trim_prefix("--infinite-soak=")), sd, "--bare" in OS.get_cmdline_user_args())
+			return
+	if "--only=infinite" in OS.get_cmdline_user_args():
+		await RunTests.new(self).all()
+		_finish()
+		return
 	await _run("все скрипты компилируются (меню, магазин, UI)", _test_scripts_compile)
 	await _run("сохранение и загрузка", _test_save_load)
 	await _run("повреждённый файл → резервная копия", _test_save_corrupt)
@@ -40,6 +52,11 @@ func _ready() -> void:
 	await _run("документы: все языки, поля, черновик", _test_legal_docs)
 	await _run("согласия: версии, повторный запрос, отдельные переключатели", _test_consents)
 	await _run("удаление всех данных игры", _test_wipe)
+	await RunTests.new(self).all()
+	_finish()
+
+
+func _finish() -> void:
 	for f in ["test_save.json", "test_save.bak", "test_save.tmp"]:
 		DirAccess.remove_absolute("user://" + f)
 	print("TESTS: %d passed, %d failed" % [_pass, _fail])

@@ -186,3 +186,29 @@ REASON_platform_hit,Crashed into a platform,Удар о платформу,Choqu
 REASON_wall_hit,Crashed into a wall,Удар о стену,Choque contra una pared,Қабырғаға соғылу,Aufprall auf eine Wand,Choc contre un mur,Batida na parede,Duvara çarpma,壁に激突,벽에 충돌,撞上墙壁,اصطدام بجدار
 REASON_laser_rush,Laser rush,Лазерный штурм,Asalto láser,Лазер шабуылы,Lasersturm,Assaut laser,Ataque a laser,Lazer akını,レーザーラッシュ,레이저 돌격,激光突袭,هجوم الليزر
 REASON_spikes,Spikes,Шипы,Pinchos,Тікенектер,Stacheln,Pics,Espinhos,Dikenler,トゲ,가시,尖刺,الأشواك
+RUN_SUB,Endless magnetic track,Бесконечная магнитная трасса,Pista magnética infinita,Шексіз магниттік трасса,Endlose Magnetstrecke,Piste magnétique sans fin,Pista magnética sem fim,Sonsuz manyetik pist,終わりなき磁力トラック,끝없는 자기 트랙,无尽磁力赛道,مسار مغناطيسي بلا نهاية
+RUN_DESC,"The track never ends or repeats. Swipe to change lanes, tap to switch polarity.","Трасса не кончается и не повторяется. Свайп меняет полосу, касание меняет полюс.",La pista no termina ni se repite. Desliza para cambiar de carril y toca para cambiar de polo.,"Трасса бітпейді және қайталанбайды. Сырғыту жолақты, түрту полюсті ауыстырады.","Die Strecke endet nie und wiederholt sich nicht. Wische zum Spurwechsel, tippe zum Umpolen.","La piste ne finit jamais et ne se répète pas. Glisse pour changer de voie, touche pour changer de pôle.",A pista não acaba nem se repete. Deslize para mudar de faixa e toque para mudar de polo.,"Pist bitmez ve tekrar etmez. Şerit değiştirmek için kaydır, kutup değiştirmek için dokun.",トラックは終わらず、同じ道は二度とない。スワイプで移動、タップで極を切り替え。,트랙은 끝나지 않고 반복되지 않습니다. 밀어서 이동하고 탭해서 극을 바꾸세요.,赛道没有终点，也不会重复。滑动换道，点按切换磁极。,المسار لا ينتهي ولا يتكرر. اسحب لتغيير المسار والمس لتغيير القطب.
+RUN_START,START,СТАРТ,EMPEZAR,БАСТАУ,START,DÉPART,COMEÇAR,BAŞLA,スタート,시작,开始,ابدأ
+RUN_BEST,Record,Рекорд,Récord,Рекорд,Rekord,Record,Recorde,Rekor,記録,기록,纪录,الرقم القياسي
+RUN_BEST_SCORE,Best score,Лучший счёт,Mejor puntuación,Үздік ұпай,Bestpunktzahl,Meilleur score,Melhor pontuação,En iyi puan,ベストスコア,최고 점수,最高分,أفضل نتيجة
+RUN_COINS_ALL,Coins,Монеты,Monedas,Тиындар,Münzen,Pièces,Moedas,Paralar,コイン,코인,金币,العملات
+RUN_COUNT,Runs,Забеги,Carreras,Жарыстар,Läufe,Courses,Corridas,Koşular,プレイ回数,플레이 횟수,次数,الجولات
+RUN_TOP_SPEED,Top speed,Макс. скорость,Vel. máxima,Макс. жылдамдық,Höchsttempo,Vitesse max,Vel. máxima,En yüksek hız,最高速度,최고 속도,最高速度,أقصى سرعة
+RUN_LAST,Previous runs,Прошлые забеги,Carreras anteriores,Алдыңғы жарыстар,Letzte Läufe,Courses précédentes,Corridas anteriores,Önceki koşular,これまでのプレイ,이전 기록,以往记录,الجولات السابقة
+RUN_NONE,No runs yet. Set the first record!,Забегов ещё не было. Поставь первый рекорд!,Aún no hay carreras. ¡Marca el primer récord!,Әзірге жарыс болған жоқ. Алғашқы рекордты орнат!,Noch keine Läufe. Stell den ersten Rekord auf!,Aucune course. Établis le premier record !,Nenhuma corrida ainda. Marque o primeiro recorde!,Henüz koşu yok. İlk rekoru kır!,まだ記録がありません。最初の記録を作ろう！,아직 기록이 없습니다. 첫 기록을 세우세요!,还没有记录。创造第一个纪录吧！,لا جولات بعد. سجّل أول رقم قياسي!
+RUN_KMH,{n} km/h,{n} км/ч,{n} km/h,{n} км/сағ,{n} km/h,{n} km/h,{n} km/h,{n} km/sa,{n} km/h,{n} km/h,{n} km/h,{n} كم/س
+RUN_STAGE,STAGE {n},ЭТАП {n},FASE {n},{n}-КЕЗЕҢ,STUFE {n},ÉTAPE {n},ETAPA {n},AŞAMA {n},ステージ {n},{n}단계,阶段 {n},المرحلة {n}
+RUN_STAGE_1,Warm-up,Разгон,Arranque,Екпін алу,Anlauf,Élan,Arrancada,Isınma,始動,출발,起步,انطلاق
+RUN_STAGE_2,Acceleration,Ускорение,Aceleración,Үдеу,Beschleunigung,Accélération,Aceleração,Hızlanma,加速,가속,加速,تسارع
+RUN_STAGE_3,Intensity,Интенсивность,Intensidad,Қарқын,Intensität,Intensité,Intensidade,Yoğunluk,激化,격화,激烈,كثافة
+RUN_STAGE_4,Extreme speed,Экстремальная скорость,Velocidad extrema,Шекті жылдамдық,Extremtempo,Vitesse extrême,Velocidade extrema,Aşırı hız,超高速,초고속,极速,سرعة قصوى
+RUN_STAGE_5,Maximum challenge,Максимальная сложность,Dificultad máxima,Ең жоғары қиындық,Höchste Schwierigkeit,Difficulté maximale,Dificuldade máxima,En yüksek zorluk,最高難度,최고 난이도,最高难度,أقصى صعوبة
+RUN_OVERDRIVE,OVERDRIVE!,ПЕРЕГРУЗКА!,¡SOBRECARGA!,АСҚЫН ҚУАТ!,OVERDRIVE!,SURCHARGE !,SOBRECARGA!,AŞIRI GÜÇ!,オーバードライブ！,오버드라이브!,超载！,طاقة خارقة!
+RUN_GIFT,GIFT +{n},ПОДАРОК +{n},REGALO +{n},СЫЙЛЫҚ +{n},GESCHENK +{n},CADEAU +{n},PRESENTE +{n},HEDİYE +{n},ギフト +{n},선물 +{n},礼物 +{n},هدية +{n}
+RUN_NEAR,CLOSE!,ВПРИТЫК!,¡POR POCO!,СӘЛ-АҚ ҚАЛДЫ!,KNAPP!,DE JUSTESSE !,POR POUCO!,KIL PAYI!,ギリギリ！,아슬아슬!,好险！,كاد يصطدم!
+RUN_TIP_SWIPE,Swipe left or right to change lanes,Свайп влево или вправо меняет полосу,Desliza a los lados para cambiar de carril,Жолақты ауыстыру үшін солға не оңға сырғыт,"Wische nach links oder rechts, um die Spur zu wechseln",Glisse à gauche ou à droite pour changer de voie,Deslize para os lados para mudar de faixa,Şerit değiştirmek için sola veya sağa kaydır,左右にスワイプして移動,좌우로 밀어 차선을 바꾸세요,左右滑动换道,اسحب يمينًا أو يسارًا لتغيير المسار
+RUN_TIP_TAP,Tap to match the gate: N or S,"Нажми, чтобы полюс совпал с воротами: N или S",Toca para igualar el polo de la puerta: N o S,Полюс қақпамен сәйкес келуі үшін түрт: N не S,"Tippe, damit dein Pol zum Tor passt: N oder S",Touche pour avoir le même pôle que la porte : N ou S,Toque para igualar o polo do portão: N ou S,Kapıyla aynı kutup için dokun: N veya S,タップしてゲートと同じ極に：N か S,탭해서 문과 같은 극으로: N 또는 S,点按让磁极与门一致：N 或 S,المس ليطابق قطبك البوابة: N أو S
+RUN_TIP_BUMP,CAREFUL!,ОСТОРОЖНО!,¡CUIDADO!,АБАЙЛА!,VORSICHT!,ATTENTION !,CUIDADO!,DİKKAT!,注意！,조심!,小心！,احذر!
+RUN_FELL,Fell off the track,Падение с трассы,Caída de la pista,Трассадан құлау,Von der Strecke gefallen,Chute hors de la piste,Queda da pista,Pistten düşüş,コースから落下,트랙에서 추락,掉出赛道,سقوط عن المسار
+RUN_USED,Bonuses used,Использованные бонусы,Bonus usados,Қолданылған бонустар,Genutzte Boni,Bonus utilisés,Bônus usados,Kullanılan bonuslar,使ったボーナス,사용한 보너스,已用奖励,المكافآت المستخدمة
+RUN_GATES,Magnetic gates,Магнитные ворота,Puertas magnéticas,Магниттік қақпалар,Magnettore,Portes magnétiques,Portões magnéticos,Manyetik kapılar,磁力ゲート,자기 문,磁力门,البوابات المغناطيسية

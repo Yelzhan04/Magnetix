@@ -40,6 +40,11 @@ func _ready() -> void:
 	if "--test" in args:
 		get_tree().change_scene_to_file.call_deferred("res://scenes/tests/TestRunner.tscn")
 		return
+	if "--infinite" in args:   # QA: INFINITE RUN (`--infinite-bot --seed=N --goal=м`, см. RunGame)
+		if "--shots" in str(args):
+			get_tree().root.add_child.call_deferred(preload("res://scripts/core/QaShots.gd").new())
+		GameManager.play_infinite.call_deferred()
+		return
 	if "--autoplay" in args:
 		if "--no-bot" in args:   # без бота снимки делает QaShots (бот их делает сам)
 			get_tree().root.add_child.call_deferred(preload("res://scripts/core/QaShots.gd").new())

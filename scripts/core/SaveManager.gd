@@ -64,6 +64,8 @@ static func defaults() -> Dictionary:
 		# v8: рекорды бесконечного забега по мирам {мир: {"best_m", "best_score"}} и задание дня
 		"endless": {},
 		"daily": {},
+		# INFINITE RUN: рекорды и статистика режима, last — последние забеги {m, score, coins, speed}
+		"infinite": {"best_m": 0, "best_score": 0, "coins": 0, "runs": 0, "max_speed": 0.0, "total_m": 0, "last": []},
 		# Первый запуск показан; принятые документы {"terms": {"version", "date", "lang"}}; необязательные согласия
 		"welcome_done": false,
 		"legal": {},
@@ -370,6 +372,45 @@ func commit_endless(token: String, style: String, res: Dictionary) -> bool:
 	save_game()
 	coins_changed.emit(coins())
 	return true
+
+
+## INFINITE RUN: сколько последних забегов показывает экран запуска.
+const INFINITE_LAST := 8
+
+
+## Итог забега INFINITE RUN: монеты и рекорды — один раз за забег. В res дописывается
+## "record" и прежний рекорд "best_before". Рекорды других режимов не меняются.
+func commit_infinite(token: String, res: Dictionary) -> bool:
+	var tokens: Array = data["committed_runs"]
+	if token.is_empty() or token in tokens:
+		return false
+	tokens.append(token)
+	while tokens.size() > MAX_RUN_TOKENS:
+		tokens.pop_front()
+	_add_loot(res)
+	var rec: Dictionary = data["infinite"]
+	var m := int(res.get("meters", 0))
+	var before := int(rec["best_m"])
+	res["best_before"] = before
+	res["record"] = m > before
+	rec["best_m"] = maxi(before, m)
+	rec["best_score"] = maxi(int(rec["best_score"]), int(res.get("score", 0)))
+	rec["coins"] = int(rec["coins"]) + int(res.get("coins", 0))
+	rec["runs"] = int(rec["runs"]) + 1
+	rec["max_speed"] = maxf(float(rec["max_speed"]), float(res.get("max_speed", 0.0)))
+	rec["total_m"] = int(rec["total_m"]) + m
+	var last: Array = rec["last"]
+	last.append({"m": m, "score": int(res.get("score", 0)), "coins": int(res.get("coins", 0)), "speed": float(res.get("max_speed", 0.0))})
+	while last.size() > INFINITE_LAST:
+		last.pop_front()
+	new_achievements.append_array(Achievements.check(data))
+	save_game()
+	coins_changed.emit(coins())
+	return true
+
+
+func infinite() -> Dictionary:
+	return data["infinite"]
 
 
 func endless_best(style: String) -> int:

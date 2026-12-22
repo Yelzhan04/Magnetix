@@ -11,6 +11,7 @@ const MENU_SCENE := "res://scenes/menus/TrackSelect.tscn"
 const LEVELS_SCENE := "res://scenes/menus/LevelSelect.tscn"
 const SKINS_SCENE := "res://scenes/menus/SkinShop.tscn"
 const GAME_SCENE := "res://scenes/gameplay/Game.tscn"
+const INFINITE_SCENE := "res://scenes/run/InfiniteRun.tscn"
 const INDEX_PATH := "res://data/levels/index.json"
 
 var state: State = State.PLAYING
@@ -26,6 +27,7 @@ var current_level_title: String:
 		match mode:
 			"endless": return Loc.t("ENDLESS_NAME")
 			"daily": return Loc.t("DAILY_NAME")
+			"infinite": return "INFINITE RUN"
 		var info := level_info(TrackStyles.current().id, level_index)
 		return level_title(info) if not info.is_empty() and current_level_path.ends_with(str(info["file"])) else ""
 ## Трасса → список уровней [{id, file, title}].
@@ -248,6 +250,24 @@ func play_endless(style: String) -> void:
 	_transition = false
 
 
+## INFINITE RUN: отдельный режим со своей сценой. Экран запуска, забег и итоги — внутри неё;
+## уровни и выбранный мир не меняются.
+func play_infinite() -> void:
+	if _transition:
+		return
+	_transition = true
+	mode = "infinite"
+	run_data = {}
+	attempts = 0
+	Engine.time_scale = 1.0
+	TrackStyles.set_current("classic")
+	var best := int(SaveManager.infinite()["best_m"])
+	await Loading.cover(TrackStyles.current(), "INFINITE RUN", Loc.t("ENDLESS_BEST", {"n": best}) if best > 0 else Loc.t("RUN_SUB"), false)
+	get_tree().paused = false
+	get_tree().change_scene_to_file(INFINITE_SCENE)
+	_transition = false
+
+
 ## Задание дня: одна трасса на день, цель и награда (RunModes.daily_info).
 func play_daily() -> void:
 	if _transition:
@@ -344,6 +364,8 @@ func go_to_menu() -> void:
 
 
 func start_level() -> void:
+	if mode == "infinite":
+		current_level_id = "infinite"
 	attempts += 1
 	_runs += 1
 	run_token = "%s|%d|%d|%d" % [current_level_id, int(Time.get_unix_time_from_system()), Time.get_ticks_usec(), _runs]

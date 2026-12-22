@@ -172,6 +172,54 @@ class DailyCard extends Button:
 		ci.draw_style_box(fr, r)
 
 
+## INFINITE RUN: отдельный режим. Кадр забега справа, название и рекорд слева.
+class RunCard extends Button:
+	const ART := preload("res://art/run/run_card.png")
+	var _t := 0.0
+
+	func _init() -> void:
+		flat = true
+		focus_mode = Control.FOCUS_NONE
+		clip_contents = true
+		custom_minimum_size = Vector2(640, 150)
+		for sname in ["normal", "hover", "pressed", "focus", "disabled"]:
+			add_theme_stylebox_override(sname, StyleBoxEmpty.new())
+		button_down.connect(func() -> void:
+			pivot_offset = size * 0.5
+			create_tween().tween_property(self, "scale", Vector2(0.96, 0.96), 0.08))
+		button_up.connect(func() -> void:
+			create_tween().tween_property(self, "scale", Vector2.ONE, 0.15).set_trans(Tween.TRANS_BACK))
+
+	func _process(delta: float) -> void:
+		_t += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var dark := Color("0b1436")
+		draw_rect(Rect2(Vector2.ZERO, size), dark)
+		var w := size.y * ART.get_width() / ART.get_height()
+		var x := Loc.mx(size.x, size.x - w, w)
+		draw_texture_rect(ART, Rect2(x, 0, w, size.y), false)
+		var clear := Color(dark, 0.0)   # кадр плавно уходит в фон под текстом
+		var rtl := Loc.is_rtl()
+		var a := x + w if rtl else x
+		var b := a + (-150.0 if rtl else 150.0)
+		draw_polygon(PackedVector2Array([Vector2(a, 0), Vector2(b, 0), Vector2(b, size.y), Vector2(a, size.y)]),
+				PackedColorArray([dark, clear, clear, dark]))
+		var tw := size.x - w + 30.0
+		var best := int(SaveManager.infinite()["best_m"])
+		Loc.card(self, size.x, preload("res://assets/fonts/RussoOne-Regular.ttf"), Vector2(24, 62), "INFINITE RUN", tw - 20.0, 40, Color.WHITE)
+		Loc.card(self, size.x, Magnetism.font(700), Vector2(24, 95), Loc.t("RUN_SUB"), tw - 20.0, 21, Color("a9dcff"))
+		var line := Loc.t("ENDLESS_BEST", {"n": best}) if best > 0 else Loc.t("RUN_START")
+		Loc.card(self, size.x, Magnetism.font(900), Vector2(24, 130), line, tw - 20.0, 24, Color("ffd34d"))
+		var k := 0.5 + 0.5 * sin(_t * 2.5)
+		var fr := StyleBoxFlat.new()
+		fr.draw_center = false
+		fr.set_border_width_all(3)
+		fr.border_color = Color("36d5ff").lerp(Color("ff3d7a"), k)
+		draw_style_box(fr, Rect2(Vector2.ZERO, size))
+
+
 func _ready() -> void:
 	BootTrace.mark("menu_ready")
 	GameManager.notify_web_ready()
@@ -258,6 +306,12 @@ func _ready() -> void:
 	target.anchor_right = 0.95
 	target.offset_top = 114
 	target.offset_bottom = 148
+	var run := RunCard.new()
+	run.name = "RunCard"
+	run.pressed.connect(func() -> void:
+		AudioManager.play("ui_tap")
+		GameManager.play_infinite())
+	box.add_child(run)
 	var sub := UIKit.label(Loc.upper(Loc.t("MENU_PICK_WORLD")), 24, 800, Color("a5bcd8"))
 	box.add_child(sub)
 	var scroll := ScrollContainer.new()
