@@ -57,7 +57,9 @@ func _ready() -> void:
 		if a.begins_with("--goal="):
 			_goal = float(a.trim_prefix("--goal="))
 		elif a.begins_with("--event-at="):
-			RunDirector.event_first = Vector2.ONE * float(a.trim_prefix("--event-at="))
+			RunDirector.event_at = float(a.trim_prefix("--event-at="))
+		elif a.begins_with("--event="):
+			RunDirector.event_only = int(a.trim_prefix("--event="))
 		elif a.begins_with("--run-world="):
 			_first_world = int(a.trim_prefix("--run-world="))
 	Loading.set_progress(0.15, Loc.t("LOAD_TRACK"))
@@ -118,8 +120,8 @@ func _load_sounds(id: String) -> void:
 
 # --- Состояния ----------------------------------------------------------------------------------------
 
-func _new_sim(seed_v: int, world: int) -> void:
-	sim = RunSim.new(seed_v, world)
+func _new_sim(seed_v: int, world: int, gen: int = RunDirector.GEN) -> void:
+	sim = RunSim.new(seed_v, world, gen)
 	sim.event.connect(_on_event)
 	_world = -1
 	_coin_run = 0
@@ -163,10 +165,12 @@ func start() -> void:
 	_record_shown = false
 	var world := runs % RunStage.KINDS.size() if _first_world < 0 else _first_world   # каждый забег начинается в новом мире
 	var seed_v := _seed()
+	var gen := RunDirector.GEN
 	if weekly:   # испытание недели: одна трасса на всех
 		seed_v = int(WeeklyRun.rules(_week)["seed"])
 		world = int(WeeklyRun.rules(_week)["world"])
-	_new_sim(seed_v, world)
+		gen = int(WeeklyRun.rules(_week)["gen"])
+	_new_sim(seed_v, world, gen)
 	Analytics.track("run_start", {"world": RunStage.KINDS[world], "weekly": weekly})
 	bot = RunBot.new(sim) if _auto else null
 	stage.reset(sim)
@@ -286,7 +290,12 @@ func _process(delta: float) -> void:
 		_qa_done()
 
 
-const EVENT_NAMES := ["NEON RUSH", "QUANTUM SHIFT", "COMIC EXPLOSION", "GOLDEN SPIRAL", "FACTORY OVERLOAD"]
+const EVENT_NAMES := ["NEON RUSH", "QUANTUM SHIFT", "COMIC EXPLOSION", "GOLDEN SPIRAL", "FACTORY OVERLOAD",
+	"POLAR RHYTHM", "MAGNETIC STORM", "ONCOMING TRAIN", "THE RIFT", "COMIC SMASH", "TREASURY",
+	"ECLIPSE", "LETTER PARADE", "CLOCKWORK", "BELT FAILURE"]
+const EVENT_SOUNDS := ["run_event_neon", "run_event_space", "run_event_toon", "run_event_deco", "run_event_plastic",
+	"run_event_neon", "ev_storm", "ev_overload", "ev_gravity", "run_event_toon", "ev_bonus",
+	"run_event_space", "run_event_toon", "ev_time", "run_event_plastic"]
 
 
 ## Редкие события и отметки каждых 500 метров: плашка, звук, волна света.
@@ -298,20 +307,40 @@ func _rare() -> void:
 		_event_i = -1
 	elif _event_i < 0:
 		_event_i = int(ev["kind"])
-		hud.banner(EVENT_NAMES[_event_i], "", Color(RunStage.EVENT_LIGHT[_event_i]["c"]), 1.9)
-		AudioManager.play("run_event_" + RunStage.KINDS[_event_i], -2.0)
+		hud.banner(EVENT_NAMES[_event_i], Loc.t("RUN_EV_%d" % _event_i) if _event_i > 4 else "", Color(RunStage.EVENT_LIGHT[_event_i]["c"]), 1.9)
+		AudioManager.play(EVENT_SOUNDS[_event_i], -2.0)
 		AudioManager.vibrate(30)
 		stage.pulse()
 		stage.zoom_punch(7.0)
+	elif _event_i == RunDirector.Ev.CLOCK and sim.time > _stamp_t:
+		_stamp_t = sim.time + 0.5
+		AudioManager.play("mech_tick", -12.0, 1.0)
 	elif _event_i == 4 and sim.time > _stamp_t:   # в цехе слышно, как бьют прессы
 		_stamp_t = sim.time + 0.66
 		AudioManager.play("run_stamp", -11.0, randf_range(0.9, 1.1))
+	_warn_ahead()
 	var mark := int(sim.distance() / RunStage.PULSE_STEP)
 	if mark > _mark:
 		_mark = mark
 		hud.punch()
 		stage.pulse()
 		AudioManager.play("run_check", -7.0)
+
+
+## Поезд и молния слышны за секунду с лишним, на любой полосе.
+func _warn_ahead() -> void:
+	for o in sim.director.obstacles:
+		var ds := float(o["s"]) - float(o.get("half", 0.0)) - sim.s
+		if ds > sim.speed * 1.3:
+			return
+		if ds < 0.0 or o.has("heard"):
+			continue
+		if o["kind"] == "bolt":
+			o["heard"] = true
+			AudioManager.play("warn_electric", -7.0)
+		elif o["kind"] == "train" and int(o.get("var", 0)) == 1:
+			o["heard"] = true
+			AudioManager.play("ev_overload", -7.0, 1.25)
 
 
 func _dying(delta: float) -> void:
@@ -450,6 +479,15 @@ func _on_event(kind: String, info: Dictionary) -> void:
 			Vfx.shock(at, th.pole_color(stage._pole()), 2.6, 0.4)
 			Vfx.burst(at, th.pole_color(stage._pole()).lightened(0.3), 16, 6.0, 0.35, 0.09)
 			stage.zoom_punch(3.0)
+		"push":
+			AudioManager.play("run_bump", -7.0, 1.3)
+			AudioManager.vibrate(12)
+			var o: Dictionary = info["o"]
+			stage.shatter(float(o["s"]), float(o["x"]), 0.3, Vector3(1.0, 0.7, 1.2), [th.pole_color(stage._pole()), Color.WHITE], 18, 8.0, 0.3)
+			Vfx.shock(at, th.pole_color(stage._pole()), 2.4, 0.4)
+		"plate":
+			AudioManager.play("magnet", -6.0)
+			Vfx.burst(at, th.pole_color(stage._pole()), 14, 4.0, 0.4, 0.08)
 		"rail":
 			AudioManager.play("attract", -6.0)
 			Vfx.burst(at, th.pole_color(stage._pole()), 12, 4.0, 0.4, 0.08)
@@ -477,7 +515,9 @@ func _on_event(kind: String, info: Dictionary) -> void:
 			AudioManager.play("run_stage", -4.0)
 			stage.zoom_punch(4.0)
 		"smash":
-			AudioManager.play("explosion", -6.0, 1.15)
+			AudioManager.play("explosion", -6.0, 1.15 + 0.04 * mini(int(info.get("chain", 1)), 10))
+			if int(info.get("chain", 1)) > 1 and _event_i == RunDirector.Ev.SMASH:
+				hud.toast(Loc.num("×%d" % mini(int(info["chain"]), 10)), "", Color("ffd23d"), 0.4)
 			AudioManager.vibrate(12)
 			stage.shake = maxf(stage.shake, 0.4)
 			stage.kick(Vector3(0, -2.0, 0.8))
@@ -526,7 +566,7 @@ func _break(it: Dictionary, kind: String) -> void:
 
 ## Препятствие разлетается на куски своих цветов.
 func _wreck(o: Dictionary, count: int) -> void:
-	if o.is_empty() or o["kind"] == "gate":
+	if o.is_empty() or o["kind"] in ["gate", "shield"]:
 		return
 	var c: Array = RunProps.HAZARD[RunStage.KINDS[int(o["world"])]]
 	stage.shatter(float(o["s"]), sim.ob_x(o), 0.2, Vector3(float(o.get("w", 0.8)), 0.4, 1.2), [c[0], c[1], c[2], c[1]], count, 7.5, 0.42)
@@ -595,7 +635,7 @@ func _tips() -> void:
 	if _tip == "wait":
 		for o in sim.director.obstacles:
 			var ds := float(o["s"]) - sim.s
-			if o["kind"] == "gate" and ds > 0.0 and ds < sim.speed * 2.6 and int(o["pole"]) != sim.pole:
+			if o["kind"] in ["gate", "shield", "mplate", "pcrate"] and ds > 0.0 and ds < sim.speed * 2.6 and int(o["pole"]) == 1 - sim.pole:
 				_tip = "tap"
 				hud.tip(Loc.t("RUN_TIP_TAP"))
 				return

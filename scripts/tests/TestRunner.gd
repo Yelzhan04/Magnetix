@@ -50,6 +50,7 @@ func _ready() -> void:
 	await _run("уровни: покрыты все препятствия, события и бонусы", _test_coverage)
 	await _run("миры: у каждого свои механики и своё событие", _test_worlds)
 	await _run("механики миров: предсказание опасности и модель бота", _test_mechanics)
+	await _run("механики этапа 3: предупреждение, полюс, тексты", _test_new_mechanics)
 	await _run("прогресс: открытие уровней", _test_unlock)
 	await _run("бесконечный забег: блоки, достройка и уборка, награда", _test_endless)
 	await _run("задание дня: одно на день, трасса, награда один раз", _test_daily)
@@ -339,6 +340,11 @@ func _test_coverage(e: Array[String]) -> void:
 		for info in GameManager.levels_of(sid):
 			var path: String = "res://data/levels/" + str(info["file"])
 			var r: Dictionary = await _build(path)
+			if int(str(info["file"]).get_basename().right(2)) > 5:   # уровни 6–12: ни один кусок не повторяется
+				var ids := {}
+				for b in r["data"]["blocks"]:
+					_check(e, not ids.has(b["block"]), "%s: кусок %s повторяется" % [info["file"], b["block"]])
+					ids[b["block"]] = true
 			for k in r["census"]:
 				census[k] = int(census.get(k, 0)) + int(r["census"][k])
 			for ev in r["events"]:
@@ -349,7 +355,8 @@ func _test_coverage(e: Array[String]) -> void:
 					powerups[str(bonus)] = true
 	for k in ["laser", "electric", "crusher", "blades", "trap", "platform", "spike_wall", "crumble", "gate", "tunnel", "spikes",
 			"panel", "mine", "turret", "gravity", "portal", "box", "tnt", "bounce", "pgate",
-			"pendulum", "mgate", "gear", "timezone", "conveyor", "cargo", "crane", "dwall"]:
+			"pendulum", "mgate", "gear", "timezone", "conveyor", "cargo", "crane", "dwall",
+			"plaser", "letter", "scales", "sorter", "drone", "echo", "heat", "bumper", "hand", "ladle"]:
 		_check(e, census.has(k), "ни в одном уровне нет препятствия %s" % k)
 	for k in EventManager.TYPES:
 		_check(e, events.has(k), "ни в одном уровне нет события %s" % k)
@@ -380,6 +387,29 @@ func _test_worlds(e: Array[String]) -> void:
 		_check(e, events.has(w.world_event), "мир %s: в уровнях нет его события %s" % [sid, w.world_event])
 	var pop := WorldConfig.for_style("popart")
 	_check(e, pop.comic_words and int(pop.combo_tiers[0][1]) == 10, "поп-арт: нет комикс-слов или комбо x10")
+
+
+## Новые механики этапа 3: свой полюс спасает, предупреждение не короче 0,8 с, название и совет на месте.
+func _test_new_mechanics(e: Array[String]) -> void:
+	for k in ["plaser", "letter", "scales", "sorter", "drone", "echo", "heat", "bumper", "hand", "ladle"]:
+		_check(e, MechanicIntro.KINDS.has(k) and Loc.has("MECH_" + k) and Loc.has("HINT_" + k) and Loc.has("REASON_" + k), "нет текстов или обучения для %s" % k)
+	_check(e, PolarLaser.WARN >= 0.5 and HunterDrone.AIM >= 0.8 and EchoMine.FUSE >= 0.4, "предупреждение слишком короткое")
+	var pl := PolarLaser.new()
+	pl.configure({"pole": "blue", "cycle": 2.0})
+	_check(e, pl.pole_at(0.1) != pl.pole_at(2.1) and pl.pole_at(0.1) == pl.pole_at(4.1), "полярный луч не меняет цвет по кругу")
+	pl.free()
+	var lt := FallingLetter.new()
+	lt.configure({"warn": 0.1})
+	_check(e, lt.warn_t >= 0.9, "буква падает без предупреждения")
+	lt.free()
+	var ld := MetalLadle.new()
+	ld.configure({"warn": 0.1})
+	_check(e, ld.warn_t >= 0.9, "ковш льёт без предупреждения")
+	ld.free()
+	var sc := Scales.new()
+	sc.configure({"left": "blue"})
+	_check(e, sc._is_left(Magnetism.Pole.BLUE) != sc._is_left(Magnetism.Pole.RED), "обе чаши весов на одной стороне")
+	sc.free()
 
 
 ## Механики: предсказание опасности совпадает с фактом, модель бота видит порталы/зоны/ворота.

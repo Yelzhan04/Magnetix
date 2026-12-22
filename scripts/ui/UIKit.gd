@@ -788,6 +788,7 @@ class DragScroll extends Node:
 	var moved := false
 	var _down := false
 	var _start := Vector2.ZERO
+	var _side := false       # полоса вкладок: прокрутка вбок
 	var _start_scroll := 0.0
 	var _vel := 0.0
 	var _pos := 0.0
@@ -796,7 +797,23 @@ class DragScroll extends Node:
 
 	func _init(sc: ScrollContainer) -> void:
 		scroll = sc
+		_side = sc.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED
 		sc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _at() -> float:
+		return float(scroll.scroll_horizontal if _side else scroll.scroll_vertical)
+
+	func _go(v: float) -> void:
+		if _side:
+			scroll.scroll_horizontal = int(v)
+		else:
+			scroll.scroll_vertical = int(v)
+
+	func _along(p: Vector2) -> float:
+		return p.x if _side else p.y
+
+	func held() -> bool:
+		return _down or absf(_vel) >= 8.0
 
 	func _is_press(e: InputEvent) -> bool:
 		return e is InputEventScreenTouch or (e is InputEventMouseButton and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT \
@@ -808,8 +825,8 @@ class DragScroll extends Node:
 		if e is InputEventMouseButton and e.pressed and (e as InputEventMouseButton).button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			if scroll.get_global_rect().has_point(e.position):
 				_vel = 0.0
-				_pos = clampf(scroll.scroll_vertical + (-90.0 if (e as InputEventMouseButton).button_index == MOUSE_BUTTON_WHEEL_UP else 90.0), 0.0, _max())
-				scroll.scroll_vertical = int(_pos)
+				_pos = clampf(_at() + (-90.0 if (e as InputEventMouseButton).button_index == MOUSE_BUTTON_WHEEL_UP else 90.0), 0.0, _max())
+				_go(_pos)
 			return
 		if _is_press(e):
 			if e.pressed:
@@ -817,10 +834,10 @@ class DragScroll extends Node:
 					_down = true
 					moved = false
 					_start = e.position
-					_start_scroll = scroll.scroll_vertical
+					_start_scroll = _at()
 					_pos = _start_scroll
 					_vel = 0.0
-					_last_y = e.position.y
+					_last_y = _along(e.position)
 					_last_t = Time.get_ticks_usec()
 			elif _down:
 				_down = false
@@ -830,31 +847,31 @@ class DragScroll extends Node:
 		var drag := e is InputEventScreenDrag or (e is InputEventMouseMotion and e.device != InputEvent.DEVICE_ID_EMULATION \
 				and ((e as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT) != 0)
 		if _down and drag:
-			var dy: float = e.position.y - _start.y
+			var dy: float = _along(e.position) - _along(_start)
 			if not moved and absf(dy) > THRESHOLD:
 				moved = true
 			if moved:
 				var now := Time.get_ticks_usec()
 				var dt := maxf(0.001, (now - _last_t) / 1000000.0)
-				_vel = lerpf(_vel, -(e.position.y - _last_y) / dt, 0.4)
-				_last_y = e.position.y
+				_vel = lerpf(_vel, -(_along(e.position) - _last_y) / dt, 0.4)
+				_last_y = _along(e.position)
 				_last_t = now
 				_pos = clampf(_start_scroll - dy, 0.0, _max())
-				scroll.scroll_vertical = int(_pos)
+				_go(_pos)
 				get_viewport().set_input_as_handled()
 
 	func _process(delta: float) -> void:
 		if _down or absf(_vel) < 8.0:
 			return
 		_pos = clampf(_pos + _vel * delta, 0.0, _max())
-		scroll.scroll_vertical = int(_pos)
+		_go(_pos)
 		_vel *= pow(0.04, delta)
 		if _pos <= 0.0 or _pos >= _max():
 			_vel = 0.0
 
 	func _max() -> float:
 		var c := scroll.get_child(0) as Control if scroll.get_child_count() > 0 else null
-		return maxf(0.0, (c.size.y if c else 0.0) - scroll.size.y)
+		return maxf(0.0, (_along(c.size) if c else 0.0) - _along(scroll.size))
 
 
 ## Подключить прокрутку пальцем к списку. Возвращает её (для проверки moved в обработчиках).

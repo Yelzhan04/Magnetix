@@ -11,7 +11,7 @@
    0,
    -1
   ],
-  "speed": 380,
+  "speed": 385,
   "starting_polarity": "N"
  },
  "blocks": [
@@ -19,11 +19,15 @@
    "block": "start_runway"
   },
   {
-   "block": "press_conveyor"
+   "block": "press_conveyor",
+   "mirror": true
   },
   {
-   "block": "cargo_rain",
-   "mirror": true
+   "block": "sorter_line",
+   "swap": true
+  },
+  {
+   "block": "cargo_rain"
   },
   {
    "block": "event_zone",
@@ -42,11 +46,15 @@
    }
   },
   {
-   "block": "crane_wall"
+   "block": "ladle_heat",
+   "mirror": true
   },
   {
-   "block": "press_line",
+   "block": "crane_wall",
    "mirror": true
+  },
+  {
+   "block": "spike_wall_squeeze"
   },
   {
    "block": "orb_gate",

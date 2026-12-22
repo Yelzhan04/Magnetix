@@ -11,7 +11,7 @@
    0,
    -1
   ],
-  "speed": 365,
+  "speed": 372,
   "starting_polarity": "N"
  },
  "blocks": [
@@ -20,6 +20,9 @@
   },
   {
    "block": "cargo_rain"
+  },
+  {
+   "block": "sorter_press"
   },
   {
    "block": "safe_zone",
@@ -31,8 +34,17 @@
    "block": "cargo_drop"
   },
   {
-   "block": "cargo_rain",
+   "block": "heat_run"
+  },
+  {
+   "block": "magnet_island",
    "mirror": true
+  },
+  {
+   "block": "gravity_tunnel"
+  },
+  {
+   "block": "secret_route"
   },
   {
    "block": "orb_gate",

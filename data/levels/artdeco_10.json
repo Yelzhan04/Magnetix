@@ -11,7 +11,7 @@
    0,
    -1
   ],
-  "speed": 380,
+  "speed": 385,
   "starting_polarity": "N"
  },
  "blocks": [
@@ -22,7 +22,12 @@
    "block": "gear_clock"
   },
   {
-   "block": "pendulum_duo"
+   "block": "clock_tower",
+   "swap": true
+  },
+  {
+   "block": "pendulum_duo",
+   "mirror": true
   },
   {
    "block": "event_zone",
@@ -41,10 +46,15 @@
    }
   },
   {
-   "block": "time_chamber"
+   "block": "scales_pendulum",
+   "mirror": true
   },
   {
-   "block": "rhythm_pendulum"
+   "block": "electric_fence"
+  },
+  {
+   "block": "rhythm_pendulum",
+   "mirror": true
   },
   {
    "block": "orb_gate",

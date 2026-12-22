@@ -17,7 +17,8 @@ const HAZARD := {
 
 ## Детали, которые не бьют: ворота миров, рельсы, щиты. Им цвет опасности не положен.
 const SAFE := {"space": ["2a1458", "aa80ff", "dff8ff"], "toon": ["ff3d5a", "160f2c", "ffd128"]}
-const SAFE_PARTS := ["arch", "portal", "gate", "rail", "gift", "pad", "ferry"]
+const SAFE_PARTS := ["arch", "portal", "gate", "rail", "gift", "pad", "ferry", "shield0", "shield1", "mplate", "belt"]
+const POLE_C := ["12b8ff", "ff1f45"]      # N и S: те же цвета, что у ворот и рельсов
 ## Дальний план и украшения событий: шейдер приглушает их, как дома (shaders/calm.gdshaderinc).
 const SCENERY := ["giant", "board", "set_", "bridge", "car"]
 
@@ -130,7 +131,61 @@ static func make(kind: String, ob: String, variant: int) -> Node3D:
 			_part(root, kind, "ferry")
 		"pad":
 			_part(root, kind, "pad")
+		"shield":     # 0 — N, 1 — S, 2 — глухой
+			_part(root, kind, "shield%d" % variant)
+			if variant < 2:
+				var veil := _part(root, kind, "shield_veil%d" % variant, "Veil")
+				veil.material_override = glass()
+				veil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				_letter(root, variant, Vector3(0, -0.16, 1.15), 0.017)
+		"mplate":
+			_part(root, kind, "mplate%d" % variant).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_letter(root, variant, Vector3(0, 0, 0.05), 0.014, true)
+		"pcrate":
+			_part(root, kind, "pcrate%d" % variant)
+			_letter(root, variant, Vector3(0, -0.62, 0.72), 0.0155)
+		"bolt":
+			_part(root, kind, "bolt_mark").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_part(root, kind, "bolt", "Strike").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		"train":      # 0 — вагон, 1 — локомотив у начала занятой полосы
+			_part(root, kind, "train_bed").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_part(root, kind, "train_car", "Car")
+			if variant == 1:
+				_part(root, kind, "train_sign", "Sign").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		"belt":
+			_part(root, kind, "belt%d" % variant).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return root
+
+
+static var _letters := {}
+
+
+## Буква полюса. Сетка одна на все миры; flat — лежит на дороге.
+static func _letter(root: Node3D, pole: int, at: Vector3, px: float, flat: bool = false) -> void:
+	var key := "%d_%.4f" % [pole, px]
+	if not _letters.has(key):
+		var tm := TextMesh.new()
+		tm.text = "N" if pole == 0 else "S"
+		tm.font = Theme3D._letter_font()
+		tm.font_size = 96
+		tm.pixel_size = px
+		tm.depth = 0.05
+		tm.curve_step = 1.0
+		_letters[key] = tm
+	if not _letters.has("mat"):
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = Color.WHITE
+		_letters["mat"] = m
+	var l := MeshInstance3D.new()
+	l.name = "Letter"
+	l.mesh = _letters[key]
+	l.material_override = _letters["mat"]
+	l.position = at
+	l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if not flat:
+		l.rotation.x = PI * 0.5
+	root.add_child(l)
 
 
 const SWING_Z := 5.0      # высота оси маятника
@@ -554,6 +609,139 @@ func _rail0() -> void:
 
 func _rail1() -> void:
 	_rail("ff1f45")
+
+
+# --- Полярные препятствия и события версии 2 -------------------------------------------------
+
+func _shield(c: String) -> void:
+	for a in [-0.84, 0.84]:
+		box(Vector3(a, 0, 0.98), Vector3(0.14, 0.26, 1.96), c, 1.0)
+	box(Vector3(0, 0, 1.98), Vector3(1.82, 0.26, 0.14), c, 1.0)
+	box(Vector3(0, 0, 0.05), Vector3(1.82, 0.34, 0.1), c, 0.8)
+
+
+func _shield0() -> void:
+	_shield(POLE_C[0])
+
+
+func _shield1() -> void:
+	_shield(POLE_C[1])
+
+
+## Глухой щит: цвета опасности, без буквы.
+func _shield2() -> void:
+	slab(Vector3(0, 0, 1.0), Vector3(1.6, 0.4, 1.9))
+
+
+func _shield_veil0() -> void:
+	box(Vector3(0, 0, 1.0), Vector3(1.6, 0.05, 1.86), POLE_C[0], 0.3)
+
+
+func _shield_veil1() -> void:
+	box(Vector3(0, 0, 1.0), Vector3(1.6, 0.05, 1.86), POLE_C[1], 0.3)
+
+
+## Плита магнитного моста: единичная длина и половина ширины 3, сцена растягивает.
+func _mplate(c: String) -> void:
+	box(Vector3(0, 0, -0.12), Vector3(6.0, 0.94, 0.2), Color(c).darkened(0.55).to_html(false), 0.25)
+	for a in [-1.0, 1.0]:
+		box(Vector3(a * 2.86, 0, -0.02), Vector3(0.22, 0.94, 0.12), c, 1.2)
+		box(Vector3(0, a * 0.44, -0.02), Vector3(5.8, 0.05, 0.1), c, 1.0)
+
+
+func _mplate0() -> void:
+	_mplate(POLE_C[0])
+
+
+func _mplate1() -> void:
+	_mplate(POLE_C[1])
+
+
+func _pcrate(c: String) -> void:
+	box(Vector3(0, 0, 0.72), Vector3(1.42, 1.1, 1.36), Color(c).darkened(0.25).to_html(false), 0.25)
+	for a in [-1.0, 1.0]:
+		for q in [-1.0, 1.0]:
+			box(Vector3(a * 0.68, q * 0.52, 0.72), Vector3(0.16, 0.16, 1.44), body if k != "toon" else INK)
+		box(Vector3(0, -0.54, 0.72 + a * 0.66), Vector3(1.5, 0.14, 0.14), body if k != "toon" else INK)
+	# магнитная подушка: ящик едет навстречу
+	box(Vector3(0, 0, 0.03), Vector3(1.3, 1.0, 0.05), c, 1.2)
+
+
+func _pcrate0() -> void:
+	_pcrate(POLE_C[0])
+
+
+func _pcrate1() -> void:
+	_pcrate(POLE_C[1])
+
+
+## Метка на полосе, куда бьёт молния: рамка и штрихи цвета опасности.
+func _bolt_mark() -> void:
+	var c := "ff8a1a"
+	for a in [-1.0, 1.0]:
+		box(Vector3(a * 0.82, 0, 0.03), Vector3(0.1, 3.2, 0.04), c, 1.2)
+		box(Vector3(0, a * 1.56, 0.03), Vector3(1.7, 0.1, 0.04), c, 1.2)
+	for i in 4:
+		beam(Vector3(-0.6, -1.2 + i * 0.75, 0.03), Vector3(0.6, -0.85 + i * 0.75, 0.03), 0.14, c, 0.7)
+
+
+## Сама молния: ломаный столб от неба до дороги.
+func _bolt() -> void:
+	motion = FLASH
+	var p := Vector3(0.3, 0, 9.0)
+	for i in 6:
+		var q := Vector3([-0.5, 0.45, -0.3, 0.5, -0.35, 0.0][i], 0.1 * (i % 2), 7.4 - i * 1.48)
+		beam(p, q, 0.3 - 0.02 * i, "fff3c4", 1.6)
+		p = q
+	for i in 6:
+		var a := TAU * i / 6.0
+		beam(Vector3(0, 0, 0.1), Vector3(cos(a) * 0.8, sin(a) * 1.2, 0.12), 0.1, "ffd45a", 1.4)
+	motion = STATIC
+
+
+func _train_bed() -> void:
+	for a in [-0.55, 0.55]:
+		box(Vector3(a, 0, 0.03), Vector3(0.1, 9.0, 0.06), "ff8a1a", 0.8)
+	for i in 6:
+		box(Vector3(0, -3.75 + i * 1.5, 0.015), Vector3(1.5, 0.24, 0.03), DARK)
+
+
+## Вагон длиной 8.6: сцена гонит его по полосе навстречу шару.
+func _train_car() -> void:
+	box(Vector3(0, 0, 1.0), Vector3(1.55, 8.4, 1.5), body if k != "toon" else "ffb800")
+	box(Vector3(0, 0, 1.8), Vector3(1.3, 8.0, 0.14), edge, 0.5)
+	box(Vector3(0, 0, 0.2), Vector3(1.3, 8.2, 0.26), DARK)
+	for a in [-1.0, 1.0]:
+		box(Vector3(a * 0.79, 0, 1.22), Vector3(0.04, 7.6, 0.4), "ffe9b0", 0.9)
+		box(Vector3(a * 0.79, 0, 0.62), Vector3(0.05, 8.2, 0.12), edge, 0.9)
+		box(Vector3(a * 0.45, -4.24, 0.7), Vector3(0.36, 0.08, 0.26), "fff6d0", 1.6)
+	box(Vector3(0, -4.24, 1.32), Vector3(1.2, 0.06, 0.42), "2a3350", 0.2)
+
+
+## Светофор у начала занятой полосы и полоса света перед ним.
+func _train_sign() -> void:
+	motion = FLASH
+	box(Vector3(0, -4.7, 0.03), Vector3(1.7, 0.3, 0.05), "ff5a1a", 1.4)
+	for i in 4:
+		beam(Vector3(-0.6, -9.5 + i * 1.2, 0.04), Vector3(0, -9.0 + i * 1.2, 0.04), 0.16, "ff8a1a", 1.2)
+		beam(Vector3(0.6, -9.5 + i * 1.2, 0.04), Vector3(0, -9.0 + i * 1.2, 0.04), 0.16, "ff8a1a", 1.2)
+	motion = STATIC
+
+
+func _belt(c: String, dir: float) -> void:
+	for i in 3:
+		var y := (i - 1) * 1.3
+		for a in [-1.0, 1.0]:
+			beam(Vector3(a * 0.55, y - 0.35 * dir, 0.03), Vector3(0, y + 0.35 * dir, 0.03), 0.2, c, 0.9)
+
+
+## Лента вперёд — мятная, назад — серая: обе безопасны, меняется только скорость.
+func _belt0() -> void:
+	_belt("3dffb0", 1.0)
+
+
+func _belt1() -> void:
+	_belt("c9d2e6", -1.0)
 
 
 ## Подарок: награда сверху.

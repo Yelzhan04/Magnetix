@@ -11,7 +11,7 @@
    0,
    -1
   ],
-  "speed": 395,
+  "speed": 400,
   "starting_polarity": "N"
  },
  "blocks": [
@@ -28,11 +28,15 @@
    }
   },
   {
-   "block": "gravity_mixed"
+   "block": "gravity_mixed",
+   "mirror": true
   },
   {
-   "block": "invert_field",
-   "mirror": true
+   "block": "beam_drift",
+   "swap": true
+  },
+  {
+   "block": "portal_maze"
   },
   {
    "block": "event_zone",
@@ -46,6 +50,12 @@
   },
   {
    "block": "blade_orbit"
+  },
+  {
+   "block": "polar_patrol"
+  },
+  {
+   "block": "laser_sweeper"
   },
   {
    "block": "orb_gate",

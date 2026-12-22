@@ -11,7 +11,7 @@
    0,
    -1
   ],
-  "speed": 375,
+  "speed": 380,
   "starting_polarity": "N"
  },
  "blocks": [
@@ -20,6 +20,10 @@
   },
   {
    "block": "blade_orbit"
+  },
+  {
+   "block": "beam_drift",
+   "mirror": true
   },
   {
    "block": "safe_zone",
@@ -31,12 +35,19 @@
    "block": "gravity_flip"
   },
   {
-   "block": "blade_orbit",
+   "block": "portal_skip",
    "mirror": true
   },
   {
-   "block": "portal_skip",
+   "block": "trap_spikes"
+  },
+  {
+   "block": "polar_patrol",
    "mirror": true
+  },
+  {
+   "block": "gravity_slalom",
+   "swap": true
   },
   {
    "block": "orb_gate"

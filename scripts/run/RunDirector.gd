@@ -40,15 +40,34 @@ const EVENT_PLANS := [
 	["rush", "rush_bend", "rush"], ["hop", "isle", "hop", "isle", "hop", "isle"], ["boom", "boom_bend", "boom"],
 	["spiral", "coil"], ["press", "press_bend", "press"],
 ]
+## Версия генератора. 1 — как раньше: на ней доигрываются недели, начатые до обновления (WeeklyRun).
+## 2 — полярные заслоны, магнитные мосты, ящики N/S и двенадцать новых событий.
+const GEN := 2
+## События версии 2 (номера 0–4 — старые): свои у каждого мира, подряд не повторяются.
+enum Ev { RHYTHM = 5, STORM, TRAIN, RIFT, SMASH, TREASURE, ECLIPSE, PARADE, CLOCK, BELT }
+const WORLD_EVENTS := [[0, Ev.RHYTHM, Ev.STORM, Ev.TRAIN], [1, Ev.RIFT, Ev.ECLIPSE], [2, Ev.SMASH, Ev.PARADE],
+	[3, Ev.TREASURE, Ev.CLOCK], [4, Ev.TRAIN, Ev.BELT]]
+const EVENT_FIRST2 := Vector2(350.0, 500.0)
+const EVENT_PAUSE2 := Vector2(50.0, 75.0)
+const LOUD := ["jump", "twist", "bridge", "fork", "spiral"]
+const EVENT_GAP := 50.0        # м до и после события без прыжков, развилок и витков
+const RHYTHM_STEP := 1.6       # с между воротами «Полярного ритма»
+const TREASURE_COINS := 60
+const HASTE := 1.18            # «Ход часов» и «Сбой конвейера»: насколько шар бывает быстрее обычного
+const CRATE_RUN := 8.0         # сколько метров ящик N/S успевает проехать навстречу
 ## Первое событие и пауза между событиями. Паузу считаем в секундах: на скорости метры летят быстрее.
 static var event_first := Vector2(650.0, 950.0)
+static var event_at := -1.0    # QA: место первого события (--event-at)
+static var event_only := -1    # QA: какое событие ставить (--event=N)
 const EVENT_PAUSE := Vector2(75.0, 125.0)
 ## Одиночные препятствия (1 полоса) и парные (2 соседние): [вид, с какого этапа, вес].
 const SINGLES := [["block", 0, 4.0], ["riser", 1, 1.6], ["spinner", 1, 1.5], ["press", 2, 1.4], ["hole", 1, 1.2]]
 const PAIRS := [["wide", 0, 2.0], ["mover", 1, 2.6], ["laser", 2, 2.0], ["ferry", 2, 1.0], ["gap2", 2, 0.8]]
 ## Половина длины вдоль трассы и ширины поперёк. Ширина парных — с соседней полосой.
 const SIZE := {"block": Vector2(0.75, 0.6), "riser": Vector2(0.75, 0.6), "spinner": Vector2(0.8, 0.45), "press": Vector2(0.75, 0.7),
-	"wide": Vector2(1.7, 0.45), "mover": Vector2(0.75, 0.7), "laser": Vector2(1.75, 0.18), "ferry": Vector2(0.95, 0.0), "gate": Vector2(9.0, 0.1), "rail": Vector2(0.8, 0.0)}
+	"wide": Vector2(1.7, 0.45), "mover": Vector2(0.75, 0.7), "laser": Vector2(1.75, 0.18), "ferry": Vector2(0.95, 0.0), "gate": Vector2(9.0, 0.1), "rail": Vector2(0.8, 0.0),
+	"shield": Vector2(0.8, 0.1), "mplate": Vector2(9.0, 0.0), "pcrate": Vector2(0.75, 0.55), "bolt": Vector2(0.8, 1.6),
+	"train": Vector2(0.85, 4.5), "belt": Vector2(0.8, 0.0)}
 const LANE_ARM := RunPath.LANE + 0.35   # полуширина рукава развилки
 const BONUSES := [["shield", 2.4], ["magnet", 2.4], ["speed", 1.8], ["phase", 1.4], ["double", 1.6], ["gift", 1.2]]
 
@@ -86,6 +105,12 @@ var _guide := 1                 # по этой полосе ведут моне
 var _coin_s := 0.0
 var _plan: Array = []           # оставшиеся сегменты идущего события
 var _event := -1                # номер идущего события
+var _gen := GEN
+var _last_event := -1
+var _loud_s := -INF             # где кончился последний прыжок, развилка или виток
+var _quiet_to := -INF           # до этого места после события их не ставим
+var _haste := 1.0
+var _train_lane := 0
 var _event_s := 0.0
 var _crate_s := 0.0
 var _figure := ""               # рисунок из нескольких рядов: слалом, лесенка, коридор
@@ -93,8 +118,9 @@ var _figure_left := 0
 var _figure_dir := 1
 
 
-func _init(p: RunPath, seed_value: int, start_world: int = 0) -> void:
+func _init(p: RunPath, seed_value: int, start_world: int = 0, gen: int = GEN) -> void:
 	path = p
+	_gen = gen
 	rng.seed = seed_value
 	world = start_world
 	_seen = [start_world]
@@ -103,7 +129,10 @@ func _init(p: RunPath, seed_value: int, start_world: int = 0) -> void:
 	_orb_s = 60.0
 	_gate_s = 160.0
 	_crate_s = 75.0
-	_event_s = rng.randf_range(event_first.x, event_first.y)
+	var first := EVENT_FIRST2 if gen >= 2 else event_first
+	_event_s = rng.randf_range(first.x, first.y)
+	if event_at >= 0.0:
+		_event_s = event_at
 	_add({"kind": "start", "len": 46.0, "n": 3})
 	_alive = [0, 1, 2]
 	_row_end = 34.0
@@ -159,6 +188,8 @@ func _add(sec: Dictionary) -> Dictionary:
 		sec["wa"] = world
 	path.append(sec)
 	_last = str(sec["kind"])
+	if _last in LOUD:
+		_loud_s = path.length()
 	if keep_log:
 		log_sections.append(sec)
 	if _last in ["rush", "rush_bend", "spiral", "coil", "press", "press_bend"]:
@@ -216,19 +247,25 @@ func _next_section(ball_s: float) -> void:
 		if _plan.is_empty():
 			_end_event()
 		return
-	if s > _event_s and s - _world_from > 50.0 and not _last in ["jump", "twist", "bridge", "fork"]:
-		_event = world
-		_plan = (EVENT_PLANS[world] as Array).duplicate()
+	var clear := not _last in ["jump", "twist", "bridge", "fork"] if _gen < 2 else s - _loud_s > EVENT_GAP
+	if s > _event_s and s - _world_from > 50.0 and clear:
+		_event = world if _gen < 2 else _pick_event()
+		_plan = (EVENT_PLANS[world] as Array).duplicate() if _event < 5 else ["ev", "ev_bend", "ev"]
+		if _event in [Ev.SMASH, Ev.TREASURE, Ev.ECLIPSE]:
+			_plan.pop_back()      # эти короче
+		_haste = HASTE if _event in [Ev.CLOCK, Ev.BELT] else 1.0
 		_world_len += v * 15.0      # событие не отнимает время у самого мира
 		_figure = ""
-		events.append({"kind": world, "a": s, "b": INF})
+		events.append({"kind": _event, "world": world, "a": s, "b": INF})
 		return
-	if s - _world_from > _world_len:
+	if s - _world_from > _world_len and s >= _quiet_to:
 		_world_fork(v)
 		return
 	var skip: Array = [_last]
 	if _last in ["jump", "twist", "bridge", "fork", "spiral"]:
 		skip = ["jump", "twist", "bridge", "fork", "spiral"]
+	if s < _quiet_to:
+		skip = LOUD + [_last]
 	var kind := _pick(SECTIONS, k, skip)
 	var n := 3
 	match kind:
@@ -335,6 +372,16 @@ func _event_section(kind: String, v: float) -> void:
 			_jump(v)
 		"isle":
 			_fill(_add({"kind": kind, "len": v * 2.2, "n": 3}))
+		"ev", "ev_bend":
+			var a := rng.randf_range(0.2, 0.36)
+			var sec := {"kind": kind, "len": v * 4.6, "n": 3}
+			if kind == "ev":
+				sec["turn"] = a * _side(a)
+			else:
+				sec["len"] = maxf(80.0, v * 5.0)
+				sec["bend"] = a * (1.0 if rng.randf() < 0.5 else -1.0)
+				sec["bends"] = 2.0
+			_event_fill(_add(sec))
 		"spiral":
 			_spiral(v)
 		"coil":
@@ -343,8 +390,311 @@ func _event_section(kind: String, v: float) -> void:
 
 func _end_event() -> void:
 	events[-1]["b"] = path.length()
+	_last_event = _event
 	_event = -1
-	_event_s = path.length() + speed(path.length()) * rng.randf_range(EVENT_PAUSE.x, EVENT_PAUSE.y)
+	_haste = 1.0
+	var pause := EVENT_PAUSE2 if _gen >= 2 else EVENT_PAUSE
+	_event_s = path.length() + speed(path.length()) * rng.randf_range(pause.x, pause.y)
+	if _gen >= 2:
+		_quiet_to = path.length() + EVENT_GAP
+
+
+# --- События версии 2 -----------------------------------------------------------------------
+
+func _pick_event() -> int:
+	if event_only >= 0:
+		return event_only
+	var list: Array = (WORLD_EVENTS[world] as Array).filter(func(e: int) -> bool: return e != _last_event)
+	return list[rng.randi() % list.size()]
+
+
+func _event_fill(sec: Dictionary) -> void:
+	match _event:
+		Ev.RHYTHM:
+			_beat(sec, _gate_row, RHYTHM_STEP)
+		Ev.PARADE:
+			_beat(sec, _shields, 1.5)
+		Ev.RIFT:
+			_rift(sec)
+		Ev.TRAIN:
+			_train(sec)
+		Ev.SMASH:
+			_smash(sec)
+		Ev.TREASURE:
+			_treasure(sec)
+		_:
+			if _event == Ev.BELT:
+				_belts(sec)
+			_fill(sec)
+
+
+## Одинаковые ряды в ровном ритме: ворота или щиты каждые step секунд.
+func _beat(sec: Dictionary, row: Callable, step: float) -> void:
+	var s0 := float(sec["s0"])
+	var end := s0 + float(sec["len"])
+	var n := int(sec["n"])
+	var v := speed(s0)
+	if _alive.size() != n or path.lane_count(s0) != n:
+		_set_lanes(n, s0)
+	var s := maxf(_row_end + v * step, s0 + 1.0)
+	while s < end - 1.0:
+		row.call(s, n, (s - _row_end) / v)
+		s += v * step
+	_coins_to(minf(end - 1.0, _row_end + v * 0.5), _guide)
+
+
+func _gate_row(s: float, n: int, _dt: float) -> bool:
+	_coins_to(s - 1.2, _guide)
+	_pole = 1 - _pole
+	var o := _ob("gate", s, 0, 0.0)
+	o["pole"] = _pole
+	o["w"] = RunPath.width_for(n)
+	_note(s, s, n, [], (s - _row_end) / speed(s), _alive.duplicate())
+	_set_lanes(n, s)
+	_row_end = s
+	return true
+
+
+## Полярный заслон: каждая полоса закрыта щитом N, S или глухим. Свой щит пропускает.
+## solid_n — сколько глухих; на параде букв их нет.
+func _shields(s: float, n: int, dt: float) -> bool:
+	var solid_n := 0 if n < 3 or _event == Ev.PARADE else (1 if n < 5 else 2)
+	var moves := reach(dt - 0.15)     # время ещё и на касание
+	for attempt in 8:
+		var order := range(n)
+		for i in range(n - 1, 0, -1):
+			var j := rng.randi_range(0, i)
+			var t: int = order[i]
+			order[i] = order[j]
+			order[j] = t
+		var solid: Array = order.slice(0, solid_n)
+		var free: Array = order.slice(solid_n)
+		free.sort()
+		if not _fair(_alive, free, moves):
+			continue
+		var bad: Array[int] = []
+		bad.assign(solid)
+		_note(s, s, n, bad, dt, _alive.duplicate())
+		var p := rng.randi() % 2
+		for l: int in n:
+			var o := _ob("shield", s, l, path.lane_x(s, l))
+			o["pole"] = -1
+			if not l in solid:
+				o["pole"] = p
+				p = 1 - p
+		var guide := _near(free, _guide)
+		_coins_to(s - 1.2, _guide, guide)
+		_guide = guide
+		_alive.assign(free)
+		_row_end = s
+		return true
+	return false
+
+
+## Магнитный мост: разрыв во всю ширину, плиты держат только шар своего полюса. Между плитами —
+## кусок обычной дороги: есть где сменить полюс.
+func _plates(s: float, n: int, count: int) -> float:
+	var v := speed(s) * _haste
+	_coins_to(s - 1.0, _guide)
+	var at := s
+	for i in count:
+		var ln := maxf(9.0, v * 0.8)
+		_pole = 1 - _pole
+		path.cut(at, at + ln, 255)
+		var o := _ob("mplate", at + ln * 0.5, 0, 0.0)
+		o["pole"] = _pole
+		o["half"] = ln * 0.5
+		o["w"] = path.half_width(at)
+		o["lanes"] = n
+		for j in 4:
+			_item("coin", at + ln * (0.2 + 0.2 * j), path.lane_x(at + ln * 0.5, mini(_guide, n - 1)), 0.0)
+		_note(at, at + ln, n, [], (at - _row_end) / v, _alive.duplicate())
+		_row_end = at + ln
+		at += ln + v * 0.55
+	_coin_s = _row_end + 2.0
+	_set_lanes(n, _row_end)
+	return _row_end
+
+
+static func plates_len(v: float, count: int) -> float:
+	return count * maxf(9.0, v * 0.8) + (count - 1) * v * 0.55
+
+
+## Ящики N и S едут навстречу по всем полосам: свой полюс сбрасывает ящик с дороги.
+func _pole_crates(s: float, n: int) -> float:
+	_coins_to(s - CRATE_RUN - 1.0, _guide)
+	var p := rng.randi() % 2
+	for l in n:
+		var o := _ob("pcrate", s, l, path.lane_x(s, l))
+		o["pole"] = p
+		o["base"] = s
+		p = 1 - p
+	_note(s, s, n, [], (s - CRATE_RUN - _row_end) / speed(s), _alive.duplicate())
+	_coin_s = maxf(_coin_s, s + 2.0)
+	_set_lanes(n, s)
+	_row_end = s
+	return s
+
+
+## Разлом: ряды выпавших плит вперемешку с магнитными мостами.
+func _rift(sec: Dictionary) -> void:
+	var s0 := float(sec["s0"])
+	var end := s0 + float(sec["len"])
+	var n := int(sec["n"])
+	var v := speed(s0)
+	if _alive.size() != n or path.lane_count(s0) != n:
+		_set_lanes(n, s0)
+	var s := maxf(_row_end + v * 1.1, s0 + v * 1.1)   # число полос только что сменилось: дать оглядеться
+	var plate := false
+	while s < end - v * 0.4 - 2.0:
+		if plate and s + plates_len(v, 1) < end - 2.0:
+			s = _plates(s, n, 1)
+		else:
+			var dt := (s - _row_end) / v
+			var free: Array = _one_free(n, reach(dt))
+			var ln := v * 0.35
+			var bad: Array[int] = []
+			var mask := 0
+			for l in n:
+				if not l in free:
+					bad.append(l)
+					mask |= 1 << l
+			_note(s, s + ln, n, bad, dt, _alive.duplicate())
+			_coins_to(s - 1.2, _guide, free[0])
+			_guide = free[0]
+			path.cut(s, s + ln, mask)
+			_alive.assign(free)
+			_row_end = s + ln
+			s = _row_end
+			_coins_to(s + 1.0, _guide)
+		plate = not plate
+		s += v * 1.05
+	_coins_to(minf(end - 1.0, _row_end + v * 0.5), _guide)
+
+
+## Случайная полоса, до которой успеет шар из любой живой; если одной мало — две соседние средние.
+func _one_free(n: int, moves: int) -> Array:
+	var ok := []
+	for l in n:
+		if _fair(_alive, [l], moves):
+			ok.append([l])
+	if ok.is_empty():
+		return [1, 2] if n > 3 else [n / 2]
+	return ok[rng.randi() % ok.size()]
+
+
+## Встречный поезд: состав идёт по одной крайней полосе всё событие, на остальных — обычные ряды.
+func _train(sec: Dictionary) -> void:
+	var s0 := float(sec["s0"])
+	var end := s0 + float(sec["len"])
+	var n := int(sec["n"])
+	var v := speed(s0)
+	var first: bool = events[-1]["a"] == s0 or not events[-1].has("train")
+	if first:
+		_set_lanes(n, s0)
+		_train_lane = 0 if rng.randf() < 0.5 else n - 1
+		events[-1]["train"] = _train_lane
+	var from := s0
+	if first:
+		from = maxf(_row_end, s0) + v * 1.6     # гудок и свет на полосе заранее
+		var was := _alive.duplicate()
+		_alive.assign(range(n).filter(func(l: int) -> bool: return l != _train_lane))
+		_note(from, from, n, [_train_lane] as Array[int], 1.6, was)
+		_guide = _near(_alive, _guide)
+		_row_end = from
+		events[-1]["train_a"] = from
+	var stop := end if not _plan.is_empty() else end - v * 0.8
+	events[-1]["train_b"] = stop
+	var c := from
+	while c + 1.0 < stop:
+		var half := minf(4.5, (stop - c) * 0.5)
+		var o := _ob("train", c + half, _train_lane, path.lane_x(c + half, _train_lane))
+		o["half"] = half
+		o["var"] = 1 if first and c == from else 0
+		c += half * 2.0
+	var s := _row_end + v * 1.0
+	while s < stop - 3.0:
+		var dt := (s - _row_end) / v
+		var open: Array = range(n).filter(func(l: int) -> bool: return l != _train_lane)
+		var free: Array = [open[rng.randi() % open.size()]]
+		if not _fair(_alive, free, reach(dt)):
+			free = [_alive[0]]
+		var bad: Array[int] = []
+		for l: int in open:
+			if not l in free:
+				bad.append(l)
+		var row_end := s
+		var was2 := _alive.duplicate()
+		for l in bad:
+			row_end = maxf(row_end, _put_single(s, l))
+		_note(s, row_end, n, ([_train_lane] as Array[int]) + bad, dt, was2)
+		_coins_to(s - 1.2, _guide, free[0])
+		_guide = free[0]
+		_coins_to(row_end + 1.0, _guide)
+		_alive.assign(free)
+		_row_end = row_end
+		s = row_end + v * maxf(1.0, row_time(s))
+
+
+## Комикс-разгром: шар неуязвим и сносит всё (RunSim), поэтому препятствия стоят стеной.
+func _smash(sec: Dictionary) -> void:
+	var s0 := float(sec["s0"])
+	var end := s0 + float(sec["len"])
+	var n := int(sec["n"])
+	var v := speed(s0)
+	_set_lanes(n, s0)
+	var s := maxf(_row_end + v * 1.2, s0 + 2.0)
+	var stop := end - (1.0 if not _plan.is_empty() else v * 1.6)
+	while s < stop:
+		for l in n:
+			if rng.randf() < 0.8:
+				_ob("block", s, l, path.lane_x(s, l))
+		s += v * 0.42
+	_row_end = end - (0.0 if not _plan.is_empty() else v * 0.8)
+	_coin_s = end
+
+
+## Сокровищница: препятствий нет, монеты идут узорами. За событие не больше TREASURE_COINS.
+func _treasure(sec: Dictionary) -> void:
+	var s0 := float(sec["s0"])
+	var n := int(sec["n"])
+	var ln := float(sec["len"])
+	_set_lanes(n, s0)
+	var count := TREASURE_COINS / 2 - 2
+	var waves := float(rng.randi_range(2, 3))
+	var kind := rng.randi() % 3
+	for i in count:
+		var u := (i + 0.5) / count
+		var s := s0 + 2.0 + (ln - 4.0) * u
+		var k := 0.0
+		match kind:
+			0:    # волна от края к краю
+				k = sin(TAU * waves * u)
+			1:    # лесенка по полосам
+				k = float(int(u * waves * 4.0) % 3 - 1)
+			_:    # две нити, которые сходятся и расходятся
+				k = (1.0 if i % 2 == 0 else -1.0) * absf(cos(PI * waves * u))
+		_item("coin", s, k * path.lane_x(s, n - 1), 0.0)
+	_coin_s = s0 + ln
+	_row_end = s0 + ln - 2.0
+
+
+## Сбой конвейера: полосы-ленты. Стрелки на полу видны заранее: вперёд — быстрее, назад — медленнее.
+func _belts(sec: Dictionary) -> void:
+	if not events[-1].has("belt"):
+		events[-1]["belt"] = rng.randi() % 3
+	var s := float(sec["s0"]) + 4.0
+	while s < float(sec["s0"]) + float(sec["len"]) - 2.0:
+		for l in int(sec["n"]):
+			var dir := belt_dir(l, int(events[-1]["belt"]))
+			if dir != 0:
+				_ob("belt", s, l, path.lane_x(s, l))["var"] = 0 if dir > 0 else 1
+		s += 9.0
+
+
+## Куда тянет лента полосы: +1 быстрее, −1 медленнее, 0 — обычная дорога.
+static func belt_dir(lane: int, turn: int) -> int:
+	return [1, 0, -1][(lane + turn) % 3]
 
 
 ## Спокойный участок: только монеты и бонус.
@@ -504,7 +854,7 @@ func _fill(sec: Dictionary) -> void:
 	var s0 := float(sec["s0"])
 	var end := s0 + float(sec["len"])
 	var n := int(sec["n"])
-	var v := speed(s0)
+	var v := speed(s0) * _haste
 	var had := path.lane_count(s0)
 	var s := _row_end + v * row_time(s0)
 	var since := _row_end
@@ -518,14 +868,14 @@ func _fill(sec: Dictionary) -> void:
 		var dt := (s - maxf(_row_end, since)) / v
 		var row_end := s
 		if s > 120.0 and s > _gate_s:
-			row_end = _gate(s, n)
+			row_end = _gate(s, n) if _gen < 2 else _pole_row(s, n, dt, end)
 		else:
 			row_end = _row(s, n, dt)
 		_maybe_bonus(row_end + v * 0.35, end)
 		var step := row_time(s) * rng.randf_range(0.95, 1.25)
 		if stage(s) >= 2 and rng.randf() < 0.22:
 			step = maxf(0.66, row_time(s) * 0.78)     # быстрая пара рядов
-		s = row_end + speed(row_end) * step
+		s = row_end + speed(row_end) * _haste * step
 	_coins_to(minf(end - 1.0, _row_end + v * 0.5), _guide)
 
 
@@ -633,6 +983,10 @@ static func _near(list: Array, to: int) -> int:
 func _put_row(s: float, bad: Array[int]) -> float:
 	var end := s
 	var i := 0
+	if _event == Ev.STORM:     # молнии бьют только в отмеченные полосы
+		for l in bad:
+			_ob("bolt", s + SIZE["bolt"].y, l, path.lane_x(s, l))
+		return s + SIZE["bolt"].y * 2.0
 	while i < bad.size():
 		var pair := i + 1 < bad.size() and bad[i + 1] == bad[i] + 1
 		if pair and rng.randf() < (0.72 if _event != 4 else 0.12):
@@ -682,6 +1036,26 @@ func _ob(kind: String, s: float, lane: int, x: float) -> Dictionary:
 func _world_at(s: float) -> int:
 	var w := path.world(s)
 	return int(w[1]) if float(w[2]) > 0.5 else int(w[0])
+
+
+## Ряд, где решает полюс: ворота, полярный заслон, магнитный мост или ящики N/S.
+func _pole_row(s: float, n: int, dt: float, end: float) -> float:
+	var kind := rng.randf()
+	var v := speed(s)
+	var room := end - 2.0 - s
+	var out := -1.0
+	if stage(s) >= 1 and _event < 0:
+		if kind < 0.36 and n >= 2:
+			if _shields(s, n, dt):
+				out = s
+		elif kind < 0.54 and room > plates_len(v, 1):
+			out = _plates(s, n, 2 if room > plates_len(v, 2) and rng.randf() < 0.5 else 1)
+		elif kind < 0.72 and room > v * 0.35 + CRATE_RUN:
+			out = _pole_crates(s + v * 0.35 + CRATE_RUN, n)
+	if out < 0.0:
+		out = _gate(s, n)
+	_gate_s = out + v * rng.randf_range(3.5, 7.0)
+	return out
 
 
 ## Магнитные ворота: во всю ширину, проехать можно только со своим полюсом.

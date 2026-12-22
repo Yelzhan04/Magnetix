@@ -11,7 +11,7 @@
    0,
    -1
   ],
-  "speed": 365,
+  "speed": 372,
   "starting_polarity": "N"
  },
  "blocks": [
@@ -20,6 +20,10 @@
   },
   {
    "block": "gear_clock"
+  },
+  {
+   "block": "clock_tower",
+   "mirror": true
   },
   {
    "block": "safe_zone",
@@ -31,8 +35,17 @@
    "block": "clockwork"
   },
   {
-   "block": "gear_clock",
+   "block": "scales_hall",
    "mirror": true
+  },
+  {
+   "block": "laser_gate"
+  },
+  {
+   "block": "gravity_tunnel"
+  },
+  {
+   "block": "secret_route"
   },
   {
    "block": "orb_gate",

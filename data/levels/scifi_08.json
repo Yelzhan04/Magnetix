@@ -11,7 +11,7 @@
    0,
    -1
   ],
-  "speed": 370,
+  "speed": 376,
   "starting_polarity": "N"
  },
  "blocks": [
@@ -22,16 +22,20 @@
    "block": "invert_field"
   },
   {
+   "block": "polar_patrol"
+  },
+  {
    "block": "coin_arc_bonus",
    "params": {
     "bonus": "magnet"
    }
   },
   {
-   "block": "gravity_drift"
+   "block": "gravity_drift",
+   "mirror": true
   },
   {
-   "block": "invert_field",
+   "block": "portal_choice",
    "mirror": true
   },
   {
@@ -43,6 +47,13 @@
      "to": 1850
     }
    ]
+  },
+  {
+   "block": "crumble_run",
+   "mirror": true
+  },
+  {
+   "block": "laser_gate"
   },
   {
    "block": "orb_gate"

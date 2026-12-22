@@ -11,7 +11,7 @@
    0,
    -1
   ],
-  "speed": 385,
+  "speed": 390,
   "starting_polarity": "N"
  },
  "blocks": [
@@ -22,13 +22,17 @@
    "block": "scifi_challenge"
   },
   {
-   "block": "blade_orbit"
+   "block": "blade_orbit",
+   "mirror": true
   },
   {
    "block": "safe_zone",
    "params": {
     "bonus": "shield"
    }
+  },
+  {
+   "block": "beam_drift"
   },
   {
    "block": "gravity_slalom",
@@ -45,7 +49,14 @@
    ]
   },
   {
-   "block": "portal_maze",
+   "block": "spike_wall_squeeze"
+  },
+  {
+   "block": "polar_patrol",
+   "swap": true
+  },
+  {
+   "block": "zero_g",
    "mirror": true
   },
   {

@@ -11,7 +11,7 @@
    0,
    -1
   ],
-  "speed": 360,
+  "speed": 368,
   "starting_polarity": "N"
  },
  "blocks": [
@@ -20,6 +20,9 @@
   },
   {
    "block": "gravity_slalom"
+  },
+  {
+   "block": "polar_beams"
   },
   {
    "block": "coin_arc_bonus",
@@ -34,8 +37,14 @@
    "block": "portal_skip"
   },
   {
-   "block": "gravity_slalom",
+   "block": "crumble_run"
+  },
+  {
+   "block": "magnet_cross",
    "mirror": true
+  },
+  {
+   "block": "gravity_drift"
   },
   {
    "block": "orb_gate"

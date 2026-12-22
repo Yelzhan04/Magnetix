@@ -11,7 +11,7 @@
    0,
    -1
   ],
-  "speed": 390,
+  "speed": 400,
   "starting_polarity": "N"
  },
  "blocks": [
@@ -31,6 +31,9 @@
    "block": "classic_challenge"
   },
   {
+   "block": "drone_spikes"
+  },
+  {
    "block": "laser_cross",
    "mirror": true
   },
@@ -45,11 +48,14 @@
    ]
   },
   {
-   "block": "flip_duel"
+   "block": "polar_patrol"
   },
   {
-   "block": "neon_slalom",
-   "mirror": true
+   "block": "echo_walk"
+  },
+  {
+   "block": "flip_duel",
+   "swap": true
   },
   {
    "block": "orb_gate",

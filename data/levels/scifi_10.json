@@ -11,7 +11,7 @@
    0,
    -1
   ],
-  "speed": 380,
+  "speed": 385,
   "starting_polarity": "N"
  },
  "blocks": [
@@ -22,7 +22,8 @@
    "block": "gravity_mixed"
   },
   {
-   "block": "portal_maze"
+   "block": "portal_maze",
+   "mirror": true
   },
   {
    "block": "event_zone",
@@ -35,16 +36,24 @@
    ]
   },
   {
+   "block": "polar_beams",
+   "swap": true
+  },
+  {
    "block": "coin_arc_bonus",
    "params": {
     "bonus": "shield"
    }
   },
   {
-   "block": "invert_field"
+   "block": "invert_field",
+   "mirror": true
   },
   {
-   "block": "gravity_slalom"
+   "block": "laser_cross"
+  },
+  {
+   "block": "portal_choice"
   },
   {
    "block": "orb_gate",

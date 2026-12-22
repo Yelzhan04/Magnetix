@@ -11,7 +11,7 @@
    0,
    -1
   ],
-  "speed": 380,
+  "speed": 390,
   "starting_polarity": "N"
  },
  "blocks": [
@@ -22,14 +22,11 @@
    "block": "turret_storm"
   },
   {
-   "block": "neon_slalom"
+   "block": "heat_run",
+   "mirror": true
   },
   {
    "block": "crusher_alley"
-  },
-  {
-   "block": "mine_field",
-   "mirror": true
   },
   {
    "block": "safe_zone",
@@ -38,7 +35,11 @@
    }
   },
   {
-   "block": "turret_storm",
+   "block": "echo_turrets",
+   "mirror": true
+  },
+  {
+   "block": "neon_slalom",
    "mirror": true
   },
   {
@@ -50,6 +51,10 @@
      "to": 1850
     }
    ]
+  },
+  {
+   "block": "drone_spikes",
+   "mirror": true
   },
   {
    "block": "overload_alternate"

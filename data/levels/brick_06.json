@@ -11,7 +11,7 @@
    0,
    -1
   ],
-  "speed": 360,
+  "speed": 368,
   "starting_polarity": "N"
  },
  "blocks": [
@@ -20,6 +20,9 @@
   },
   {
    "block": "press_conveyor"
+  },
+  {
+   "block": "ladle_line"
   },
   {
    "block": "coin_arc_bonus",
@@ -31,8 +34,13 @@
    "block": "press_line"
   },
   {
-   "block": "press_conveyor",
-   "mirror": true
+   "block": "sorter_line"
+  },
+  {
+   "block": "flip_walls"
+  },
+  {
+   "block": "trap_spikes"
   },
   {
    "block": "orb_gate"

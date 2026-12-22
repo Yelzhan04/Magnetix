@@ -11,7 +11,7 @@
    0,
    -1
   ],
-  "speed": 365,
+  "speed": 372,
   "starting_polarity": "N"
  },
  "blocks": [
@@ -20,6 +20,10 @@
   },
   {
    "block": "gate_rush"
+  },
+  {
+   "block": "bumper_lane",
+   "mirror": true
   },
   {
    "block": "safe_zone",
@@ -31,8 +35,16 @@
    "block": "bounce_course"
   },
   {
-   "block": "gate_rush",
-   "mirror": true
+   "block": "letter_gates"
+  },
+  {
+   "block": "flip_walls"
+  },
+  {
+   "block": "color_swap"
+  },
+  {
+   "block": "platform_party"
   },
   {
    "block": "orb_gate",

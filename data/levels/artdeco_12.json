@@ -11,7 +11,7 @@
    0,
    -1
   ],
-  "speed": 395,
+  "speed": 400,
   "starting_polarity": "N"
  },
  "blocks": [
@@ -31,6 +31,9 @@
    "block": "rhythm_pendulum"
   },
   {
+   "block": "scales_hall"
+  },
+  {
    "block": "event_zone",
    "events": [
     {
@@ -41,10 +44,18 @@
    ]
   },
   {
-   "block": "pendulum_duo"
+   "block": "hand_gates"
   },
   {
-   "block": "gear_clock"
+   "block": "laser_cross",
+   "mirror": true
+  },
+  {
+   "block": "clock_tower"
+  },
+  {
+   "block": "pendulum_duo",
+   "mirror": true
   },
   {
    "block": "orb_gate",

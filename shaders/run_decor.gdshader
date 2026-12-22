@@ -13,6 +13,7 @@ uniform float stretch = 1.55;      // во сколько раз сцена вы
 uniform float energy = 0.0;        // 0..1 — редкое событие: всё светится ярче и движется быстрее
 uniform float warp = 0.0;          // 0..1 — квантовый сдвиг: пространство у обочин плывёт
 uniform float pulse_s = -100.0;    // волна света от отметки 500 м
+uniform float flip_s = -100.0;     // волна цвета полюса, бежит вперёд от шара
 uniform vec4 glow_tint : source_color = vec4(1.0);
 uniform vec4 haze : source_color = vec4(0.02, 0.04, 0.1, 1.0);
 varying vec3 pos;
@@ -133,7 +134,8 @@ void vertex() {
 	vec3 eye = normalize(CAMERA_POSITION_WORLD - w);
 	shine = city_type == 2 ? 0.0 : pow(1.0 - abs(dot(nn, eye)), 3.0) * (0.35 + 0.65 * gleam);
 	lamp *= 1.0 + energy * (city_type == 1 ? 0.15 : 0.7) * (1.0 + 0.6 * sin(t * 7.0 - v.y * 0.4));
-	COLOR.rgb = COLOR.rgb * (k + lamp * 0.9) + glow_tint.rgb * energy * 0.10 * max(0.0, nn.z) + charge.rgb * power * (0.05 + lamp * 0.25);
+	COLOR.rgb = COLOR.rgb * (k + lamp * 0.9) + glow_tint.rgb * energy * 0.10 * max(0.0, nn.z) + charge.rgb * (power * (0.05 + lamp * 0.25)
+			+ exp(-(v.y - flip_s) * (v.y - flip_s) * 0.02) * (0.08 + lamp * 0.35));
 	VERTEX = (VIEW_MATRIX * vec4(w, 1.0)).xyz;
 	NORMAL = normalize(mat3(VIEW_MATRIX) * nn);
 }

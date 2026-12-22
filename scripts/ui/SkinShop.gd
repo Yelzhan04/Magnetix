@@ -10,6 +10,8 @@ const SHOP_STYLE := "classic"
 const SkinTile := preload("res://scripts/ui/ShopTile.gd")
 const TABS := ["featured", "all", "ball", "trail", "hit", "switch", "win", "aura", "pet", "frame", "mythic", "sets", "collections", "exclusive"]
 ## Вкладки без фильтров: в них свой короткий список.
+const TAB_ICONS := {"featured": "star", "ball": "ball", "trail": "speed", "hit": "fire", "switch": "magnet", "win": "crown",
+	"aura": "orb", "pet": "heart", "mythic": "crystal", "sets": "double", "collections": "check", "exclusive": "shield", "store": "coin"}
 const PLAIN_TABS := ["featured", "sets", "collections", "store"]
 const COLUMNS := 3
 
@@ -27,6 +29,7 @@ var _bought: Label
 var _mode_btns: Array[Button] = []
 var _tiles: Array[SkinTile] = []
 var _tab_btns := {}
+var _tab_edges: Array[Control] = []
 var _filter_bar: HBoxContainer
 var _filter_btn: Button
 var _found: Label
@@ -246,11 +249,31 @@ func _qa() -> void:
 
 func _build_tabs(box: VBoxContainer) -> void:
 	_tab_scroll = ScrollContainer.new()
-	_tab_scroll.custom_minimum_size.y = 60
+	_tab_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_tab_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	_tab_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	box.add_child(_tab_scroll)
+	var strip := Control.new()
+	strip.custom_minimum_size.y = 60
+	strip.clip_contents = true
+	box.add_child(strip)
+	strip.add_child(_tab_scroll)
 	_tab_drag = UIKit.drag_scroll(_tab_scroll)
+	for i in 2:   # тень у края: дальше есть ещё вкладки
+		var edge := Control.new()
+		edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		edge.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		strip.add_child(edge)
+		_tab_edges.append(edge)
+		edge.draw.connect(func() -> void:
+			var x0 := 0.0 if i == 0 else edge.size.x
+			var x1 := 64.0 if i == 0 else edge.size.x - 64.0
+			var c := Color(0.02, 0.04, 0.1, 0.92)
+			var o := Color(c, 0.0)
+			edge.draw_polygon(PackedVector2Array([Vector2(x0, 0), Vector2(x1, 0), Vector2(x1, edge.size.y), Vector2(x0, edge.size.y)]),
+					PackedColorArray([c, o, o, c]))
+			var a := Vector2(14.0 if i == 0 else edge.size.x - 14.0, edge.size.y * 0.5)
+			var k := 7.0 if i == 0 else -7.0
+			edge.draw_polyline(PackedVector2Array([a + Vector2(k, -9), a, a + Vector2(k, 9)]), Color(1, 1, 1, 0.85), 3.0, true))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	_tab_scroll.add_child(row)
@@ -266,11 +289,27 @@ func _build_tabs(box: VBoxContainer) -> void:
 			if not _tab_drag.moved and tab != _tab:
 				AudioManager.play("ui_tap", -4.0)
 				_open_tab(tab))
-		b.draw.connect(func() -> void:   # точка: есть новинки или награда коллекции
+		b.draw.connect(func() -> void:
+			_paint_tab_icon(b, tab)
+			# точка: есть новинки или награда коллекции
 			if (Collections.any_ready() if tab == "collections" else tab in Catalog.CATS and Catalog.of_cat(tab).any(Catalog.is_new)):
 				b.draw_circle(Vector2(b.size.x - 11, 11), 7.0, Color("ff3d6a"), true, -1.0, true))
 		row.add_child(b)
 		_tab_btns[tab] = b
+
+
+## Значок вкладки: рисунок из набора игры; «Всё» — четыре плитки, «Рамки» — рамка.
+func _paint_tab_icon(b: Button, tab: String) -> void:
+	var r := Rect2(Vector2(b.size.x - 42.0 if b.is_layout_rtl() else 14.0, b.size.y * 0.5 - 14.0), Vector2(28, 28))
+	var ink := Color(0.03, 0.05, 0.12) if tab == _tab else Color(1, 1, 1, 0.85)
+	if TAB_ICONS.has(tab):
+		UIKit.draw_icon(b, TAB_ICONS[tab], r, Color.WHITE)
+	elif tab == "all":
+		for i in 4:
+			b.draw_rect(Rect2(r.position + Vector2(3 + 13 * (i % 2), 3 + 13 * (i / 2)), Vector2(9, 9)), ink)
+	else:
+		b.draw_rect(r.grow(-4), ink, false, 3.0)
+		b.draw_rect(r.grow(-10), Color(ink, 0.5))
 
 
 func _build_filter_bar(box: VBoxContainer) -> void:
@@ -294,8 +333,8 @@ func _style_tabs() -> void:
 		var on: bool = tab == _tab
 		var sb := StyleBoxFlat.new()
 		sb.set_corner_radius_all(20)
-		sb.content_margin_left = 16
-		sb.content_margin_right = 16
+		sb.content_margin_left = 16 if b.is_layout_rtl() else 48
+		sb.content_margin_right = 48 if b.is_layout_rtl() else 16
 		sb.bg_color = Color(1, 1, 1, 0.92) if on else Color(0, 0, 0, 0.5)
 		sb.border_color = Color(1, 1, 1, 0.28)
 		sb.set_border_width_all(0 if on else 2)
@@ -400,6 +439,9 @@ func _process(_delta: float) -> void:
 	if _built < _list.size():
 		_build_tiles(9)
 	var area := _scroll.get_global_rect()
+	var x := _tab_scroll.scroll_horizontal
+	_tab_edges[0].visible = x > 4
+	_tab_edges[1].visible = x < _tab_scroll.get_h_scroll_bar().max_value - _tab_scroll.size.x - 4
 	for t in _tiles:
 		t.live = area.intersects(t.get_global_rect())
 

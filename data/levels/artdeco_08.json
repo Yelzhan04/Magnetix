@@ -11,7 +11,7 @@
    0,
    -1
   ],
-  "speed": 370,
+  "speed": 376,
   "starting_polarity": "N"
  },
  "blocks": [
@@ -22,7 +22,7 @@
    "block": "slow_gates"
   },
   {
-   "block": "pendulum_hall"
+   "block": "scales_pendulum"
   },
   {
    "block": "event_zone",
@@ -35,10 +35,23 @@
    ]
   },
   {
-   "block": "slow_gates"
+   "block": "flip_walls",
+   "mirror": true
   },
   {
    "block": "gear_works"
+  },
+  {
+   "block": "hand_gates"
+  },
+  {
+   "block": "coin_arc_bonus",
+   "params": {
+    "bonus": "double"
+   }
+  },
+  {
+   "block": "crumble_run"
   },
   {
    "block": "orb_gate"

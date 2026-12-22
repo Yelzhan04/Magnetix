@@ -10,6 +10,8 @@ var radius := 56.0
 ## Точка выхода в координатах трассы (LevelLoader переводит "to" из блока).
 var exit_pos := Vector2.ZERO
 var used := false
+## Портал выбора: знак пути перед кольцом — "coins" (монеты и риск), "calm" (спокойно) или "".
+var path_sign := ""
 
 var _ring_mats: Array[StandardMaterial3D] = []
 var _disc_mats: Array[ShaderMaterial] = []
@@ -24,6 +26,7 @@ func _init() -> void:
 
 func _configure(d: Dictionary) -> void:
 	radius = float(d.get("radius", radius))
+	path_sign = str(d.get("sign", ""))
 	exit_pos = Obstacle.vec(d.get("exit_world"), Vector2.ZERO)
 
 
@@ -109,6 +112,9 @@ func _build_view(root: Node3D) -> void:
 	var link := th.mi(th.quad_mesh(Vector2(0.12, ln)), _link_mat, Vector3(mid.x, mid.y, Theme3D.FLOOR_Z + 0.013), root)
 	link.rotation.z = -atan2(b.x - a.x, b.y - a.y)
 	link.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if path_sign != "":
+		_build_path_sign(root, R)
+		return
 	th.sign(Loc.t("SIGN_PORTAL"), 70, cols[0].lightened(0.3), root, Vector3(0, -R - 0.35, Theme3D.FLOOR_Z + 0.02), Color(0, 0, 0, 0.55))
 
 
@@ -119,3 +125,14 @@ func _update_view(_delta: float) -> void:
 		_ring_mats[i].emission_energy_multiplier = (2.0 + 1.2 * sin(t * 6.0 + i)) * used_dim
 		_disc_mats[i].set_shader_parameter("strength", (1.05 + 0.31*sin(t*4.3+i)) * used_dim)
 	_link_mat.set_shader_parameter("strength", 0.08 if used else 0.35)
+
+
+## Портал выбора: что ждёт за кольцом. Монеты — три золотых диска, спокойный путь — зелёное кольцо.
+func _build_path_sign(root: Node3D, R: float) -> void:
+	var th := theme
+	var at := Vector3(0, -R - 0.5, Theme3D.FLOOR_Z + 0.05)
+	if path_sign == "coins":
+		for i in 3:
+			th.mi(th.cyl_mesh(0.17, 0.17, 0.06, 20), th.mat_metal(th.c_gold, 0.25), at + Vector3((i - 1) * 0.4, 0, 0), root).rotation.x = PI * 0.5
+	else:
+		th.mi(th.torus_mesh(0.2, 0.28, 24), th.mat_neon(th.c_green, 1.6), at, root).rotation.x = PI * 0.5

@@ -10,6 +10,8 @@ const BOARD_STEP := 42.0
 const BRIDGE_STEP := 176.0
 const GATE_STEP := 420.0
 const SET_STEP := 18.0
+## У каких событий вдоль дороги стоят декорации: у бури, поезда и других они закрыли бы опасность.
+const SETS := [0, 1, 2, 3, 4, RunDirector.Ev.RHYTHM, RunDirector.Ev.TREASURE, RunDirector.Ev.CLOCK]
 const FAR := 102.0
 const BEHIND := 14.0
 
@@ -159,10 +161,12 @@ func _spawn(edge: float) -> void:
 		_add("bridge", _next_bridge, 0.0)
 		_next_bridge += BRIDGE_STEP
 	for ev in sim.director.events:
+		if not int(ev["kind"]) in SETS:
+			continue
 		var a := float(ev["a"]) + 12.0
 		_next_set = maxf(_next_set, a)
 		while _next_set < minf(edge, float(ev["b"]) - 4.0):
-			_add("set", _next_set, 0.0, int(ev["kind"]))
+			_add("set", _next_set, 0.0, int(ev["world"]))
 			_next_set += SET_STEP
 
 

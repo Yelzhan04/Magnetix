@@ -11,7 +11,7 @@
    0,
    -1
   ],
-  "speed": 360,
+  "speed": 368,
   "starting_polarity": "N"
  },
  "blocks": [
@@ -20,6 +20,9 @@
   },
   {
    "block": "tnt_zigzag"
+  },
+  {
+   "block": "letter_rain"
   },
   {
    "block": "coin_arc_bonus",
@@ -31,11 +34,13 @@
    "block": "crate_alley"
   },
   {
+   "block": "bumper_lane"
+  },
+  {
    "block": "color_gates"
   },
   {
-   "block": "tnt_zigzag",
-   "mirror": true
+   "block": "trap_spikes"
   },
   {
    "block": "orb_gate"

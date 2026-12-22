@@ -24,6 +24,7 @@ const KINDS: Array[String] = [
 	"gravity_zero", "gravity_invert", "portal", "box", "tnt", "bounce", "pgate", "pendulum", "mgate",
 	"gear", "clock_panel", "timezone", "conveyor", "cargo", "crane", "dwall", "press", "gate", "platform",
 	"crusher", "blades", "tunnel", "trap", "spike_wall",
+	"plaser", "letter", "scales", "sorter", "drone", "echo", "heat", "bumper", "hand", "ladle",
 ]
 
 var game: Node

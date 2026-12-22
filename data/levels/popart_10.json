@@ -11,7 +11,7 @@
    0,
    -1
   ],
-  "speed": 380,
+  "speed": 385,
   "starting_polarity": "N"
  },
  "blocks": [
@@ -22,7 +22,8 @@
    "block": "tnt_zigzag"
   },
   {
-   "block": "bounce_combo"
+   "block": "bounce_combo",
+   "mirror": true
   },
   {
    "block": "event_zone",
@@ -35,18 +36,28 @@
    ]
   },
   {
+   "block": "letter_rain",
+   "swap": true
+  },
+  {
    "block": "coin_arc_bonus",
    "params": {
     "bonus": "shield"
    }
   },
   {
+   "block": "bumper_lane",
+   "swap": true
+  },
+  {
+   "block": "spike_wall_squeeze"
+  },
+  {
    "block": "tnt_chain",
    "mirror": true
   },
   {
-   "block": "gate_rush",
-   "mirror": true
+   "block": "gate_rush"
   },
   {
    "block": "orb_gate",

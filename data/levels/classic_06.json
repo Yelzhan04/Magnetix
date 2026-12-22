@@ -11,7 +11,7 @@
    0,
    -1
   ],
-  "speed": 350,
+  "speed": 368,
   "starting_polarity": "N"
  },
  "blocks": [
@@ -20,6 +20,9 @@
   },
   {
    "block": "neon_slalom"
+  },
+  {
+   "block": "polar_beams"
   },
   {
    "block": "coin_arc_bonus",
@@ -31,12 +34,24 @@
    "block": "flip_walls"
   },
   {
+   "block": "mine_field"
+  },
+  {
+   "block": "trap_spikes"
+  },
+  {
    "block": "spikes_alternate",
    "mirror": true
   },
   {
-   "block": "neon_slalom",
-   "mirror": true
+   "block": "event_zone",
+   "events": [
+    {
+     "type": "coin_rush",
+     "from": 150,
+     "to": 1850
+    }
+   ]
   },
   {
    "block": "orb_gate"

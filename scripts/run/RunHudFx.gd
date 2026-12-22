@@ -197,7 +197,7 @@ class Banner extends Control:
 		var b := maxf(30.0, _sub.get_combined_minimum_size().y)
 		_label.offset_top = 16.0 if a <= 66.0 else 6.0
 		_label.offset_bottom = _label.offset_top + a
-		_sub.offset_top = _label.offset_bottom - (2.0 if a <= 66.0 else 14.0)
+		_sub.offset_top = _label.offset_bottom - (0.0 if a <= 66.0 else 5.0)
 		_sub.offset_bottom = _sub.offset_top + b
 		offset_bottom = maxf(118.0, _sub.offset_bottom + 8.0) if _sub.text != "" else maxf(118.0, a + 12.0)
 

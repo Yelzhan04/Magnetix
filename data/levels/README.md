@@ -68,6 +68,16 @@
 | `spike_wall` | G) шипованная стена (смертельно) | `size`, `facing`, `axis`, `amp`, `period` |
 | `gate` | I) энерговорота | `need` (сколько энергосфер), `width` |
 | `tunnel` | J) гравитационный тоннель | `length` |
+| `plaser` | полярный луч: свой цвет безопасен, цвет меняется по кругу | `pole`, `cycle`, `sweep`, `sweep_period` |
+| `drone` | дрон-охотник: смена полюса сбивает прицел | `length` |
+| `echo` | эхо-мина: взрывается, если сменить полюс внутри круга | `radius` |
+| `heat` | горячая стена: после `limit` секунд выходят шипы | `side`, `length`, `limit` |
+| `letter` | падающая буква: своя отскакивает, чужая остаётся | `pole`, `trigger`, `warn` |
+| `bumper` | бампер: толкает к стене своего полюса, не ранит | `left`, `radius`, `power` |
+| `scales` | весы: полюс шара опускает чашу со своей буквой | `left` (буква левой чаши) |
+| `hand` | стрелка часов: ходит скачками по 8 делениям | `length`, `step`, `dir`, `at` |
+| `sorter` | лента с ящиками N/S: свой слетает, чужой ранит | `length`, `speed`, `trigger`, `crates` (`[расстояние, L/R/B, полюс]`) |
+| `ladle` | ковш: заливает полосу после предупреждения | `length`, `trigger`, `warn` |
 | `coin` / `orb` / `crystal` | монета / энергосфера / редкий кристалл | `pos` |
 | `coins` | группа монет | `shape` (`line`/`arc`/`zigzag`), `from`, `to`, `count`, `center`, `radius`, `from_deg`, `to_deg`, `waves` |
 | `powerup` | бонус | `kind`: `health`, `shield`, `magnet`, `speed`, `slowmo`, `double`, `phase`, `pulse` |

@@ -11,7 +11,7 @@
    0,
    -1
   ],
-  "speed": 385,
+  "speed": 390,
   "starting_polarity": "N"
  },
  "blocks": [
@@ -22,8 +22,11 @@
    "block": "brick_challenge"
   },
   {
-   "block": "crane_wall",
+   "block": "heat_run",
    "mirror": true
+  },
+  {
+   "block": "crane_wall"
   },
   {
    "block": "safe_zone",
@@ -32,7 +35,26 @@
    }
   },
   {
-   "block": "demolition_run"
+   "block": "ladle_line",
+   "swap": true
+  },
+  {
+   "block": "demolition_run",
+   "mirror": true
+  },
+  {
+   "block": "event_zone",
+   "events": [
+    {
+     "type": "factory_overload",
+     "from": 150,
+     "to": 1850
+    }
+   ]
+  },
+  {
+   "block": "sorter_press",
+   "swap": true
   },
   {
    "block": "press_conveyor"

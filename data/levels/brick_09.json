@@ -11,7 +11,7 @@
    0,
    -1
   ],
-  "speed": 375,
+  "speed": 380,
   "starting_polarity": "N"
  },
  "blocks": [
@@ -22,20 +22,31 @@
    "block": "demolition_run"
   },
   {
+   "block": "ladle_heat"
+  },
+  {
    "block": "safe_zone",
    "params": {
     "bonus": "health"
    }
   },
   {
-   "block": "demolition"
-  },
-  {
-   "block": "cargo_rain"
-  },
-  {
-   "block": "demolition_run",
+   "block": "demolition",
    "mirror": true
+  },
+  {
+   "block": "sorter_press",
+   "mirror": true
+  },
+  {
+   "block": "cargo_rain",
+   "mirror": true
+  },
+  {
+   "block": "crusher_alley"
+  },
+  {
+   "block": "laser_sweeper"
   },
   {
    "block": "orb_gate"

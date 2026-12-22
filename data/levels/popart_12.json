@@ -11,7 +11,7 @@
    0,
    -1
   ],
-  "speed": 395,
+  "speed": 400,
   "starting_polarity": "N"
  },
  "blocks": [
@@ -28,11 +28,15 @@
    }
   },
   {
-   "block": "gate_rush"
+   "block": "gate_rush",
+   "swap": true
   },
   {
-   "block": "platform_party",
-   "mirror": true
+   "block": "letter_gates",
+   "swap": true
+  },
+  {
+   "block": "bumper_letters"
   },
   {
    "block": "event_zone",
@@ -45,7 +49,15 @@
    ]
   },
   {
-   "block": "tnt_zigzag"
+   "block": "tnt_zigzag",
+   "mirror": true
+  },
+  {
+   "block": "platform_party",
+   "mirror": true
+  },
+  {
+   "block": "letter_rain"
   },
   {
    "block": "orb_gate",

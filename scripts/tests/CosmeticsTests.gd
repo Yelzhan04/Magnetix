@@ -254,8 +254,8 @@ func _weekly(e: Array[String]) -> void:
 	TimeGuard.qa_now = 1798000000.0
 	var w := WeeklyRun.week()
 	_ok(e, WeeklyRun.rules(w) == WeeklyRun.rules(w) and WeeklyRun.rules(w)["seed"] != WeeklyRun.rules(w + 1)["seed"], "зерно недели")
-	var a := RunSim.new(WeeklyRun.rules(w)["seed"], WeeklyRun.rules(w)["world"])
-	var b := RunSim.new(WeeklyRun.rules(w)["seed"], WeeklyRun.rules(w)["world"])
+	var a := RunSim.new(WeeklyRun.rules(w)["seed"], WeeklyRun.rules(w)["world"], WeeklyRun.rules(w)["gen"])
+	var b := RunSim.new(WeeklyRun.rules(w)["seed"], WeeklyRun.rules(w)["world"], WeeklyRun.rules(w)["gen"])
 	_ok(e, str(a.director.items.slice(0, 40)) == str(b.director.items.slice(0, 40)), "трассы недели разные")
 	var res := {"meters": 950, "score": 100}
 	WeeklyRun.commit(w, res)

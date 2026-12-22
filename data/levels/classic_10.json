@@ -11,7 +11,7 @@
    0,
    -1
   ],
-  "speed": 370,
+  "speed": 385,
   "starting_polarity": "N"
  },
  "blocks": [
@@ -22,7 +22,8 @@
    "block": "laser_cross"
   },
   {
-   "block": "laser_gate"
+   "block": "polar_patrol",
+   "mirror": true
   },
   {
    "block": "coin_arc_bonus",
@@ -44,8 +45,14 @@
    ]
   },
   {
-   "block": "laser_cross",
+   "block": "drone_spikes"
+  },
+  {
+   "block": "laser_gate",
    "mirror": true
+  },
+  {
+   "block": "polar_beams"
   },
   {
    "block": "orb_gate",

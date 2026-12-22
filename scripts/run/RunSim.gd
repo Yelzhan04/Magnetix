@@ -59,12 +59,17 @@ var _n := 3
 var _bias := 0.0
 var _last_shift := -9.0
 var _boost := 0.0
+var _pace := 1.0
 var _hover := 0.0
+var _flip_t := -9.0
+var _pole_was := 1
+var chain := 0                  # сколько препятствий снесено подряд («Комикс-разгром»)
+var _chain_t := 0.0
 
 
-func _init(seed_v: int, world: int = 0) -> void:
+func _init(seed_v: int, world: int = 0, gen: int = RunDirector.GEN) -> void:
 	seed_value = seed_v
-	director = RunDirector.new(path, seed_v, world)
+	director = RunDirector.new(path, seed_v, world, gen)
 	director.advance(0.0)
 	_n = path.lane_count(s)
 
@@ -95,6 +100,25 @@ func multiplier() -> float:
 	return (1.0 + 0.25 * stage) * (2.0 if fx["double"] > 0.0 else 1.0)
 
 
+## «Ход часов» и «Сбой конвейера» меняют скорость шара: от 1 / HASTE до HASTE.
+func pace() -> float:
+	var ev := event_now()
+	if ev.is_empty():
+		return 1.0
+	var top := RunDirector.HASTE - 1.0
+	match int(ev["kind"]):
+		RunDirector.Ev.CLOCK:      # секунду быстро, секунду медленно, по стуку
+			return 1.0 + top * clampf(sin(PI * time) * 4.0, -1.0, 1.0)
+		RunDirector.Ev.BELT:
+			return 1.0 + top * RunDirector.belt_dir(lane, int(ev.get("belt", 0)))
+	return 1.0
+
+
+## Полюс подходит; только что сменённый тоже засчитывается: игрок нажал вовремя.
+func _pole_ok(p: int, grace: float = 0.12) -> bool:
+	return p == pole or (p == _pole_was and time - _flip_t < grace)
+
+
 # --- Управление ------------------------------------------------------------------------
 
 ## Свайп: −1 влево, +1 вправо.
@@ -120,6 +144,8 @@ func swipe(dir: int) -> void:
 func flip() -> void:
 	if not alive:
 		return
+	_pole_was = pole
+	_flip_t = time
 	pole = 1 - pole
 	event.emit("flip", {"pole": pole})
 
@@ -141,7 +167,10 @@ func step(delta: float) -> void:
 	stumble = maxf(0.0, stumble - delta)
 	_boost = move_toward(_boost, 1.0 if fx["speed"] > 0.0 else 0.0, delta * 2.2)
 	speed = RunDirector.speed(distance()) * (1.0 + 0.32 * _boost) * ease(clampf(time / START_TIME, 0.0, 1.0), 0.6)
+	_pace = move_toward(_pace, pace(), delta * 1.6)
+	speed *= _pace
 	top_speed = maxf(top_speed, speed)
+	_smash_event(delta)
 	var s0 := s
 	s += speed * delta
 	director.advance(s)
@@ -164,6 +193,29 @@ func step(delta: float) -> void:
 	if alive:
 		_pickups(delta)
 	_prune()
+
+
+## Комикс-разгром: пока идёт событие, шар сносит всё и неуязвим. Конец — как у обычной «перегрузки».
+func _smash_event(delta: float) -> void:
+	_chain_t -= delta
+	if _chain_t <= 0.0:
+		chain = 0
+	var ev := event_now()
+	if not ev.is_empty() and int(ev["kind"]) == RunDirector.Ev.SMASH and s < float(ev["b"]) - speed * 0.9:
+		fx["over"] = maxf(fx["over"], 0.25)
+
+
+## Ящик N/S едет навстречу; рядом с шаром своего полюса улетает с дороги.
+func _pole_crate(o: Dictionary) -> bool:
+	var base := float(o["base"])
+	o["s"] = base - RunDirector.CRATE_RUN * smoothstep(0.0, 1.0, clampf((46.0 - (base - s)) / 34.0, 0.0, 1.0))
+	var ds := float(o["s"]) - s
+	if ds > 0.0 and ds < maxf(5.0, speed * 0.28) and int(o["pole"]) == pole and absf(x - float(o["x"])) < 1.0:
+		o["dead"] = true
+		score += 50.0 * multiplier()
+		event.emit("push", {"o": o})
+		return true
+	return false
 
 
 ## Дорога стала шире или уже: остаёмся там, где были, и встаём на ближайшую полосу.
@@ -236,14 +288,33 @@ func riser_up(o: Dictionary) -> float:
 func _hit_test(x0: float) -> void:
 	for o in director.obstacles:
 		var ds := float(o["s"]) - s
-		if ds > 14.0:
+		if ds - (float(o["half"]) if o["kind"] == "train" else 0.0) > 14.0 and o["kind"] != "pcrate":
 			break
 		if o.has("dead"):
 			continue
 		var kind: String = o["kind"]
 		var half := float(o.get("half", 0.0))
 		match kind:
-			"pad", "ferry":
+			"pad", "ferry", "mplate", "belt":
+				continue
+			"pcrate":
+				if _pole_crate(o):
+					continue
+				ds = float(o["s"]) - s
+			"shield":
+				if ds <= 0.0:
+					var on := absf(x - float(o["x"])) < float(o["w"])
+					if not on or invulnerable() or _pole_ok(int(o["pole"])):
+						o["dead"] = true
+						if on and int(o["pole"]) >= 0:
+							gates += 1
+							score += 50.0 * multiplier()
+							event.emit("gate", {"o": o})
+					else:
+						o["dead"] = true
+						_hit(o, false)
+						if not alive:
+							return
 				continue
 			"rail":
 				if absf(ds) < half and int(o["pole"]) == pole and z < 0.3 and absf(x - float(o["x"])) < 0.9:
@@ -256,7 +327,7 @@ func _hit_test(x0: float) -> void:
 			"gate":
 				if ds <= 0.0:
 					o["dead"] = true
-					if int(o["pole"]) == pole or invulnerable():
+					if _pole_ok(int(o["pole"]), 0.0) or invulnerable():
 						gates += 1
 						score += 50.0 * multiplier()
 						event.emit("gate", {"o": o})
@@ -294,8 +365,10 @@ func _hit(o: Dictionary, side: bool) -> void:
 		if smashing() and o["kind"] != "gate":
 			o["dead"] = true
 			smashed += 1
-			score += 25.0 * multiplier()
-			event.emit("smash", {"o": o})
+			chain += 1
+			_chain_t = 1.2
+			score += 25.0 * multiplier() * (mini(chain, 10) if not event_now().is_empty() and int(event_now()["kind"]) == RunDirector.Ev.SMASH else 1)
+			event.emit("smash", {"o": o, "chain": chain})
 		return
 	if shield:
 		shield = false
@@ -315,7 +388,7 @@ func _hit(o: Dictionary, side: bool) -> void:
 		safe = maxf(safe, 0.35)
 		event.emit("stumble", {"o": o, "dir": dir})
 		return
-	_die("gate" if o["kind"] == "gate" else "crash", o)
+	_die("gate" if o["kind"] == "gate" or (o["kind"] == "shield" and int(o["pole"]) >= 0) else "crash", o)
 
 
 func _holes() -> void:
@@ -327,8 +400,14 @@ func _holes() -> void:
 	if not (path.is_hole(s - 0.45, i) and path.is_hole(s + 0.35, i)):
 		return
 	for o in director.obstacles:
-		if float(o["s"]) - s > 10.0:
+		if float(o["s"]) - float(o.get("half", 0.0)) - s > 10.0:
 			break
+		if o["kind"] == "mplate" and absf(float(o["s"]) - s) < float(o["half"]) + 0.6 and _pole_ok(int(o["pole"])):
+			if not o.has("on"):
+				o["on"] = true
+				score += 40.0 * multiplier()
+				event.emit("plate", {"o": o})
+			return
 		if o["kind"] == "ferry" and absf(float(o["s"]) - s) < float(o["half"]) + 0.4 and absf(x - ob_x(o)) < 0.95 + 0.35:
 			if not o.has("on"):
 				o["on"] = true

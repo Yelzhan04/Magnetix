@@ -11,7 +11,7 @@
    0,
    -1
   ],
-  "speed": 365,
+  "speed": 372,
   "starting_polarity": "N"
  },
  "blocks": [
@@ -20,6 +20,9 @@
   },
   {
    "block": "portal_maze"
+  },
+  {
+   "block": "portal_choice"
   },
   {
    "block": "safe_zone",
@@ -31,7 +34,13 @@
    "block": "blade_garden"
   },
   {
-   "block": "portal_maze",
+   "block": "beam_drift"
+  },
+  {
+   "block": "gravity_tunnel"
+  },
+  {
+   "block": "polar_beams",
    "mirror": true
   },
   {

@@ -17,6 +17,7 @@ func all() -> void:
 	await host._run("INFINITE RUN: каждый ряд препятствий можно пройти", _rows)
 	await host._run("INFINITE RUN: автопилот проходит трассу без бонусов", _bot)
 	await host._run("INFINITE RUN: удары, щит, ворота, дыры, развилка", _rules)
+	await host._run("INFINITE RUN: щиты, мост, ящики и события версии 2", _polar)
 	await host._run("INFINITE RUN: бонусы и монеты", _bonuses)
 	await host._run("INFINITE RUN: редкие события, спираль и хрупкие предметы", _events)
 	await host._run("INFINITE RUN: рекорды отдельно от остальных режимов", _save)
@@ -113,19 +114,24 @@ func _rows(e: Array[String]) -> void:
 					_ok(e, false, "ряд на %d м не пройти с полосы %d: %s" % [int(r["s"]), from, r])
 					return
 	# монеты и бонусы не прячутся внутри препятствий и над дырами
-	var hidden := 0
-	for sd in 6:
-		var d := build(sd, 3000.0, sd % 5)
+	var hidden := {}
+	for sd in 20:
+		var d := build(sd, 900.0 + 240.0 * sd, sd % 5)
 		for it in d.items:
+			if float(it["s"]) < d.path.tail() + 4.0:   # начало дороги уже забыто: дыр там не узнать
+				continue
 			if not (it["on"] as Dictionary).is_empty():
 				continue
-			if d.path.is_hole(float(it["s"]), d.path.nearest_lane(float(it["s"]), float(it["x"]))) and not _in_jump(d, float(it["s"])):
-				hidden += 1
+			if d.path.is_hole(float(it["s"]), d.path.nearest_lane(float(it["s"]), float(it["x"]))) and not _in_jump(d, float(it["s"])) and not _on_plate(d, it):
+				hidden["hole"] = int(hidden.get("hole", 0)) + 1
 			for o in d.obstacles:
-				if not o["kind"] in ["rail", "gate", "ferry", "pad"] and absf(float(o["s"]) - float(it["s"])) < float(o["half"]) + 0.7 \
+				# сквозь щит и ящик своего полюса проходят, в «Комикс-разгроме» всё ломается
+				if (o["kind"] == "shield" and int(o["pole"]) >= 0) or o["kind"] == "pcrate" or _in_smash(d, float(o["s"])):
+					continue
+				if not o["kind"] in ["rail", "gate", "ferry", "pad", "mplate", "belt"] and absf(float(o["s"]) - float(it["s"])) < float(o["half"]) + 0.7 \
 						and absf(float(o["x"]) - float(it["x"])) < float(o["w"]) + 0.3:
-					hidden += 1
-	_ok(e, hidden == 0, "предметов внутри препятствий: %d" % hidden)
+					hidden[o["kind"]] = int(hidden.get(o["kind"], 0)) + 1
+	_ok(e, hidden.is_empty(), "предметы внутри препятствий: %s" % hidden)
 	_ok(e, rows > 1500, "мало рядов: %d" % rows)
 	_ok(e, stages.size() == 5, "этапы: %s" % [stages.keys()])
 
@@ -133,6 +139,20 @@ func _rows(e: Array[String]) -> void:
 func _in_jump(d: RunDirector, s: float) -> bool:
 	for h in d.jumps:
 		if s > float(h["a"]) - 0.5 and s < float(h["b"]) + 0.5:
+			return true
+	return false
+
+
+func _on_plate(d: RunDirector, it: Dictionary) -> bool:
+	for o in d.obstacles:
+		if o["kind"] == "mplate" and absf(float(o["s"]) - float(it["s"])) < float(o["half"]) + 0.6:
+			return true
+	return false
+
+
+func _in_smash(d: RunDirector, s: float) -> bool:
+	for ev in d.events:
+		if int(ev["kind"]) == RunDirector.Ev.SMASH and s >= float(ev["a"]) and s <= float(ev["b"]) + 1.0:
 			return true
 	return false
 
@@ -231,12 +251,70 @@ func _rules(e: Array[String]) -> void:
 
 ## События идут 10–20 секунд и не чаще раза в минуту; виток спирали не задевает сам себя;
 ## хрупкий предмет не ранит и не мешает ехать дальше.
+## Полярные щиты, магнитный мост, ящики N/S, поезд, сокровищница и старая трасса недельного забега.
+func _polar(e: Array[String]) -> void:
+	for own in [true, false]:
+		var a := _field({"kind": "shield", "half": 0.2, "w": 0.95, "lane": 1})
+		a.director.obstacles[0]["pole"] = a.pole if own else 1 - a.pole
+		_go(a, 2.0)
+		_ok(e, a.alive == own, "щит %s полюса: жив %s" % ["своего" if own else "чужого", a.alive])
+		var b := _field({"kind": "pcrate", "half": 0.6, "w": 0.75, "lane": 1})
+		b.director.obstacles[0]["pole"] = b.pole if own else 1 - b.pole
+		b.director.obstacles[0]["base"] = b.director.obstacles[0]["s"]
+		_go(b, 2.0)
+		_ok(e, b.alive == own, "ящик %s полюса: жив %s" % ["своего" if own else "чужого", b.alive])
+		var c := _field({"kind": "mplate", "half": 6.0, "w": 3.0, "lane": 1})
+		c.director.obstacles[0]["pole"] = c.pole if own else 1 - c.pole
+		c.path.cut(c.s + 14.0, c.s + 26.0, 255)
+		_go(c, 2.2)
+		_ok(e, c.alive == own, "мост %s полюса: жив %s" % ["своего" if own else "чужого", c.alive])
+	var x := _field({"kind": "shield", "half": 0.2, "w": 0.95, "lane": 1, "pole": -1})
+	_go(x, 2.0)
+	_ok(e, not x.alive, "глухой щит пропустил шар")
+	# у события всегда есть ширина на манёвр, золота в «Сокровищнице» не больше 60
+	for q in [[RunDirector.Ev.TREASURE, 3], [RunDirector.Ev.TRAIN, 0]]:
+		RunDirector.event_only = q[0]
+		for sd in 3:
+			var d := build(40 + sd, 1500.0, q[1])
+			for ev in d.events:
+				if not is_finite(float(ev["b"])) or float(ev["a"]) < d.path.tail() + 5.0 or float(ev["b"]) > 1500.0:
+					continue
+				var gold := 0
+				for it in d.items:
+					gold += int(it["kind"] == "coin" and float(it["s"]) >= float(ev["a"]) and float(it["s"]) <= float(ev["b"]))
+				_ok(e, int(ev["kind"]) != RunDirector.Ev.TREASURE or (gold >= 25 and gold <= 60), "золота в сокровищнице: %d" % gold)
+				if ev.has("train"):
+					_ok(e, int(ev["train"]) in [0, d.path.lane_count(float(ev["train_a"]) + 1.0) - 1], "поезд не с краю: %s" % ev)
+	RunDirector.event_only = -1
+	# разгром: препятствие ломается, забег продолжается
+	var s := _field({"kind": "block", "half": 0.6, "w": 0.75, "lane": 1})
+	s.director.events.append({"kind": RunDirector.Ev.SMASH, "world": 2, "a": s.s - 1.0, "b": s.s + 200.0})
+	_go(s, 1.6)
+	_ok(e, s.alive and s.stumble == 0.0, "в «Комикс-разгроме» препятствие остановило шар")
+	# недели, начатые до обновления, играют на прежней трассе
+	_ok(e, WeeklyRun.rules(WeeklyRun.GEN2_WEEK - 1)["gen"] == 1 and WeeklyRun.rules(WeeklyRun.GEN2_WEEK)["gen"] == 2, "трасса недели сменилась не с новой недели")
+	var h := ""
+	var old := RunDirector.new(RunPath.new(), 7919, 1, 1)
+	var at := 0.0
+	while at < 4000.0:
+		old.advance(at)
+		for f in old.forks:
+			if int(f["chosen"]) < 0 and at > float(f["split"]):
+				f["chosen"] = 1
+		at += 40.0
+	for o in old.obstacles:
+		h += "%s%.3f%.3f%d" % [o["kind"], o["s"], o["x"], o.get("pole", 9)]
+	for i in old.items:
+		h += "%s%.3f%.3f" % [i["kind"], i["s"], i["x"]]
+	_ok(e, h.md5_text() == "af170e28ec026722eafae13e752e9b9f", "прежняя трасса изменилась")
+
+
 func _events(e: Array[String]) -> void:
 	var kinds := {}
 	var spirals := 0
-	for sd in 5:
+	for sd in 15:
 		var p := RunPath.new()
-		var d := RunDirector.new(p, 300 + sd, sd)
+		var d := RunDirector.new(p, 300 + sd, sd % 5)
 		d.keep_log = true
 		var s := 0.0
 		var last_b := 0.0
@@ -256,7 +334,7 @@ func _events(e: Array[String]) -> void:
 				kinds[ev["kind"]] = true
 				var secs := (float(ev["b"]) - a) / RunDirector.speed(a)
 				_ok(e, secs > 9.0 and secs < 20.5, "событие %d длится %.1f с" % [ev["kind"], secs])
-				_ok(e, last_b == 0.0 or (a - last_b) / RunDirector.speed(a) > 60.0, "события слишком часто: %d и %d м" % [last_b, a])
+				_ok(e, last_b == 0.0 or (a - last_b) / RunDirector.speed((a + last_b) * 0.5) > 45.0, "события слишком часто: %d и %d м" % [last_b, a])
 				last_b = ev["b"]
 			for b in d.bare_sides:
 				if loops.has(b["a"]) or p.length() < float(b["b"]) + 60.0 or p.tail() > float(b["a"]) - 40.0:
@@ -267,7 +345,7 @@ func _events(e: Array[String]) -> void:
 				_ok(e, gap > 6.0, "виток спирали на %d м проходит в %.1f м от самого себя" % [b["a"], gap])
 		while not d.events.is_empty() and float(d.events[0]["b"]) < s:
 			d.events.pop_front()
-	_ok(e, kinds.size() == 5, "встретились не все события: %s" % [kinds.keys()])
+	_ok(e, kinds.size() == 15, "встретились не все события: %s" % [kinds.keys()])
 	_ok(e, spirals > 2, "спиралей мало: %d" % spirals)
 	var sim := _field()
 	var got := []
@@ -422,7 +500,7 @@ static func inspect(g: RunGame) -> Array[String]:
 		if node.has_node("Swing"):   # маятник: рама стоит, бьёт груз на конце плеча
 			var arm := node.get_node("Swing") as Node3D
 			drawn = arm.global_transform * Vector3(0, 0, -RunProps.SWING_L) - node.global_basis.z.normalized() * (RunProps.SWING_Z - RunProps.SWING_L)
-		if drawn.distance_to(sim.path.place(float(o["s"]), sim.ob_x(o)).origin) > 0.3 and o["kind"] != "rail":
+		if drawn.distance_to(sim.path.place(float(o["s"]), sim.ob_x(o)).origin) > 0.3 and not o["kind"] in ["rail", "mplate"]:   # эти лежат плитами вдоль дороги
 			out.append("%s нарисовано не там, где удар: %s, а должно быть %s, до него %.1f м, %s" % [o["kind"], drawn, sim.path.place(float(o["s"]), sim.ob_x(o)).origin, ds, o])
 	if st.debris.multimesh.instance_count != RunDebris.MAX or st.life.get_child_count() != RunStage.KINDS.size() + 1:
 		out.append("обломки или транспорт создают новые узлы")

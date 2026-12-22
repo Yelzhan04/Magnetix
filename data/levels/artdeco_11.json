@@ -11,7 +11,7 @@
    0,
    -1
   ],
-  "speed": 385,
+  "speed": 390,
   "starting_polarity": "N"
  },
  "blocks": [
@@ -22,7 +22,8 @@
    "block": "artdeco_challenge"
   },
   {
-   "block": "slow_gates"
+   "block": "scales_pendulum",
+   "swap": true
   },
   {
    "block": "safe_zone",
@@ -31,12 +32,32 @@
    }
   },
   {
-   "block": "pendulum_duo",
+   "block": "slow_gates",
    "mirror": true
   },
   {
-   "block": "gear_clock",
+   "block": "hand_gates",
+   "swap": true
+  },
+  {
+   "block": "event_zone",
+   "events": [
+    {
+     "type": "time_distortion",
+     "from": 150,
+     "to": 1850
+    }
+   ]
+  },
+  {
+   "block": "pendulum_duo"
+  },
+  {
+   "block": "spike_wall_squeeze",
    "mirror": true
+  },
+  {
+   "block": "gear_clock"
   },
   {
    "block": "orb_gate"

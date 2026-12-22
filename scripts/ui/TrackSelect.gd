@@ -50,6 +50,9 @@ class TrackCard extends Button:
 			st.draw_preview(ci, r, 0)
 		var x := size.x * 0.445
 		var tf := st.font(900)
+		if size.y < 150.0:
+			_draw_compact(ci, st, r, x, tf)
+			return
 		if locked:
 			_draw_locked(ci, st, r, x, tf)
 			return
@@ -62,6 +65,30 @@ class TrackCard extends Button:
 		Loc.card(ci, size.x, st.font(700), Vector2(x, 149), Loc.num("%d / %d" % [done, total]), 170, 23, Color("daebff"))
 		UIKit.draw_icon(ci, "star", Rect2(Loc.mx(size.x, x + 178, 32), 122, 32, 32), Color("ffd34d"))
 		Loc.card(ci, size.x, st.font(700), Vector2(x + 218, 149), Loc.num("%d / %d" % [stars.x, stars.y]), 110, 23, Color("ffe195"))
+		_frame(ci)
+
+	## Низкая карточка: название, полоса уровней и счёт в две строки — чтобы все пять миров были видны.
+	func _draw_compact(ci, st: TrackStyle, r: Rect2, x: float, tf: Font) -> void:
+		var h := size.y
+		var w := size.x - x - 20
+		var u := clampf(h / 110.0, 0.74, 1.2)
+		if locked:
+			ci.draw_rect(r, Color(0.02, 0.02, 0.05, 0.66))
+			UIKit.draw_icon(ci, "lock", Rect2(Loc.mx(size.x, size.x - 66, 42), h * 0.5 - 21, 42, 42), Color(1, 1, 1, 0.9))
+			Loc.card(ci, size.x, tf, Vector2(x, h * 0.44), st.title, w - 64, int(29 * u * st.font_size_scale), Color("cfdef0"))
+			Loc.card(ci, size.x, Magnetism.font(600), Vector2(x, h * 0.8), lock_hint.replace("\n", " "), w - 56, 19, Color(1, 1, 1, 0.82))
+			_frame(ci)
+			return
+		Loc.card(ci, size.x, tf, Vector2(x, h * 0.44), st.title, w, int(31 * u), Color.WHITE)
+		var fs := int(22 * u)
+		var y := h * 0.82
+		var step := (w - 208.0 * u) / maxf(total, 1)
+		for i in total:
+			ci.draw_rect(Rect2(Loc.mx(size.x, x + step * i, step - 3), y - fs * 0.62, step - 3, 8), st.ui_accent if i < done else Color("374763"))
+		var tx := x + w - 200.0 * u
+		Loc.card(ci, size.x, st.font(700), Vector2(tx, y), Loc.num("%d/%d" % [done, total]), 78 * u, fs, Color("daebff"))
+		UIKit.draw_icon(ci, "star", Rect2(Loc.mx(size.x, tx + 82 * u, 26 * u), y - fs * 0.95, 26 * u, 26 * u), Color("ffd34d"))
+		Loc.card(ci, size.x, st.font(700), Vector2(tx + 114 * u, y), Loc.num("%d/%d" % [stars.x, stars.y]), 86 * u, fs, Color("ffe195"))
 		_frame(ci)
 
 	func _draw_locked(ci, st: TrackStyle, r: Rect2, x: float, tf: Font) -> void:
@@ -278,7 +305,9 @@ func _ready() -> void:
 	_title.add_theme_constant_override("shadow_offset_y", 6)
 	box.add_child(_title)
 	var hero := Control.new()
-	hero.custom_minimum_size.y = 166
+	# Невысокий экран: главные карточки ниже, чтобы хватило места мирам
+	var low := get_viewport_rect().size.y < 1400.0
+	hero.custom_minimum_size.y = 150 if low else 166
 	hero.draw.connect(func() -> void: UIKit.panorama(hero, Rect2(Vector2.ZERO, hero.size), 0))
 	box.add_child(hero)
 	var sid_now := GameManager.style_id
@@ -296,18 +325,20 @@ func _ready() -> void:
 	# отступы, а не position: в арабском Godot отразит их сам, когда узнает ширину
 	play.anchor_left = 0.45
 	play.anchor_right = 0.94
-	play.offset_top = 18
-	play.offset_bottom = 102
+	play.offset_top = 12 if low else 18
+	play.offset_bottom = 94 if low else 102
 	var target := UIKit.label("%s  ·  %s" % [TrackStyles.by_id(sid_now).title, Loc.num("%02d" % (idx + 1))], 22)
 	target.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UIKit.fit_text(target)
 	hero.add_child(target)
 	target.anchor_left = 0.44
 	target.anchor_right = 0.95
-	target.offset_top = 114
-	target.offset_bottom = 148
+	target.offset_top = 104 if low else 114
+	target.offset_bottom = 138 if low else 148
 	var run := RunCard.new()
 	run.name = "RunCard"
+	if low:
+		run.custom_minimum_size.y = 138
 	run.pressed.connect(func() -> void:
 		AudioManager.play("ui_tap")
 		GameManager.play_infinite())
@@ -335,6 +366,14 @@ func _ready() -> void:
 	box.add_child(daily)
 	_daily = daily
 
+	# Все пять миров помещаются без прокрутки: высота карточки — по свободному месту.
+	scroll.resized.connect(func() -> void:
+		var n := _cards.size()
+		var sep := 8.0 if scroll.size.y < 560.0 else 12.0
+		list.add_theme_constant_override("separation", int(sep))
+		for c in _cards:
+			c.custom_minimum_size.y = clampf(floorf((scroll.size.y - sep * (n - 1)) / n), 78.0, 176.0)
+			c.queue_redraw())
 	var styles := TrackStyles.all()
 	for i in styles.size():
 		var card := TrackCard.new(styles[i], i)

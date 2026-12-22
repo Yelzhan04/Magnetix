@@ -17,6 +17,8 @@ var theme_name := ""
 var accent := Color.WHITE
 var mechanics: Array[String] = []
 var world_event := ""
+## Какая механика впервые встречается на уровне N (значок в списке уровней); "" — никакая.
+var level_new: Array[String] = []
 var combo_tiers: Array = DEFAULT_TIERS
 var comic_words := false
 var hud_plate := 0.35
@@ -48,6 +50,8 @@ func _read(d: Dictionary) -> void:
 	accent = Color(str(d.get("accent", "ffffff")))
 	for m in d.get("mechanics", []):
 		mechanics.append(str(m))
+	for m in d.get("level_new", []):
+		level_new.append(str(m))
 	world_event = str(d.get("world_event", ""))
 	var tiers: Variant = d.get("combo_tiers", DEFAULT_TIERS)
 	if typeof(tiers) == TYPE_ARRAY and not (tiers as Array).is_empty():

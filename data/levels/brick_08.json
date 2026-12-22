@@ -11,7 +11,7 @@
    0,
    -1
   ],
-  "speed": 370,
+  "speed": 376,
   "starting_polarity": "N"
  },
  "blocks": [
@@ -22,7 +22,8 @@
    "block": "crane_wall"
   },
   {
-   "block": "crane_yard"
+   "block": "sorter_line",
+   "mirror": true
   },
   {
    "block": "event_zone",
@@ -35,11 +36,23 @@
    ]
   },
   {
-   "block": "crane_wall",
+   "block": "crane_yard"
+  },
+  {
+   "block": "ladle_line",
    "mirror": true
   },
   {
+   "block": "coin_arc_bonus",
+   "params": {
+    "bonus": "health"
+   }
+  },
+  {
    "block": "conveyor_line"
+  },
+  {
+   "block": "electric_fence"
   },
   {
    "block": "orb_gate"

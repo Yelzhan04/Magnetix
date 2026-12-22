@@ -11,6 +11,9 @@ const BOARD := "weekly_infinite"
 const MEDALS := [900, 1900, 3200]
 const MEDAL_COLORS := [Color("d08a4e"), Color("cfdcf0"), Color("ffd34d")]
 const PAST := 8
+## С этой недели (понедельник 28.12.2026) трассу строит вторая версия генератора. Неделя, которая уже
+## шла, доигрывается на прежней трассе: рекорды внутри неё остаются сравнимыми.
+const GEN2_WEEK := 2974
 
 static var provider := LeaderboardProvider.new()
 
@@ -25,7 +28,7 @@ static func week() -> int:
 
 ## Условия недели: одинаковы на всех устройствах.
 static func rules(w: int) -> Dictionary:
-	return {"seed": hash("magnetix-weekly-%d" % w), "world": posmod(w, RunStage.KINDS.size())}
+	return {"seed": hash("magnetix-weekly-%d" % w), "world": posmod(w, RunStage.KINDS.size()), "gen": 1 if w < GEN2_WEEK else 2}
 
 
 ## Результаты текущей недели; прошлая уходит в историю.

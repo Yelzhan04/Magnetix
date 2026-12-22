@@ -11,7 +11,7 @@
    0,
    -1
   ],
-  "speed": 365,
+  "speed": 380,
   "starting_polarity": "N"
  },
  "blocks": [
@@ -31,14 +31,20 @@
    }
   },
   {
-   "block": "overload_wave"
-  },
-  {
-   "block": "mine_turret",
-   "mirror": true
+   "block": "echo_turrets"
   },
   {
    "block": "electric_fence"
+  },
+  {
+   "block": "heat_run"
+  },
+  {
+   "block": "overload_alternate",
+   "mirror": true
+  },
+  {
+   "block": "polar_patrol"
   },
   {
    "block": "orb_gate"

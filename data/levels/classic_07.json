@@ -11,7 +11,7 @@
    0,
    -1
   ],
-  "speed": 355,
+  "speed": 372,
   "starting_polarity": "N"
  },
  "blocks": [
@@ -22,7 +22,7 @@
    "block": "flip_duel"
   },
   {
-   "block": "mine_field"
+   "block": "echo_walk"
   },
   {
    "block": "safe_zone",
@@ -31,15 +31,16 @@
    }
   },
   {
-   "block": "flip_walls",
-   "mirror": true
-  },
-  {
    "block": "slide_spikes"
   },
   {
-   "block": "flip_duel",
-   "swap": true
+   "block": "overload_wave"
+  },
+  {
+   "block": "drone_hunt"
+  },
+  {
+   "block": "gravity_tunnel"
   },
   {
    "block": "orb_gate",

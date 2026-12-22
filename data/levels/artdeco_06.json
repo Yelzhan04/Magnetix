@@ -11,7 +11,7 @@
    0,
    -1
   ],
-  "speed": 360,
+  "speed": 368,
   "starting_polarity": "N"
  },
  "blocks": [
@@ -20,6 +20,9 @@
   },
   {
    "block": "pendulum_duo"
+  },
+  {
+   "block": "scales_hall"
   },
   {
    "block": "coin_arc_bonus",
@@ -31,8 +34,13 @@
    "block": "rhythm_gates"
   },
   {
-   "block": "pendulum_duo",
-   "mirror": true
+   "block": "slide_spikes"
+  },
+  {
+   "block": "clock_tower"
+  },
+  {
+   "block": "magnet_island"
   },
   {
    "block": "orb_gate"

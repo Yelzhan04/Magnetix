@@ -11,7 +11,7 @@
    0,
    -1
   ],
-  "speed": 360,
+  "speed": 376,
   "starting_polarity": "N"
  },
  "blocks": [
@@ -22,20 +22,31 @@
    "block": "island_chain"
   },
   {
+   "block": "magnet_island"
+  },
+  {
+   "block": "drone_hunt",
+   "mirror": true
+  },
+  {
    "block": "coin_arc_bonus",
    "params": {
     "bonus": "magnet"
    }
   },
   {
-   "block": "magnet_island"
-  },
-  {
    "block": "secret_route"
   },
   {
-   "block": "island_chain",
+   "block": "crusher_alley"
+  },
+  {
+   "block": "echo_walk",
    "mirror": true
+  },
+  {
+   "block": "polar_beams",
+   "swap": true
   },
   {
    "block": "orb_gate"

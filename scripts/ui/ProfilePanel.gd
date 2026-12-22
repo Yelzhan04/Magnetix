@@ -5,6 +5,9 @@ extends Control
 
 signal closed
 
+var _pages: Array[VBoxContainer] = []
+var _tabs: Array[Button] = []
+
 
 ## Портрет: надетый шар и рамка «Поделиться».
 class Portrait extends Control:
@@ -34,20 +37,30 @@ func _ready() -> void:
 	add_child(dim)
 	var v := UIKit.center_panel(self, 660)
 	UIKit.ribbon_window(v, Loc.t("PROFILE_TITLE"), _close)
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(600, minf(1090.0, get_viewport_rect().size.y - 260.0))
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	v.add_child(scroll)
-	UIKit.drag_scroll(scroll)
-	var box := VBoxContainer.new()
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.add_theme_constant_override("separation", 14)
-	var pad := MarginContainer.new()   # место под полосу прокрутки
-	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pad.add_theme_constant_override("margin_right", 14)
-	scroll.add_child(pad)
-	pad.add_child(box)
-	_head(box)
+	v.custom_minimum_size.x = 600
+	v.add_theme_constant_override("separation", 14)
+	_head(v)
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 12)
+	v.add_child(tabs)
+	# обе вкладки лежат друг на друге: высота окна при переключении не прыгает
+	var pages := MarginContainer.new()
+	v.add_child(pages)
+	for i in 2:
+		var page := VBoxContainer.new()
+		page.add_theme_constant_override("separation", 12)
+		pages.add_child(page)
+		_pages.append(page)
+		var b := UIKit.pill(Loc.t(["PROFILE_TAB_RECORDS", "PROFILE_WORLDS"][i]), 24, UIKit.PILL_OFF)
+		b.custom_minimum_size = Vector2(0, 62)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UIKit.fit_text(b, 14)
+		b.pressed.connect(func() -> void:
+			AudioManager.play("ui_tap", -4.0)
+			_open(i))
+		tabs.add_child(b)
+		_tabs.append(b)
+	var box := _pages[0]
 	var d := SaveManager.data
 	var ach := Achievements.all()
 	var g := GridContainer.new()
@@ -62,7 +75,7 @@ func _ready() -> void:
 	_tile(g, "coin", Loc.t("PROFILE_COINS"), str(int(d["stats"].get("coins_earned", 0))), Color("ffc535"))
 	_tile(g, "ball", Loc.t("PROFILE_ITEMS"), "%d / %d" % [PlayerProfile.items_owned(), PlayerProfile.items_total()], Color("b46bff"))
 	_wide(box, Loc.t("PROFILE_ACH"), (d["achievements"] as Dictionary).size(), ach.size(), Color("ffd34d"), "")
-	box.add_child(UIKit.label(Loc.t("PROFILE_WORLDS"), 26, 900, UIKit.st().ui_title))
+	box = _pages[1]
 	for id in Catalog.WORLDS:
 		if id == "any":
 			continue
@@ -72,7 +85,16 @@ func _ready() -> void:
 	var note := UIKit.label(Loc.t("PROFILE_LOCAL"), 19, 600, Color(UIKit.st().ui_text, 0.65))
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(note)
+	v.add_child(note)
+	_open(1 if "--qa-profile=worlds" in OS.get_cmdline_user_args() else 0)
+
+
+## Показать вкладку: 0 — рекорды, 1 — миры.
+func _open(i: int) -> void:
+	for k in 2:
+		_pages[k].modulate.a = 1.0 if k == i else 0.0
+		_pages[k].process_mode = Node.PROCESS_MODE_INHERIT if k == i else Node.PROCESS_MODE_DISABLED
+		UIKit.paint_pill(_tabs[k], UIKit.PILL_ON if k == i else UIKit.PILL_OFF)
 
 
 func _head(box: VBoxContainer) -> void:

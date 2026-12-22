@@ -11,7 +11,7 @@
    0,
    -1
   ],
-  "speed": 375,
+  "speed": 380,
   "starting_polarity": "N"
  },
  "blocks": [
@@ -19,7 +19,12 @@
    "block": "start_runway"
   },
   {
-   "block": "platform_party"
+   "block": "platform_party",
+   "mirror": true
+  },
+  {
+   "block": "letter_gates",
+   "mirror": true
   },
   {
    "block": "safe_zone",
@@ -31,10 +36,18 @@
    "block": "moving_platforms"
   },
   {
-   "block": "gate_rush"
+   "block": "bumper_letters",
+   "mirror": true
   },
   {
-   "block": "platform_party",
+   "block": "gate_rush",
+   "mirror": true
+  },
+  {
+   "block": "gravity_tunnel"
+  },
+  {
+   "block": "tnt_zigzag",
    "mirror": true
   },
   {

@@ -15,7 +15,9 @@ const OBJECT_TYPES := ["blue", "red", "neutral", "crumble", "spikes", "spike_wal
 	"panel", "mine", "turret", "gravity", "portal", "box", "tnt", "bounce", "pgate",
 	"pendulum", "mgate", "gear", "timezone", "conveyor", "cargo", "crane", "dwall",
 	# v8: магнитный остров посреди трассы и стена-перевёртыш отдельным объектом
-	"island", "flip"]
+	"island", "flip",
+	# Второй набор механик: в каждой важен полюс шара
+	"plaser", "drone", "echo", "heat", "letter", "bumper", "scales", "hand", "sorter", "ladle"]
 const BLOCK_DIR := "res://data/blocks/"
 const WALL_W := 40.0
 const RUNWAY := 1600.0
@@ -53,6 +55,17 @@ const OBSTACLE_SCRIPTS := {
 	"cargo": preload("res://scripts/obstacles/FallingCargo.gd"),
 	"crane": preload("res://scripts/obstacles/Crane.gd"),
 	"dwall": preload("res://scripts/obstacles/DestructibleWall.gd"),
+	# Второй набор механик
+	"plaser": preload("res://scripts/obstacles/PolarLaser.gd"),
+	"drone": preload("res://scripts/obstacles/HunterDrone.gd"),
+	"echo": preload("res://scripts/obstacles/EchoMine.gd"),
+	"heat": preload("res://scripts/obstacles/HeatWall.gd"),
+	"letter": preload("res://scripts/obstacles/FallingLetter.gd"),
+	"bumper": preload("res://scripts/obstacles/Bumper.gd"),
+	"scales": preload("res://scripts/obstacles/Scales.gd"),
+	"hand": preload("res://scripts/obstacles/ClockHand.gd"),
+	"sorter": preload("res://scripts/obstacles/SorterBelt.gd"),
+	"ladle": preload("res://scripts/obstacles/MetalLadle.gd"),
 }
 
 var data: Dictionary = {}
@@ -391,8 +404,15 @@ func _build_object(o: Dictionary, ctx: Dictionary) -> void:
 			match type:
 				"tnt":
 					cfg2["tnt"] = true
-				"pgate":
+				"pgate", "plaser", "letter":
 					cfg2["pole"] = _pole_name(str(raw.get("pole", "blue")), ctx)
+				"scales", "bumper":
+					cfg2["left"] = _pole_name(str(raw.get("left", "blue")), ctx)
+				"sorter":
+					var crates: Array = []
+					for c in raw.get("crates", []):
+						crates.append([c[0], c[1], _pole_name(str(c[2]), ctx)])
+					cfg2["crates"] = crates
 				"portal":
 					var ex := _pos(raw.get("to", [720.0 - float(raw.get("pos", [64, 0])[0]), float(raw.get("pos", [64, 0])[1]) + 600.0]), ctx)
 					cfg2["exit_world"] = [ex.x, ex.y]
@@ -433,6 +453,14 @@ func _mirror_cfg(type: String, cfg: Dictionary) -> void:
 			cfg["phase"] = float(cfg.get("phase", 0.0)) + float(cfg.get("period", 2.6)) * 0.5
 		"crane":
 			cfg["phase"] = float(cfg.get("phase", 0.0)) + float(cfg.get("dwell", 1.2)) + float(cfg.get("move", 0.9))
+		"scales", "bumper":
+			cfg["left"] = BallMod.flip_name(str(cfg.get("left", "blue")))
+		"hand":
+			cfg["at"] = posmod(4 - int(cfg.get("at", 0)), 8)
+			cfg["dir"] = -float(cfg.get("dir", 1.0))
+		"sorter":
+			for c in cfg["crates"]:
+				c[1] = "R" if str(c[1]) == "L" else ("L" if str(c[1]) == "R" else c[1])
 	# Всё, что крепится к стене, переезжает на другую стену
 	if cfg.has("side"):
 		cfg["side"] = "R" if str(cfg["side"]) == "L" else "L"

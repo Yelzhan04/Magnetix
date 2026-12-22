@@ -494,6 +494,10 @@ func set_tint(c: Color) -> void:
 
 
 var _scenery_time := 0.0
+var _scenery_rate := 1.0
+var _flip_age := 9.0
+var _flip_pole := -1
+var _mood := 0.0
 
 
 func _process(delta: float) -> void:
@@ -502,11 +506,21 @@ func _process(delta: float) -> void:
 	var p2 := player.interpolated_position()
 	if ball:
 		ball.sync(p2, player.side_velocity(), delta)
-		_scenery_time += delta
+		# Часы декора: в зоне времени шестерни идут медленнее, перед перегрузкой цеха вентиляторы разгоняются
+		_scenery_rate = move_toward(_scenery_rate, clampf(Obstacle.speed_scale, 0.35, 1.0) * (2.2 if _event_on and not reduce_motion else 1.0), delta * 1.6)
+		_scenery_time += delta * _scenery_rate
+		_flip_age += delta
+		if ball.pole != _flip_pole:
+			_flip_pole = ball.pole
+			_flip_age = 0.0
+		_mood = move_toward(_mood, _combo_k, delta * 1.5)
 		for m: ShaderMaterial in [theme.scenery, theme.gates]:
 			m.set_shader_parameter("clock", _scenery_time)
 			m.set_shader_parameter("field_pos", ball.position)
 			m.set_shader_parameter("charge", ball.light.light_color)
+			m.set_shader_parameter("flip_age", _flip_age)
+			m.set_shader_parameter("combo", _mood)
+			m.set_shader_parameter("alive", 0.0 if reduce_motion else 1.0)
 		if floor_mat:
 			floor_mat.set_shader_parameter("ball_pos", ball.position)
 			if not real_lights:

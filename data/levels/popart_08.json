@@ -11,7 +11,7 @@
    0,
    -1
   ],
-  "speed": 370,
+  "speed": 376,
   "starting_polarity": "N"
  },
  "blocks": [
@@ -32,15 +32,24 @@
    ]
   },
   {
+   "block": "bumper_letters"
+  },
+  {
    "block": "crate_alley",
    "mirror": true
   },
   {
-   "block": "bounce_combo",
+   "block": "tnt_chain"
+  },
+  {
+   "block": "letter_rain",
    "mirror": true
   },
   {
-   "block": "tnt_chain"
+   "block": "slide_spikes"
+  },
+  {
+   "block": "laser_gate"
   },
   {
    "block": "orb_gate"

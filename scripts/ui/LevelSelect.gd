@@ -29,6 +29,7 @@ class LevelCard extends Button:
 	var best := 0
 	var locked := false
 	var st: TrackStyle
+	var fresh := ""   # механика, которая впервые встречается на этом уровне
 
 	func _init(s: TrackStyle, n: int, t: String, stars_got: int, best_score: int, is_locked: bool) -> void:
 		st = s
@@ -77,11 +78,16 @@ class LevelCard extends Button:
 		var x := 132.0
 		var text_col := Color(st.ui_text, 1.0 if not locked else 0.45)
 		var heading := ("%02d   " % num if locked else "") + title
-		Loc.card(ci, size.x, st.font(800), Vector2(x, 54), heading, size.x - x - 20, int(32 * st.font_size_scale), text_col)
+		var chip := 84.0 if fresh != "" else 0.0
+		Loc.card(ci, size.x, st.font(800), Vector2(x, 54), heading, size.x - x - 20 - chip, int(32 * st.font_size_scale), text_col)
 		for i in 3:
 			UIKit.draw_icon(ci, "star" if i < stars else "star_empty", Rect2(Loc.mx(size.x, x + i * 42, 36), 70, 36, 36), Color("ffd34d") if not locked else Color(st.ui_text, 0.25))
-		var sub: String = Loc.t("LVL_LOCKED", {"n": num - 1}) if locked else (Loc.t("LVL_BEST", {"n": best}) if best > 0 else _kind(num))
-		Loc.card(ci, size.x, st.font(600), Vector2(x + 140, 98), sub, size.x - x - 160, int(22 * st.font_size_scale), Color(text_col, 0.7))
+		var sub: String = Loc.t("LVL_LOCKED", {"n": num - 1}) if locked else (Loc.t("LVL_BEST", {"n": best}) if best > 0 else (Loc.t("MECH_" + fresh) if fresh != "" else _kind(num)))
+		if fresh != "":
+			var cc := Vector2(Loc.mx(size.x, size.x - 56), size.y * 0.5)
+			ci.draw_circle(cc, 34, Color(st.ui_accent, 0.16 if not locked else 0.07), true, -1.0, true)
+			MechIcon.paint(ci, fresh, Rect2(cc - Vector2(21, 21), Vector2(42, 42)), Color(st.ui_accent if not locked else st.ui_text, 1.0 if not locked else 0.55))
+		Loc.card(ci, size.x, st.font(600), Vector2(x + 140, 98), sub, size.x - x - 160 - chip, int(22 * st.font_size_scale), Color(text_col, 0.7))
 
 
 ## v8: «Бесконечный забег» этого мира — после списка уровней. Открывается после уровня 1.
@@ -194,12 +200,17 @@ func _ready() -> void:
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(list)
 	var levels := GameManager.levels_of(sid)
+	var news := WorldConfig.for_style(sid).level_new
+	var now: LevelCard = null
 	for i in levels.size():
 		var info: Dictionary = levels[i]
 		var rec := SaveManager.level_record(info["id"])
 		var card := LevelCard.new(style, i + 1, GameManager.level_title(info), int(rec.get("stars", 0)), int(rec.get("best_score", 0)),
 				not GameManager.is_unlocked(sid, i))
+		card.fresh = news[i] if i < news.size() else ""
 		card.current = not card.locked and not bool(rec.get("completed", false))
+		if card.current:
+			now = card
 		card.modulate.a = 0
 		card.create_tween().tween_property(card, "modulate:a", 1.0, 0.22).set_delay(mini(i, 5) * 0.035)
 		card.pressed.connect(_play.bind(i))
@@ -232,7 +243,30 @@ func _ready() -> void:
 	_fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_fade)
 	SettingsPanel.follow_language(self)
+	if now:
+		_approach(scroll, now)
 	create_tween().tween_property(_fade, "modulate:a", 0.0, 0.25)
+
+
+## Короткий подъезд списка к текущему уровню. Касание пальцем сразу отдаёт список игроку.
+func _approach(scroll: ScrollContainer, card: Control) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not is_instance_valid(card) or not is_inside_tree():
+		return
+	var to := maxf(0.0, card.position.y - (scroll.size.y - card.size.y) * 0.35)
+	if to < 40.0:
+		return
+	scroll.scroll_vertical = int(maxf(0.0, to - 420.0))
+	if Stage3D.reduce_motion:
+		scroll.scroll_vertical = int(to)
+		return
+	var tw := create_tween()
+	tw.tween_method(func(v: float) -> void:
+		if not _drag.held():
+			scroll.scroll_vertical = int(v)
+		else:
+			tw.kill(), float(scroll.scroll_vertical), to, 0.55).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
 ## Уже уходим с экрана (нажата карточка или «назад»): двойные нажатия игнорируются.

@@ -11,7 +11,7 @@
    0,
    -1
   ],
-  "speed": 395,
+  "speed": 400,
   "starting_polarity": "N"
  },
  "blocks": [
@@ -28,7 +28,14 @@
    }
   },
   {
-   "block": "cargo_rain"
+   "block": "sorter_line"
+  },
+  {
+   "block": "cargo_rain",
+   "mirror": true
+  },
+  {
+   "block": "ladle_heat"
   },
   {
    "block": "event_zone",
@@ -39,6 +46,10 @@
      "to": 1850
     }
    ]
+  },
+  {
+   "block": "crusher_alley",
+   "mirror": true
   },
   {
    "block": "crane_wall"

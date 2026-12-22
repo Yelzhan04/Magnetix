@@ -24,11 +24,16 @@ func think() -> void:
 	var v := maxf(sim.speed, 10.0)
 	# полюс под ближайшие ворота
 	for o in sim.director.obstacles:
-		var ds := float(o["s"]) - sim.s
-		if o["kind"] == "gate" and ds > 0.0:
-			if ds < v * 0.6 and int(o["pole"]) != sim.pole:
-				sim.flip()
-			break
+		if not o["kind"] in ["gate", "shield", "mplate", "pcrate"] or o.has("dead") or int(o["pole"]) < 0:
+			continue
+		var near := float(o["s"]) - (float(o["half"]) if o["kind"] == "mplate" else 0.0) - sim.s
+		if near <= 0.0 and (o["kind"] != "mplate" or float(o["s"]) + float(o["half"]) < sim.s - 0.3):
+			continue
+		if o["kind"] in ["shield", "pcrate"] and absf(sim.path.lane_x(float(o["s"]), mini(sim.lane, sim.path.lane_count(float(o["s"])) - 1)) - float(o["x"])) > 0.6:
+			continue
+		if near < v * (0.6 if o["kind"] != "mplate" else 0.4) and int(o["pole"]) != sim.pole:
+			sim.flip()
+		break
 	if sim.time < _wait or absf(sim.off) > 0.25:
 		return
 	var n := sim.path.lane_count(sim.s)
@@ -43,12 +48,24 @@ func think() -> void:
 		for l in 8:
 			if l >= m or (sim.path.is_hole(cs, l) or sim.path.is_hole(cs + 0.5, l)) and not _over(cs):
 				bad[c * 8 + l] = 1
+	# магнитный мост держит, если вовремя сменить полюс; у щитов и ящиков N/S полосу не меняем
+	var hold := PackedByteArray()
+	hold.resize(cells + 1)
 	for o in sim.director.obstacles:
 		var kind: String = o["kind"]
-		if kind in ["pad", "ferry", "rail", "gate"] or o.has("dead"):
+		if kind == "mplate":
+			for c in range(maxi(0, int(float(o["s"]) - float(o["half"]) - sim.s) - 1), mini(cells, int(float(o["s"]) + float(o["half"]) - sim.s) + 1) + 1):
+				for l in sim.path.lane_count(sim.s + c * CELL):
+					bad[c * 8 + l] = 0
+			continue
+		if kind in ["shield", "pcrate"] and int(o["pole"]) >= 0:
+			for c in range(maxi(0, int(float(o["s"]) - sim.s) - 3), mini(cells, int(float(o["s"]) - sim.s) + 2) + 1):
+				hold[c] = 1
+			continue
+		if kind in ["pad", "ferry", "rail", "gate", "belt"] or o.has("dead"):
 			continue
 		var ds := float(o["s"]) - sim.s
-		if ds > cells * CELL:
+		if ds - float(o["half"]) > cells * CELL:
 			break
 		var half := float(o["half"]) + 1.0
 		if ds < -half:
@@ -94,7 +111,7 @@ func think() -> void:
 				for k in range(c, e + 1):
 					# первую половину перестроения занята старая полоса, вторую — новая
 					var u := float(k - c) / maxf(1.0, e - c)
-					if (u < 0.75 and bad[k * 8 + l] == 1) or (u > 0.25 and bad[k * 8 + to] == 1):
+					if hold[k] == 1 or (u < 0.75 and bad[k * 8 + l] == 1) or (u > 0.25 and bad[k * 8 + to] == 1):
 						ok = false
 						break
 				if ok:

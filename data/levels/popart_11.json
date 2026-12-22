@@ -11,7 +11,7 @@
    0,
    -1
   ],
-  "speed": 385,
+  "speed": 390,
   "starting_polarity": "N"
  },
  "blocks": [
@@ -22,7 +22,7 @@
    "block": "popart_challenge"
   },
   {
-   "block": "platform_party"
+   "block": "letter_gates"
   },
   {
    "block": "safe_zone",
@@ -31,8 +31,11 @@
    }
   },
   {
-   "block": "tnt_zigzag",
-   "mirror": true
+   "block": "bumper_letters",
+   "swap": true
+  },
+  {
+   "block": "platform_party"
   },
   {
    "block": "event_zone",
@@ -45,7 +48,15 @@
    ]
   },
   {
+   "block": "crusher_alley",
+   "mirror": true
+  },
+  {
    "block": "bounce_combo"
+  },
+  {
+   "block": "color_gates",
+   "mirror": true
   },
   {
    "block": "orb_gate"
