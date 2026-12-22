@@ -27,6 +27,9 @@ GameManager="*res://scripts/core/GameManager.gd"
 AudioManager="*res://scripts/audio/AudioManager.gd"
 Loading="*res://scripts/ui/LevelLoading.gd"
 PerfProbe="*res://scripts/core/PerfProbe.gd"
+Analytics="*res://scripts/analytics/Analytics.gd"
+Ads="*res://scripts/ads/AdService.gd"
+Store="*res://scripts/iap/StoreService.gd"
 
 [display]
 

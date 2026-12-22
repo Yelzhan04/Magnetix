@@ -27,7 +27,7 @@ static func all() -> Array[Dictionary]:
 static func next_goal() -> Dictionary:
 	var best: Dictionary = {}
 	for s in all():
-		if SaveManager.owns_skin(str(s["id"])):
+		if SaveManager.owns_skin(str(s["id"])) or str(s.get("source", "")) != "":
 			continue
 		if best.is_empty() or int(s.get("price", 0)) < int(best.get("price", 0)):
 			best = s

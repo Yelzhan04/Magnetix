@@ -215,7 +215,7 @@ func _ready() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	box.add_child(row)
-	var skins := UIKit.button(Loc.t("SKINS_TITLE"), 30)
+	var skins := UIKit.button(Loc.t("SHOP_TITLE"), 30)
 	skins.custom_minimum_size = Vector2(0, 90)
 	skins.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	skins.pressed.connect(GameManager.open_skins)

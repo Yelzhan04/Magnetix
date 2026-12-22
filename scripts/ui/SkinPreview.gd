@@ -42,6 +42,8 @@ var _run := Vector2(126.0, 0.0)
 var _run_vx := 0.0
 var _landed := true
 var _cam_follow := Vector3.ZERO
+var _win: Dictionary = {}      # эффект победы, который повторяется в превью
+var _win_t := 0.0
 var _px := Vector2.ZERO
 
 
@@ -176,6 +178,22 @@ func show_skin(sk: Dictionary) -> void:
 	_next_switch = 1.6
 
 
+## Примерка: шар и набор эффектов (до покупки). show_win — проигрывать эффект победы.
+func show_look(sk: Dictionary, look: Dictionary, show_win: bool) -> void:
+	ball.loadout = look
+	ball.trail_duration = 0.55 if not (look.get("trail", {}) as Dictionary).is_empty() else 0.32
+	_reset_trail()
+	show_skin(sk)
+	_win = look.get("win", {}) if show_win else {}
+	_win_t = 0.5
+
+
+## Показать эффект победы ещё раз (касание превью).
+func replay() -> void:
+	if not _win.is_empty() and _win_t > 0.4:
+		_win_t = 0.05
+
+
 ## Быстрый оборот шара (выбор скина, касание превью).
 func spin(power: float = 1.0) -> void:
 	_spin_v = maxf(_spin_v, 22.0 * power)
@@ -197,6 +215,11 @@ func _process(delta: float) -> void:
 		return
 	_t += delta
 	_next_switch -= delta
+	if not _win.is_empty():
+		_win_t -= delta
+		if _win_t <= 0.0:
+			_win_t = 3.2
+			CosmeticFx.win(ball.global_position + Vector3(0, 0, -0.2), _win, self)
 	var switched := false
 	if _next_switch <= 0.0:
 		_next_switch = 1.8 if mode == Mode.SHOWCASE else 0.75 + 0.45 * (0.5 + 0.5 * sin(_t * 2.3))
@@ -236,6 +259,7 @@ func _process_showcase(delta: float) -> void:
 
 
 func _process_track(delta: float, switched: bool) -> void:
+	delta = minf(delta, 1.0 / 30.0)   # на медленном кадре пружина шара иначе «разлетается»
 	if switched:
 		_landed = false
 	# Шар тянет к стене своего цвета: пружина с затуханием, как короткий перелёт в игре

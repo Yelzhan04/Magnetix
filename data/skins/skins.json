@@ -1,5 +1,5 @@
 {
- "_comment": "12 скинов шара. Скины меняют только вид, не характеристики. pattern — режим шейдера shaders/energy_core.gdshader; particles/switch_fx/appear — см. scripts/view3d/BallView3D.gd. Названия — SKIN_<id> в locale/content.csv",
+ "_comment": "Скины шара (14 исходных + 5 из комплектов + эксклюзивные). Скины меняют только вид, не характеристики. pattern — режим шейдера shaders/energy_core.gdshader; particles/switch_fx/appear — см. scripts/view3d/BallView3D.gd. Названия — SKIN_<id> в locale/content.csv",
  "skins": [
   {
    "id": "default",
@@ -9,7 +9,8 @@
    "glow": "19e6ff",
    "particles": "spark",
    "switch_fx": "ring",
-   "appear": "pop"
+   "appear": "pop",
+   "rarity": "common"
   },
   {
    "id": "plasma",
@@ -19,7 +20,8 @@
    "glow": "e040fb",
    "particles": "spark",
    "switch_fx": "double",
-   "appear": "implode"
+   "appear": "implode",
+   "rarity": "common"
   },
   {
    "id": "fire",
@@ -29,7 +31,8 @@
    "glow": "ff6a00",
    "particles": "ember",
    "switch_fx": "nova",
-   "appear": "beam"
+   "appear": "beam",
+   "rarity": "common"
   },
   {
    "id": "ice",
@@ -39,7 +42,8 @@
    "glow": "7fd8ff",
    "particles": "flake",
    "switch_fx": "shards",
-   "appear": "pop"
+   "appear": "pop",
+   "rarity": "common"
   },
   {
    "id": "toxic",
@@ -49,7 +53,8 @@
    "glow": "6dff2a",
    "particles": "bubble",
    "switch_fx": "nova",
-   "appear": "implode"
+   "appear": "implode",
+   "rarity": "common"
   },
   {
    "id": "galaxy",
@@ -59,7 +64,8 @@
    "glow": "7b4dff",
    "particles": "star",
    "switch_fx": "double",
-   "appear": "implode"
+   "appear": "implode",
+   "rarity": "rare"
   },
   {
    "id": "electric",
@@ -69,7 +75,8 @@
    "glow": "4dc3ff",
    "particles": "bolt",
    "switch_fx": "nova",
-   "appear": "beam"
+   "appear": "beam",
+   "rarity": "rare"
   },
   {
    "id": "golden",
@@ -79,7 +86,8 @@
    "glow": "ffc535",
    "particles": "glitter",
    "switch_fx": "ring",
-   "appear": "pop"
+   "appear": "pop",
+   "rarity": "rare"
   },
   {
    "id": "blackhole",
@@ -89,7 +97,8 @@
    "glow": "ff8a3d",
    "particles": "void",
    "switch_fx": "implode",
-   "appear": "implode"
+   "appear": "implode",
+   "rarity": "epic"
   },
   {
    "id": "quantum",
@@ -99,7 +108,8 @@
    "glow": "00ffc8",
    "particles": "glitch",
    "switch_fx": "double",
-   "appear": "beam"
+   "appear": "beam",
+   "rarity": "epic"
   },
   {
    "id": "cyber",
@@ -109,7 +119,8 @@
    "glow": "00ff9c",
    "particles": "pixel",
    "switch_fx": "shards",
-   "appear": "beam"
+   "appear": "beam",
+   "rarity": "epic"
   },
   {
    "id": "rainbow",
@@ -120,7 +131,8 @@
    "particles": "glitter",
    "switch_fx": "nova",
    "appear": "pop",
-   "anim": "rainbow"
+   "anim": "rainbow",
+   "rarity": "epic"
   },
   {
    "id": "diamond",
@@ -130,7 +142,8 @@
    "glow": "b8f4ff",
    "particles": "glitter",
    "switch_fx": "shards",
-   "appear": "pop"
+   "appear": "pop",
+   "rarity": "legendary"
   },
   {
    "id": "pulsar",
@@ -141,7 +154,93 @@
    "particles": "star",
    "switch_fx": "double",
    "appear": "implode",
-   "anim": "pulse"
+   "anim": "pulse",
+   "rarity": "legendary"
+  },
+  {
+   "id": "set_neon",
+   "price": 500,
+   "pattern": 10,
+   "core": "ffffff",
+   "glow": "00e5ff",
+   "particles": "pixel",
+   "switch_fx": "double",
+   "appear": "beam",
+   "rarity": "rare",
+   "set": "neon"
+  },
+  {
+   "id": "set_quantum",
+   "price": 800,
+   "pattern": 9,
+   "core": "f3e8ff",
+   "glow": "a45cff",
+   "particles": "glitch",
+   "switch_fx": "implode",
+   "appear": "implode",
+   "rarity": "epic",
+   "set": "quantum"
+  },
+  {
+   "id": "set_comic",
+   "price": 500,
+   "pattern": 1,
+   "core": "fff7a8",
+   "glow": "ff3d7f",
+   "particles": "star",
+   "switch_fx": "nova",
+   "appear": "pop",
+   "rarity": "rare",
+   "set": "comic"
+  },
+  {
+   "id": "set_golden",
+   "price": 1200,
+   "pattern": 7,
+   "core": "fff8dc",
+   "glow": "ffb300",
+   "particles": "glitter",
+   "switch_fx": "shards",
+   "appear": "beam",
+   "rarity": "legendary",
+   "set": "golden"
+  },
+  {
+   "id": "set_factory",
+   "price": 700,
+   "pattern": 6,
+   "core": "ffe0c2",
+   "glow": "ff6d1f",
+   "particles": "ember",
+   "switch_fx": "nova",
+   "appear": "beam",
+   "rarity": "epic",
+   "set": "factory"
+  },
+  {
+   "id": "ex_prism",
+   "price": 0,
+   "pattern": 11,
+   "core": "ffffff",
+   "glow": "c9a6ff",
+   "particles": "glitter",
+   "switch_fx": "shards",
+   "appear": "implode",
+   "rarity": "legendary",
+   "source": "premium",
+   "anim": "rainbow"
+  },
+  {
+   "id": "ex_nova",
+   "price": 0,
+   "pattern": 13,
+   "core": "fffbe6",
+   "glow": "ff9f43",
+   "particles": "star",
+   "switch_fx": "nova",
+   "appear": "beam",
+   "rarity": "epic",
+   "source": "quests"
   }
  ]
 }

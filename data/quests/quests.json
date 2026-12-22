@@ -1,0 +1,26 @@
+{
+ "_comment": "Задания. metric — что считается; kind \"max\" — лучший результат за один забег, иначе сумма. group — из каких режимов (задания дня берутся из разных групп). need: \"first_level\" — режим открывается после первого уровня.",
+ "daily": [
+  {"id": "d_levels", "group": "levels", "metric": "levels", "goal": 3, "reward": 60},
+  {"id": "d_perfect", "group": "levels", "metric": "perfect", "goal": 1, "reward": 60},
+  {"id": "d_coins", "group": "levels", "metric": "coins", "goal": 150, "reward": 50},
+  {"id": "d_inf_m", "group": "run", "metric": "infinite_m", "goal": 800, "reward": 70},
+  {"id": "d_inf_best", "group": "run", "metric": "infinite_best", "kind": "max", "goal": 500, "reward": 70},
+  {"id": "d_gates", "group": "run", "metric": "gates", "goal": 5, "reward": 60},
+  {"id": "d_endless", "group": "run", "metric": "endless_m", "goal": 400, "reward": 60, "need": "first_level"},
+  {"id": "d_near", "group": "skill", "metric": "near", "goal": 8, "reward": 50},
+  {"id": "d_combo", "group": "skill", "metric": "combo", "kind": "max", "goal": 30, "reward": 50},
+  {"id": "d_daily", "group": "skill", "metric": "daily_done", "goal": 1, "reward": 60, "need": "first_level"}
+ ],
+ "weekly": [
+  {"id": "w_levels", "group": "levels", "metric": "levels", "goal": 15, "reward": 300},
+  {"id": "w_perfect", "group": "levels", "metric": "perfect", "goal": 6, "reward": 300},
+  {"id": "w_coins", "group": "levels", "metric": "coins", "goal": 1000, "reward": 250},
+  {"id": "w_inf_m", "group": "run", "metric": "infinite_m", "goal": 6000, "reward": 350},
+  {"id": "w_inf_best", "group": "run", "metric": "infinite_best", "kind": "max", "goal": 1500, "reward": 350},
+  {"id": "w_endless", "group": "run", "metric": "endless_m", "goal": 3000, "reward": 300, "need": "first_level"},
+  {"id": "w_near", "group": "skill", "metric": "near", "goal": 60, "reward": 250},
+  {"id": "w_combo", "group": "skill", "metric": "combo", "kind": "max", "goal": 60, "reward": 250},
+  {"id": "w_daily", "group": "skill", "metric": "daily_done", "goal": 4, "reward": 350, "need": "first_level"}
+ ]
+}

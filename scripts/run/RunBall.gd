@@ -278,7 +278,14 @@ func _bolt(a: Vector3, b: Vector3, mess: float) -> PackedVector3Array:
 
 
 ## След — две нити, N и S, которые вьются вокруг общей ленты. На ускорении лента огненная.
+func _trail_up() -> Vector3:
+	return global_basis.z.normalized()
+
+
 func _update_trail(_delta: float) -> void:
+	if not (loadout.get("trail", {}) as Dictionary).is_empty():   # купленный след — вместо двойного
+		super(_delta)
+		return
 	trail_mesh.clear_surfaces()
 	if not _alive:
 		_trail_pts.clear()
@@ -356,6 +363,14 @@ func _axis_scale(dir: Vector3, along: float, across: float) -> Basis:
 func set_shield(on: bool) -> void:
 	super(on)
 	shield.visible = false
+
+
+func revive() -> void:
+	poles.visible = true
+	shell.visible = true
+	flame.visible = true
+	badge.visible = true
+	super()
 
 
 func explode() -> void:

@@ -722,6 +722,8 @@ func _on_player_died(reason: String) -> void:
 	_update_tint()
 	GameManager.on_player_died(reason)
 	SaveManager.record_attempt(true, _stats())
+	Analytics.track("level_fail", {"level_id": GameManager.current_level_id, "mode": _mode, "reason": reason,
+			"progress_pct": int(float(_stats().get("progress", 0.0)) * 100.0)})
 	camera.shake(1.0)
 	hud.damage_flash()
 	AudioManager.duck_music(true)
@@ -783,6 +785,8 @@ func _on_finished() -> void:
 	res["progress"] = 1.0
 	_result = res
 	GameManager.on_level_finished()
+	Analytics.track("level_complete", {"level_id": GameManager.current_level_id, "mode": _mode,
+			"stars": res["stars"], "time_s": int(res.get("time", 0.0)), "coins": res["coins"]})
 	SaveManager.record_attempt(false, res)
 	if _mode == "daily":
 		_daily_result(res, true)

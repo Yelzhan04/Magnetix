@@ -312,6 +312,7 @@ func _ready() -> void:
 		AudioManager.play("ui_tap")
 		GameManager.play_infinite())
 	box.add_child(run)
+	box.add_child(_reward_row())
 	var sub := UIKit.label(Loc.upper(Loc.t("MENU_PICK_WORLD")), 24, 800, Color("a5bcd8"))
 	box.add_child(sub)
 	var scroll := ScrollContainer.new()
@@ -369,6 +370,37 @@ func _process(delta: float) -> void:
 	_t += delta
 	_title.scale = Vector2.ONE * (1.0 + 0.015 * sin(_t * 2.0))
 	_title.pivot_offset = _title.size * 0.5
+
+
+## Две кнопки под забегом: подарок дня и задания; точка — есть что забрать.
+func _reward_row() -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.name = "Rewards"
+	row.add_theme_constant_override("separation", 12)
+	var args := OS.get_cmdline_user_args()
+	for kind in ["gift", "quests"]:
+		var b := UIKit.button(Loc.t("GIFT_BTN" if kind == "gift" else "QUEST_TITLE"), 26)
+		b.custom_minimum_size = Vector2(0, 68)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var dot := UIKit.Badge.new()
+		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dot.size = Vector2(20, 20)
+		b.add_child(dot)
+		var update := func() -> void:
+			dot.visible = bool(DailyRewards.state()["claimable"]) if kind == "gift" else (Quests.claimable() or Quests.chest_ready())
+		b.resized.connect(func() -> void: dot.position = Vector2(b.size.x - 18, -4))
+		var open := func() -> void:
+			var panel: Control = DailyRewardsPanel.new() if kind == "gift" else QuestsPanel.new()
+			panel.connect("closed", update)
+			add_child(panel)
+		b.pressed.connect(func() -> void:
+			AudioManager.play("ui_open", -6.0)
+			open.call())
+		update.call()
+		row.add_child(b)
+		if ("--qa-panel=" + kind) in args:
+			open.call_deferred()
+	return row
 
 
 func _on_daily_pressed(card: DailyCard) -> void:

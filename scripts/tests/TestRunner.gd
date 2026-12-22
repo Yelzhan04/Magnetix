@@ -19,6 +19,10 @@ func _ready() -> void:
 					sd = int(b.trim_prefix("--seed="))
 			await RunTests.soak(self, float(a.trim_prefix("--infinite-soak=")), sd, "--bare" in OS.get_cmdline_user_args())
 			return
+	if "--only=economy" in OS.get_cmdline_user_args():
+		await EconomyTests.new(self).all()
+		_finish()
+		return
 	if "--only=infinite" in OS.get_cmdline_user_args():
 		await RunTests.new(self).all()
 		_finish()
@@ -52,6 +56,7 @@ func _ready() -> void:
 	await _run("документы: все языки, поля, черновик", _test_legal_docs)
 	await _run("согласия: версии, повторный запрос, отдельные переключатели", _test_consents)
 	await _run("удаление всех данных игры", _test_wipe)
+	await EconomyTests.new(self).all()
 	await RunTests.new(self).all()
 	_finish()
 
@@ -178,7 +183,12 @@ func _test_no_double_reward(e: Array[String]) -> void:
 func _test_skins(e: Array[String]) -> void:
 	_fresh_save()
 	var all := Skins.all()
-	_check(e, all.size() == 14, "скинов %d вместо 14 (v8: +Радуга, +Пульсар)" % all.size())
+	_check(e, all.size() == 21, "скинов %d вместо 21 (14 исходных, 5 из комплектов, 2 эксклюзивных)" % all.size())
+	# Цены исходных скинов не менялись: купленное не обесценивается
+	var old := {"default": 0, "plasma": 150, "fire": 200, "ice": 200, "toxic": 250, "galaxy": 350, "electric": 350,
+			"golden": 500, "blackhole": 600, "quantum": 700, "cyber": 800, "rainbow": 900, "diamond": 1000, "pulsar": 1200}
+	for id in old:
+		_check(e, int(Skins.by_id(id).get("price", -1)) == int(old[id]), "изменилась цена скина %s" % id)
 	var ids := {}
 	for s in all:
 		for k in ["id", "price", "pattern", "core", "glow", "particles", "switch_fx", "appear"]:

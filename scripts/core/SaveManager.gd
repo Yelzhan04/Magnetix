@@ -67,6 +67,17 @@ static func defaults() -> Dictionary:
 		# INFINITE RUN: рекорды и статистика режима, last — последние забеги {m, score, coins, speed}
 		"infinite": {"best_m": 0, "best_score": 0, "coins": 0, "runs": 0, "max_speed": 0.0, "total_m": 0, "last": []},
 		# Первый запуск показан; принятые документы {"terms": {"version", "date", "lang"}}; необязательные согласия
+		# Косметика, кроме шаров (шары — skins_owned/skin): купленное и надетое по категориям
+		"cosmetics": {"owned": [], "equipped": {}},
+		# Самое позднее виденное время (TimeGuard) и календарь подарков (DailyRewards)
+		"clock": {"max_seen": 0},
+		"calendar": {"last_day": -1, "streak": 0, "weeks": 0},
+		# Реклама за награду: сколько наград сегодня и за что уже наградили (Ads)
+		"ads": {"day": -1, "count": {}, "keys": []},
+		# Покупки за деньги: обработанные транзакции и постоянные права (Store)
+		"iap": {"transactions": [], "entitlements": []},
+		# Задания дня и недели (Quests)
+		"quests": {"day": -1, "week": -1, "daily": [], "weekly": [], "rerolls": 0, "chests": 0, "chest_week": -1},
 		"welcome_done": false,
 		"legal": {},
 		"consents": {},
@@ -280,6 +291,7 @@ func commit_run(token: String, level_id: String, result: Dictionary) -> bool:
 	var tokens: Array = data["committed_runs"]
 	if token.is_empty() or token in tokens:
 		return false
+	var balance_before := coins()
 	tokens.append(token)
 	while tokens.size() > MAX_RUN_TOKENS:
 		tokens.pop_front()
@@ -313,11 +325,13 @@ func commit_run(token: String, level_id: String, result: Dictionary) -> bool:
 	if result.get("perfect", false):
 		st["perfect_runs"] = int(st.get("perfect_runs", 0)) + 1
 	st["best_combo"] = maxi(int(st.get("best_combo", 0)), int(result.get("max_combo", 0)))
+	_quests({"levels": 1, "perfect": 1 if result.get("perfect", false) else 0}, result)
 	var before := coins()
 	new_achievements.append_array(Achievements.check(data))
 	extra += coins() - before
 	result["bonuses"] = bonuses
 	result["bonus_coins"] = extra
+	_coin_event("coin_earn", "level", coins() - balance_before)
 	save_game()
 	coins_changed.emit(coins())
 	return true
@@ -347,6 +361,7 @@ func commit_endless(token: String, style: String, res: Dictionary) -> bool:
 	var tokens: Array = data["committed_runs"]
 	if token.is_empty() or token in tokens:
 		return false
+	var balance_before := coins()
 	tokens.append(token)
 	while tokens.size() > MAX_RUN_TOKENS:
 		tokens.pop_front()
@@ -363,12 +378,14 @@ func commit_endless(token: String, style: String, res: Dictionary) -> bool:
 	rec["best_score"] = maxi(int(rec.get("best_score", 0)), int(res.get("score", 0)))
 	all[style] = rec
 	data["endless"] = all
+	_quests({"endless_m": m}, res)
 	data["coins"] = coins() + extra
 	res["best_m"] = int(rec["best_m"]) if rec.has("best_m") else m
 	var before := coins()
 	new_achievements.append_array(Achievements.check(data))
 	extra += coins() - before
 	res["bonus_coins"] = extra
+	_coin_event("coin_earn", "endless", coins() - balance_before)
 	save_game()
 	coins_changed.emit(coins())
 	return true
@@ -384,6 +401,7 @@ func commit_infinite(token: String, res: Dictionary) -> bool:
 	var tokens: Array = data["committed_runs"]
 	if token.is_empty() or token in tokens:
 		return false
+	var balance_before := coins()
 	tokens.append(token)
 	while tokens.size() > MAX_RUN_TOKENS:
 		tokens.pop_front()
@@ -403,7 +421,26 @@ func commit_infinite(token: String, res: Dictionary) -> bool:
 	last.append({"m": m, "score": int(res.get("score", 0)), "coins": int(res.get("coins", 0)), "speed": float(res.get("max_speed", 0.0))})
 	while last.size() > INFINITE_LAST:
 		last.pop_front()
+	_quests({"infinite_m": m, "infinite_best": m, "gates": int(res.get("gates", 0))}, res)
 	new_achievements.append_array(Achievements.check(data))
+	_coin_event("coin_earn", "infinite", coins() - balance_before)
+	save_game()
+	coins_changed.emit(coins())
+	return true
+
+
+## Монеты, собранные после продолжения забега за рекламу. Рекорды, дистанция и задания
+## по метрам не меняются: в таблицу идёт путь до первого удара.
+func commit_continue(token: String, coins_gained: int) -> bool:
+	var tokens: Array = data["committed_runs"]
+	if token.is_empty() or token in tokens or coins_gained < 0:
+		return false
+	var balance_before := coins()
+	tokens.append(token)
+	data["coins"] = coins() + coins_gained
+	data["infinite"]["coins"] = int(data["infinite"]["coins"]) + coins_gained
+	_quests({}, {"coins": coins_gained})
+	_coin_event("coin_earn", "infinite_continue", coins() - balance_before)
 	save_game()
 	coins_changed.emit(coins())
 	return true
@@ -423,6 +460,7 @@ func commit_daily(token: String, res: Dictionary, goal_ok: bool) -> bool:
 	var tokens: Array = data["committed_runs"]
 	if token.is_empty() or token in tokens:
 		return false
+	var balance_before := coins()
 	tokens.append(token)
 	while tokens.size() > MAX_RUN_TOKENS:
 		tokens.pop_front()
@@ -444,14 +482,43 @@ func commit_daily(token: String, res: Dictionary, goal_ok: bool) -> bool:
 		d["last_done"] = str(d.get("date", ""))
 	res["streak"] = int(d.get("streak", 0))
 	data["daily"] = d
+	_quests({"daily_done": 1 if goal_ok else 0, "perfect": 1 if res.get("perfect", false) else 0}, res)
 	data["coins"] = coins() + extra
 	var before := coins()
 	new_achievements.append_array(Achievements.check(data))
 	extra += coins() - before
 	res["bonus_coins"] = extra
+	_coin_event("coin_earn", "daily", coins() - balance_before)
 	save_game()
 	coins_changed.emit(coins())
 	return true
+
+
+## Задания, выполненные последним забегом (экран итогов показывает и забирает).
+var new_quests: Array = []
+
+
+func take_new_quests() -> Array:
+	var a := new_quests
+	new_quests = []
+	return a
+
+
+## Итоги забега — в прогресс заданий. Общие счётчики берутся из результата.
+func _quests(extra: Dictionary, res: Dictionary) -> void:
+	var m := {"coins": int(res.get("coins", 0)), "near": int(res.get("near_misses", 0)), "combo": int(res.get("max_combo", 0))}
+	m.merge(extra)
+	new_quests.append_array(Quests.apply(m))
+
+
+func _coin_event(event: String, what: String, amount: int) -> void:
+	if amount > 0:
+		Analytics.track(event, {"source" if event == "coin_earn" else "sink": what, "amount": amount, "balance": coins()})
+
+
+func _purchased(id: String, category: String, rarity: String, price: int) -> void:
+	Analytics.track("skin_purchase", {"item_id": id, "category": category, "rarity": rarity, "price": price})
+	_coin_event("coin_spend", "shop_" + category, price)
 
 
 func _add_loot(res: Dictionary) -> void:
@@ -477,13 +544,114 @@ func current_skin() -> String:
 func buy_skin(id: String, price: int) -> bool:
 	if owns_skin(id):
 		return true
-	if coins() < price:
+	# Наградные и премиум-шары за монеты не продаются
+	if not Catalog.for_coins(Catalog.item(id)) or coins() < price:
 		return false
 	data["coins"] = coins() - price
 	data["skins_owned"].append(id)
+	_purchased(id, "ball", str(Catalog.item(id).get("rarity", "")), price)
 	save_game()
 	coins_changed.emit(coins())
 	return true
+
+
+# --- Косметика -------------------------------------------------------------------
+
+signal cosmetics_changed
+
+## Начислить монеты (награды вне забегов). source — для аналитики.
+func earn(amount: int, source: String) -> void:
+	data["coins"] = coins() + amount
+	_coin_event("coin_earn", source, amount)
+	save_game()
+	coins_changed.emit(coins())
+
+
+func spend(amount: int, sink: String) -> bool:
+	if amount < 0 or coins() < amount:
+		return false
+	data["coins"] = coins() - amount
+	_coin_event("coin_spend", sink, amount)
+	save_game()
+	coins_changed.emit(coins())
+	return true
+
+
+## Выдать наградной предмет и сохранить.
+func grant_item(id: String) -> bool:
+	if not _own(id):
+		return false
+	save_game()
+	cosmetics_changed.emit()
+	return true
+
+
+## Купить предмет за монеты. false — уже нельзя (нет такого, не продаётся, не хватает монет).
+func buy_item(id: String) -> bool:
+	var it := Catalog.item(id)
+	if it.is_empty():
+		return false
+	if Cosmetics.owns(id):
+		return true
+	var price := int(it["price"])
+	if not Catalog.for_coins(it) or coins() < price:
+		return false
+	data["coins"] = coins() - price
+	_own(id)
+	_purchased(id, str(it["cat"]), str(it["rarity"]), price)
+	save_game()
+	coins_changed.emit(coins())
+	cosmetics_changed.emit()
+	return true
+
+
+## Докупить комплект: платятся только недостающие предметы (со скидкой), всё или ничего.
+func buy_set(set_id: String) -> bool:
+	var s := Catalog.set_by_id(set_id)
+	if s.is_empty():
+		return false
+	var price := Catalog.set_price(set_id)
+	var missing: Array = (s["items"] as Array).filter(func(id: String) -> bool: return not Cosmetics.owns(id))
+	if missing.is_empty() or coins() < price:
+		return false
+	data["coins"] = coins() - price
+	for id in missing:
+		_own(str(id))
+	_purchased("set_" + set_id if not set_id.begins_with("set_") else set_id, "set", "", price)
+	save_game()
+	coins_changed.emit(coins())
+	cosmetics_changed.emit()
+	return true
+
+
+## Выдать предмет (награда, покупка). Повторная выдача ничего не меняет. Не сохраняет.
+func _own(id: String) -> bool:
+	if Cosmetics.owns(id) or Catalog.item(id).is_empty():
+		return false
+	if Catalog.item(id)["cat"] == "ball":
+		data["skins_owned"].append(id)
+	else:
+		data["cosmetics"]["owned"].append(id)
+	return true
+
+
+## Надеть купленное. Пустой id снимает предмет категории (кроме шара).
+func equip(cat: String, id: String) -> bool:
+	if cat == "ball":
+		return select_skin(id)
+	if id != "" and (not Cosmetics.owns(id) or Catalog.item(id).get("cat", "") != cat):
+		return false
+	data["cosmetics"]["equipped"][cat] = id
+	save_game()
+	cosmetics_changed.emit()
+	return true
+
+
+## Надеть всё купленное из комплекта.
+func equip_set(set_id: String) -> void:
+	for id in Catalog.set_by_id(set_id).get("items", []):
+		if Cosmetics.owns(str(id)):
+			equip(str(Catalog.item(str(id))["cat"]), str(id))
 
 
 func select_skin(id: String) -> bool:

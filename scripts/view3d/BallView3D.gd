@@ -9,6 +9,8 @@ const R := 0.24
 
 var theme: Theme3D
 var skin: Dictionary = {}
+## Надетая косметика {"trail"/"hit"/"switch"/"win": предмет}; пустой предмет — обычный вид.
+var loadout: Dictionary = {}
 var pole: int = Magnetism.Pole.BLUE
 
 var body := Node3D.new()
@@ -51,6 +53,7 @@ var _shield_on := false
 
 func setup(th: Theme3D, sk: Dictionary) -> void:
 	theme = th
+	loadout = Cosmetics.loadout()
 	add_child(body)
 	core.mesh = th.sphere_mesh(R, 36)
 	core_mat.shader = Theme3D.CORE_SHADER
@@ -291,7 +294,8 @@ func _update_trail(_delta: float) -> void:
 		_trail_pts.clear()
 		_trail_ts.clear()
 		return
-	var dur := trail_duration * (2.0 if speed_boost else 1.0)
+	var style: Dictionary = loadout.get("trail", {})
+	var dur := trail_duration * (2.0 if speed_boost else 1.0) * (CosmeticFx.trail_length(style) if not style.is_empty() else 1.0)
 	_trail_pts.append(global_position)
 	_trail_ts.append(_t)
 	while _trail_ts.size() > 2 and _t - _trail_ts[0] > dur:
@@ -302,6 +306,9 @@ func _update_trail(_delta: float) -> void:
 		return
 	var width := R * (1.3 if not speed_boost else 1.9)
 	var alpha := 0.65 if theme.kind not in ["toon", "plastic"] else 0.5
+	if not style.is_empty():
+		CosmeticFx.trail(trail_mesh, trail_mat, _trail_pts, _trail_ts, width, _trail_up(), style, alpha + 0.15)
+		return
 	trail_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP, trail_mat)
 	for i in n:
 		var p := _trail_pts[i]
@@ -325,13 +332,31 @@ func _update_trail(_delta: float) -> void:
 	trail_mesh.surface_end()
 
 
+## Ось «вверх» для ширины следа: в обычных режимах трасса лежит в плоскости XY.
+func _trail_up() -> Vector3:
+	return Vector3.BACK
+
+
 # --- События -------------------------------------------------------------------
+
+## Надетый эффект удара (если есть) в точке at.
+func hit_fx(at: Vector3, dir: Vector3, k: float) -> bool:
+	var it: Dictionary = loadout.get("hit", {})
+	if it.is_empty():
+		return false
+	CosmeticFx.hit(at, dir, it, k)
+	return true
+
 
 func on_switch(p: int) -> void:
 	set_pole(p)
 	_pulse = 1.0
 	var c := theme.pole_color(p)
 	var at := global_position
+	var own: Dictionary = loadout.get("switch", {})
+	if not own.is_empty():
+		CosmeticFx.switch(at, own, c, self)
+		return
 	match str(skin.get("switch_fx", "ring")):
 		"double":
 			Vfx.shock(at, c, 1.3, 0.4)
@@ -362,6 +387,8 @@ func on_land(normal2: Vector2, impact: float) -> void:
 	_squash_dir = Vector3(normal2.x, -normal2.y, 0.0)
 	_flash = 0.3 * impact
 	var at := global_position - _squash_dir * R
+	if hit_fx(at, _squash_dir, impact):
+		return
 	Vfx.burst(at, _col.lightened(0.3), 8 + int(12 * impact), 2.6, 0.35, 0.06, 70.0, _squash_dir)
 
 
@@ -371,6 +398,7 @@ func on_hit() -> void:
 	_squash_dir = Vector3.UP
 	Vfx.burst(global_position, Color(1, 0.25, 0.2), 26, 4.0, 0.45, 0.09)
 	Vfx.flash(global_position, Color(1, 0.2, 0.15), 5.0, 3.0, 0.35)
+	hit_fx(global_position, Vector3.UP, 0.8)
 
 
 func on_heal() -> void:
@@ -414,11 +442,20 @@ func explode() -> void:
 	Vfx.flash(at, c, 10.0, 6.0, 0.6)
 
 
+## Вернуть шар после explode() (продолжение забега).
+func revive() -> void:
+	ring.visible = true
+	appear()
+
+
 func finish_fx() -> void:
 	_pulse = 1.0
 	_flash = 1.0
 	Vfx.shock(global_position, theme.c_gold, 3.0, 0.7, 2.0)
 	Vfx.flash(global_position, theme.c_gold, 8.0, 5.0, 0.6)
+	var it: Dictionary = loadout.get("win", {})
+	if not it.is_empty():
+		CosmeticFx.win(global_position, it, self)
 
 
 ## Анимация появления (у каждого скина своя).

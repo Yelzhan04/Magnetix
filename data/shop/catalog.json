@@ -1,0 +1,360 @@
+{
+ "_comment": "Косметика: только внешний вид. source: пусто — за монеты; calendar/quests — награды; premium — будущие покупки. Названия и описания — locale/content.csv",
+ "items": [
+  {
+   "id": "trail_neon",
+   "cat": "trail",
+   "rarity": "rare",
+   "price": 350,
+   "fx": "dashes",
+   "c1": "00e5ff",
+   "c2": "ff2bd6",
+   "set": "neon"
+  },
+  {
+   "id": "hit_neon",
+   "cat": "hit",
+   "rarity": "common",
+   "price": 200,
+   "fx": "rings",
+   "c1": "00e5ff",
+   "c2": "ff2bd6",
+   "set": "neon"
+  },
+  {
+   "id": "switch_neon",
+   "cat": "switch",
+   "rarity": "rare",
+   "price": 300,
+   "fx": "grid",
+   "c1": "00e5ff",
+   "c2": "ff2bd6",
+   "set": "neon"
+  },
+  {
+   "id": "win_neon",
+   "cat": "win",
+   "rarity": "epic",
+   "price": 600,
+   "fx": "lasers",
+   "c1": "00e5ff",
+   "c2": "ff2bd6",
+   "set": "neon"
+  },
+  {
+   "id": "trail_quantum",
+   "cat": "trail",
+   "rarity": "rare",
+   "price": 450,
+   "fx": "helix",
+   "c1": "a45cff",
+   "c2": "41ffd9",
+   "set": "quantum"
+  },
+  {
+   "id": "hit_quantum",
+   "cat": "hit",
+   "rarity": "rare",
+   "price": 300,
+   "fx": "warp",
+   "c1": "a45cff",
+   "c2": "41ffd9",
+   "set": "quantum"
+  },
+  {
+   "id": "switch_quantum",
+   "cat": "switch",
+   "rarity": "epic",
+   "price": 600,
+   "fx": "wormhole",
+   "c1": "a45cff",
+   "c2": "41ffd9",
+   "set": "quantum"
+  },
+  {
+   "id": "win_quantum",
+   "cat": "win",
+   "rarity": "epic",
+   "price": 700,
+   "fx": "vortex",
+   "c1": "a45cff",
+   "c2": "41ffd9",
+   "set": "quantum"
+  },
+  {
+   "id": "trail_comic",
+   "cat": "trail",
+   "rarity": "common",
+   "price": 250,
+   "fx": "zigzag",
+   "c1": "ffe033",
+   "c2": "ff3d7f",
+   "set": "comic"
+  },
+  {
+   "id": "hit_comic",
+   "cat": "hit",
+   "rarity": "rare",
+   "price": 350,
+   "fx": "pow",
+   "c1": "ffe033",
+   "c2": "ff3d7f",
+   "set": "comic"
+  },
+  {
+   "id": "switch_comic",
+   "cat": "switch",
+   "rarity": "rare",
+   "price": 350,
+   "fx": "bang",
+   "c1": "ffe033",
+   "c2": "ff3d7f",
+   "set": "comic"
+  },
+  {
+   "id": "win_comic",
+   "cat": "win",
+   "rarity": "rare",
+   "price": 450,
+   "fx": "starburst",
+   "c1": "ffe033",
+   "c2": "ff3d7f",
+   "set": "comic"
+  },
+  {
+   "id": "trail_golden",
+   "cat": "trail",
+   "rarity": "epic",
+   "price": 700,
+   "fx": "royal",
+   "c1": "ffc535",
+   "c2": "fff1b8",
+   "set": "golden"
+  },
+  {
+   "id": "hit_golden",
+   "cat": "hit",
+   "rarity": "epic",
+   "price": 600,
+   "fx": "coins",
+   "c1": "ffc535",
+   "c2": "fff1b8",
+   "set": "golden"
+  },
+  {
+   "id": "switch_golden",
+   "cat": "switch",
+   "rarity": "epic",
+   "price": 650,
+   "fx": "crown",
+   "c1": "ffc535",
+   "c2": "fff1b8",
+   "set": "golden"
+  },
+  {
+   "id": "win_golden",
+   "cat": "win",
+   "rarity": "legendary",
+   "price": 1100,
+   "fx": "goldrain",
+   "c1": "ffc535",
+   "c2": "fff1b8",
+   "set": "golden"
+  },
+  {
+   "id": "trail_factory",
+   "cat": "trail",
+   "rarity": "rare",
+   "price": 400,
+   "fx": "chain",
+   "c1": "ff6d1f",
+   "c2": "aeb8c6",
+   "set": "factory"
+  },
+  {
+   "id": "hit_factory",
+   "cat": "hit",
+   "rarity": "common",
+   "price": 220,
+   "fx": "gears",
+   "c1": "ff6d1f",
+   "c2": "aeb8c6",
+   "set": "factory"
+  },
+  {
+   "id": "switch_factory",
+   "cat": "switch",
+   "rarity": "rare",
+   "price": 320,
+   "fx": "steam",
+   "c1": "ff6d1f",
+   "c2": "aeb8c6",
+   "set": "factory"
+  },
+  {
+   "id": "win_factory",
+   "cat": "win",
+   "rarity": "epic",
+   "price": 600,
+   "fx": "overload",
+   "c1": "ff6d1f",
+   "c2": "aeb8c6",
+   "set": "factory"
+  },
+  {
+   "id": "trail_mint",
+   "cat": "trail",
+   "rarity": "common",
+   "price": 150,
+   "fx": "ribbon",
+   "c1": "5dffb0",
+   "c2": "e8fff5"
+  },
+  {
+   "id": "hit_sparks",
+   "cat": "hit",
+   "rarity": "common",
+   "price": 150,
+   "fx": "sparks",
+   "c1": "9fe8ff",
+   "c2": "ffffff"
+  },
+  {
+   "id": "switch_pulse",
+   "cat": "switch",
+   "rarity": "common",
+   "price": 180,
+   "fx": "pulse",
+   "c1": "7fd8ff",
+   "c2": "ffffff"
+  },
+  {
+   "id": "win_confetti",
+   "cat": "win",
+   "rarity": "common",
+   "price": 250,
+   "fx": "party",
+   "c1": "ffd34d",
+   "c2": "19e6ff"
+  },
+  {
+   "id": "trail_aurora",
+   "cat": "trail",
+   "rarity": "epic",
+   "price": 0,
+   "fx": "aurora",
+   "c1": "5dffc8",
+   "c2": "8a7bff",
+   "source": "calendar"
+  },
+  {
+   "id": "win_fireworks",
+   "cat": "win",
+   "rarity": "legendary",
+   "price": 0,
+   "fx": "fireworks",
+   "c1": "ff5fd2",
+   "c2": "ffd34d",
+   "source": "quests"
+  },
+  {
+   "id": "trail_comet",
+   "cat": "trail",
+   "rarity": "legendary",
+   "price": 0,
+   "fx": "comet",
+   "c1": "fff3c4",
+   "c2": "ff7a3d",
+   "source": "premium"
+  },
+  {
+   "id": "frame_neon",
+   "cat": "frame",
+   "rarity": "common",
+   "price": 200,
+   "fx": "neon",
+   "c1": "00e5ff",
+   "c2": "ff2bd6"
+  },
+  {
+   "id": "frame_gold",
+   "cat": "frame",
+   "rarity": "rare",
+   "price": 450,
+   "fx": "gold",
+   "c1": "ffc535",
+   "c2": "fff1b8"
+  },
+  {
+   "id": "frame_holo",
+   "cat": "frame",
+   "rarity": "epic",
+   "price": 800,
+   "fx": "holo",
+   "c1": "a45cff",
+   "c2": "41ffd9"
+  }
+ ],
+ "sets": [
+  {
+   "id": "neon",
+   "world": "classic",
+   "discount": 0.2,
+   "items": [
+    "set_neon",
+    "trail_neon",
+    "hit_neon",
+    "switch_neon",
+    "win_neon"
+   ]
+  },
+  {
+   "id": "quantum",
+   "world": "scifi",
+   "discount": 0.2,
+   "items": [
+    "set_quantum",
+    "trail_quantum",
+    "hit_quantum",
+    "switch_quantum",
+    "win_quantum"
+   ]
+  },
+  {
+   "id": "comic",
+   "world": "popart",
+   "discount": 0.2,
+   "items": [
+    "set_comic",
+    "trail_comic",
+    "hit_comic",
+    "switch_comic",
+    "win_comic"
+   ]
+  },
+  {
+   "id": "golden",
+   "world": "artdeco",
+   "discount": 0.2,
+   "items": [
+    "set_golden",
+    "trail_golden",
+    "hit_golden",
+    "switch_golden",
+    "win_golden"
+   ]
+  },
+  {
+   "id": "factory",
+   "world": "brick",
+   "discount": 0.2,
+   "items": [
+    "set_factory",
+    "trail_factory",
+    "hit_factory",
+    "switch_factory",
+    "win_factory"
+   ]
+  }
+ ]
+}

@@ -369,6 +369,8 @@ func start_level() -> void:
 	attempts += 1
 	_runs += 1
 	run_token = "%s|%d|%d|%d" % [current_level_id, int(Time.get_unix_time_from_system()), Time.get_ticks_usec(), _runs]
+	if mode != "infinite":
+		Analytics.track("level_start", {"level_id": current_level_id, "world": style_id, "mode": mode})
 	_set_state(State.PLAYING)
 
 

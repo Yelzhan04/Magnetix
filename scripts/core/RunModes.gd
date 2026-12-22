@@ -140,9 +140,8 @@ static var qa_date := ""
 static func date_key(offset_days: int = 0) -> String:
 	if qa_date != "" and offset_days == 0:
 		return qa_date
-	var bias := int(Time.get_time_zone_from_system().get("bias", 0))
-	var t := int(Time.get_unix_time_from_system()) + bias * 60 + offset_days * 86400
-	return Time.get_date_string_from_unix_time(t)
+	# перевод часов назад не открывает прошлые дни заново
+	return TimeGuard.date_string(TimeGuard.today() + offset_days)
 
 
 static func _date_seed(date: String) -> int:

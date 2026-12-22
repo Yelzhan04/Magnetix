@@ -944,6 +944,7 @@ func _stats(v: VBoxContainer, rows: Array) -> void:
 
 ## Новые достижения забега: плашка с иконкой и наградой, по очереди «выпрыгивают».
 func _achievement_rows(v: VBoxContainer, delay: float) -> void:
+	QuestsPanel.done_rows(v)
 	var list := SaveManager.take_new_achievements()
 	for i in list.size():
 		var a: Dictionary = list[i]
@@ -1011,6 +1012,12 @@ func show_victory(res: Dictionary, has_next: bool) -> void:
 	coins.add_child(UIKit.label(Loc.num("+%d" % (int(res.get("coins", 0)) + int(res.get("bonus_coins", 0)))), 40, 900, Color("ffd34d")))
 	coins.add_child(UIKit.Icon.new("coin", Color("ffc535"), 44))
 	v.add_child(coins)
+	var run_coins := int(res.get("coins", 0))
+	if run_coins > 0:   # кнопка есть, только когда подключена рекламная сеть
+		var offer := Ads.offer_button("double_coins", Loc.t("AD_DOUBLE", {"n": run_coins}),
+				func() -> void: SaveManager.earn(run_coins, "ad_double"), GameManager.run_token + "|double")
+		if offer:
+			v.add_child(offer)
 	_skin_goal(v)
 	if res.has("daily"):
 		_daily_rows(v, res)

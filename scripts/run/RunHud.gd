@@ -577,7 +577,7 @@ func overlay() -> Control:
 	return _overlay
 
 
-func show_over(res: Dictionary) -> void:
+func show_over(res: Dictionary, offer: Button = null) -> void:
 	var v := _open(0.62)
 	var rec := bool(res.get("record", false))
 	_title(v, Loc.t("HUD_NEW_RECORD") if rec else Loc.t("RUN_OVER_TITLE"), Color("29ffd1") if rec else Color("ff3b5c"), 52)
@@ -616,6 +616,11 @@ func show_over(res: Dictionary) -> void:
 			cell.add_child(UIKit.Icon.new({"over": "bolt", "gift": "crystal"}.get(kind, kind), SLOTS.get(kind, Color("7af0ff")), 40))
 			cell.add_child(UIKit.label(Loc.num("%d" % int(used[kind])), 24, 800))
 			h.add_child(cell)
+	if res.get("continued", false):
+		_title(v, Loc.t("RUN_CONTINUED"), Color(UIKit.st().ui_text, 0.75), 19)
+	QuestsPanel.done_rows(v)
+	if offer:
+		v.add_child(offer)
 	_button(v, Loc.t("BTN_RESTART"), restart_pressed, "restart", true, 96)
 	_button(v, Loc.t("BTN_EXIT_MENU"), menu_pressed, "home", false, 80)
 

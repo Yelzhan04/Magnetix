@@ -26,6 +26,9 @@ var _coin_t := 0.0
 var _dead_t := 0.0
 var _hold := 0.0
 var _result := {}
+var _continued := false      # забег продолжен за рекламу
+var _continue_coins := 0     # монет на момент первого поражения
+var _extra_done := false
 var _wind := AudioStreamPlayer.new()
 var _turn_s := -99.0
 var _press := Vector2.ZERO
@@ -153,9 +156,12 @@ func start() -> void:
 	_best = int(SaveManager.infinite()["best_m"])
 	_record_shown = false
 	_new_sim(_seed(), runs % RunStage.KINDS.size() if _first_world < 0 else _first_world)   # каждый забег начинается в новом мире
+	Analytics.track("run_start", {"world": RunStage.KINDS[runs % RunStage.KINDS.size() if _first_world < 0 else _first_world]})
 	bot = RunBot.new(sim) if _auto else null
 	stage.reset(sim)
 	_result = {}
+	_continued = false
+	_extra_done = false
 	_dead_t = 0.0
 	mode = Mode.PLAY
 	PerfProbe.begin_run()
@@ -203,12 +209,20 @@ func leave() -> void:
 
 ## Засчитать забег: монеты в кошелёк, рекорды, статистика. Второй раз не сработает.
 func _commit() -> void:
+	if _continued:   # первая часть уже засчитана — добавить только новые монеты
+		if not _extra_done and sim != null:
+			_extra_done = true
+			SaveManager.commit_continue(GameManager.run_token + "|c", sim.coins - _continue_coins)
+			_result["coins"] = sim.coins
+			_run_end()
+		return
 	if not _result.is_empty() or mode == Mode.MENU or sim == null or sim.distance() < 1.0:
 		return
 	_result = {"meters": int(sim.distance()), "score": int(sim.score), "coins": sim.coins, "max_speed": sim.top_speed,
 			"gates": sim.gates, "near": sim.near, "used": sim.used, "near_misses": sim.near,
 			"reason": {"gate": "REASON_wrong_gate", "fall": "RUN_FELL"}.get(sim.death, "REASON_obstacle")}
 	SaveManager.commit_infinite(GameManager.run_token, _result)
+	_run_end()
 
 
 # --- Кадр -------------------------------------------------------------------------------------------------
@@ -299,8 +313,41 @@ func _dying(delta: float) -> void:
 			return
 		_commit()
 		hud.show_play(false)
-		hud.show_over(_result)
+		hud.show_over(_result, _continue_offer())
+		var win := Cosmetics.look("win")   # новый рекорд — купленный эффект победы
+		if not win.is_empty() and bool(_result.get("record", false)):
+			CosmeticFx.win(stage.holder.global_position, win, self)
 		AudioManager.play("run_record" if bool(_result.get("record", false)) else "ui_open", -5.0)
+
+
+func _run_end() -> void:
+	Analytics.track("run_end", {"meters": int(sim.distance()), "coins": sim.coins,
+			"reason": sim.death if sim.death != "" else "quit", "continued": _continued})
+
+
+## Кнопка «продолжить за рекламу» для окна поражения: одна на забег; null — не предлагать.
+func _continue_offer() -> Button:
+	if _continued:
+		return null
+	return Ads.offer_button("continue_run", Loc.t("AD_CONTINUE"), continue_run, GameManager.run_token + "|continue")
+
+
+## Награда подтверждена: тот же забег дальше, после короткого отсчёта.
+func continue_run() -> void:
+	if mode != Mode.OVER or _continued or sim.alive:
+		return
+	_continued = true
+	_continue_coins = sim.coins
+	_result["continued"] = true
+	_dead_t = 0.0
+	Engine.time_scale = 1.0
+	hud.close()
+	hud.show_play(true)
+	sim.revive()
+	stage.ball.revive()
+	AudioManager.duck_music(false)
+	mode = Mode.HOLD
+	_hold = 1.35
 
 
 ## Ветер и музыка следуют за скоростью; на крутых поворотах слышно, как мимо проходит воздух.
@@ -410,6 +457,7 @@ func _on_event(kind: String, info: Dictionary) -> void:
 			stage.orb.impact(Vector3(0, 0, -1), 0.6)
 			Vfx.shock(at - stage.holder.global_basis.z * 0.4, Color.WHITE, 2.6, 0.4)
 			Vfx.burst(at, Color.WHITE, 16, 4.0, 0.35, 0.08)
+			stage.ball.hit_fx(at, Vector3.UP, 0.7)
 		"stage":
 			var n := int(info["stage"]) + 1
 			hud.toast(Loc.t("RUN_STAGE", {"n": n}), Loc.t("RUN_STAGE_%d" % n), Color("ffb14a"), 1.4)
