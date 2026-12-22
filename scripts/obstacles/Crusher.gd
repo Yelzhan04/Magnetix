@@ -135,6 +135,7 @@ func _build_view(root: Node3D) -> void:
 	var body := th.mat_metal(Color(0.32, 0.33, 0.38), 0.35) if th.kind != "plastic" else th.mat_body(Magnetism.Pole.NEUTRAL)
 	var stripe := th.mat_neon(th.c_hazard, 0.8) if th.kind in ["neon", "space", "deco"] else th.mat_metal(Color("f7c613"), 0.4)
 	var dark := th.mat_metal(Color(0.06, 0.06, 0.07), 0.5)
+	var edge := th.mat_neon(Clarity.hot(th.kind), 0.7)
 	_lamp_mat = th.new_neon(Color(1, 0.15, 0.1), 0.5)
 	for side in [-1, 1]:
 		var b := Node3D.new()
@@ -142,7 +143,9 @@ func _build_view(root: Node3D) -> void:
 		_blocks.append(b)
 		# Блок длиной 6.4 ед.: его внутренняя кромка — в начале координат узла
 		var L := 6.6
-		th.mi(th.box_mesh(Vector3(L, H, 0.9)), body, Vector3(-side * L * 0.5, 0, Theme3D.FLOOR_Z + 0.45), b)
+		Clarity.rim(th.mi(th.box_mesh(Vector3(L, H, 0.9)), body, Vector3(-side * L * 0.5, 0, Theme3D.FLOOR_Z + 0.45), b), th.kind)
+		# Светлая полоса сверху по всей длине: тёмный пресс терялся на тёмном полу
+		th.mi(th.box_mesh(Vector3(L, H * 0.22, 0.03)), edge, Vector3(-side * L * 0.5, 0, Theme3D.FLOOR_Z + 0.915), b)
 		# Полосы «осторожно» на торце
 		for i in 4:
 			var m := stripe if i % 2 == 0 else dark
