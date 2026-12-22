@@ -103,6 +103,10 @@ func _build_view(root: Node3D) -> void:
 		var m := th.new_neon(c, 1.6)
 		_post_mats.append(m)
 		th.mi(th.box_mesh(Vector3(0.12, 0.12, Theme3D.WALL_H + 0.3)), m, Vector3(sx * W * 0.5, 0, Theme3D.FLOOR_Z + (Theme3D.WALL_H + 0.3) * 0.5), _root)
+	# Тёмная рама отделяет завесу от пёстрого пола
+	var ink := th.mat_neon(Color(0.06, 0.04, 0.1), 0.0)
+	th.mi(th.box_mesh(Vector3(W + 0.2, 0.2, 0.14)), ink, Vector3(0, 0, Theme3D.FLOOR_Z + Theme3D.WALL_H + 0.36), _root)
+	th.mi(th.box_mesh(Vector3(W, 0.09, 0.03)), ink, Vector3(0, -THICK * Theme3D.U - 0.05, Theme3D.FLOOR_Z + 0.02), _root)
 	_label = th.label(Magnetism.pole_letter(pole), 140, Color.WHITE, _root, Vector3(0, -0.45, Theme3D.FLOOR_Z + 0.02), Color(0.1, 0.06, 0.16))
 	_label.rotation.z = 0.0
 

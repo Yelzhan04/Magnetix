@@ -1,7 +1,8 @@
 shader_type spatial;
 render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 // Аддитивная светящаяся плоскость: лучи, поля, зоны опасности.
-// mode 0 — сплошная, 1 — полосы бегут по V, 2 — мягкий диск, 3 — кольцо, 4 — электрический шум, 5 — луч вдоль X
+// mode 0 — сплошная, 1 — полосы бегут по V, 2 — мягкий диск, 3 — кольцо, 4 — электрический шум, 5 — луч вдоль X,
+// 6 — тонкий пунктирный круг (размах), 7 — полосатая квадратная рамка (место удара)
 
 uniform vec4 color : source_color = vec4(1.0, 0.2, 0.3, 1.0);
 uniform float strength = 1.0;
@@ -36,6 +37,15 @@ void fragment() {
 		float n = h(floor(uv.y * 40.0) + floor(TIME * 18.0));
 		float x = abs(uv.x - 0.5 - (n - 0.5) * 0.5);
 		a = smoothstep(0.12, 0.0, x) + 0.25 * smoothstep(0.5, 0.0, x);
+	} else if (mode == 6) {
+		vec2 q = uv - 0.5;
+		float r = length(q) * 2.0;
+		a = smoothstep(0.93, 0.95, r) * smoothstep(0.99, 0.97, r) * step(0.4, fract(atan(q.y, q.x) * 5.7296));
+	} else if (mode == 7) {
+		vec2 q = abs(uv - 0.5) * 2.0;
+		float m = max(q.x, q.y);
+		float stripe = step(0.5, fract((uv.x + uv.y) * 6.0));
+		a = step(0.84, m) + 0.28 * stripe * step(m, 0.84);
 	}
 	if (edge > 0.0) {
 		a *= smoothstep(0.0, edge, uv.x) * smoothstep(1.0, 1.0 - edge, uv.x);

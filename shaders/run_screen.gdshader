@@ -67,5 +67,5 @@ void fragment() {
 			col += hot.rgb * bar * step(0.5, fract(uv.x * 14.0 + clock));
 		}
 	}
-	ALBEDO = col * (1.0 - 0.75 * smoothstep(55.0, 104.0, -VERTEX.z));
+	ALBEDO = col * 0.6 * (1.0 - 0.75 * smoothstep(55.0, 104.0, -VERTEX.z));
 }

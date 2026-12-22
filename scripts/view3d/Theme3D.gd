@@ -39,12 +39,16 @@ var _mats := {}
 var _meshes := {}
 var districts := {}
 var scenery := ShaderMaterial.new()
+var gates := ShaderMaterial.new()      # арки на трассе: тот же шейдер, но без приглушения
 
 
 func _init(st: TrackStyle) -> void:
 	style = st
 	scenery.shader = preload("res://shaders/district.gdshader")
 	scenery.set_shader_parameter("city_type", TrackStyles.IDS.find(st.id))
+	gates.shader = scenery.shader
+	gates.set_shader_parameter("city_type", TrackStyles.IDS.find(st.id))
+	gates.set_shader_parameter("backdrop", false)
 	kind = {"classic": "neon", "scifi": "space", "popart": "toon", "artdeco": "deco", "brick": "plastic"}.get(st.id, "neon")
 	c_n = st.color_blue
 	c_s = st.color_red
@@ -61,11 +65,11 @@ func _init(st: TrackStyle) -> void:
 		"deco":
 			c_metal = Color(0.035, 0.035, 0.04)
 			c_trim = Color("ffc76b")
-			c_hazard = Color("f2f3f8")
+			c_hazard = Color("ff5a2a")
 		"plastic":
 			c_metal = Color("404656")
 			c_trim = Color("f7c613")
-			c_hazard = Color("f7c613")
+			c_hazard = Color("ff6a1a")
 		_:
 			c_hazard = Color("ffb020")
 
@@ -718,6 +722,7 @@ func make_floor(y0: float, y1: float) -> MeshInstance3D:
 	m.position = Vector3(0, (y0 + y1) * 0.5, FLOOR_Z)
 	var mat := ShaderMaterial.new()
 	mat.shader = FLOOR_SHADER
+	mat.render_priority = -2   # пол рисуется первым из прозрачных: подложки зон (-1) ложатся на него
 	m.material_override = mat
 	var modes := {"neon": 0, "space": 1, "toon": 2, "deco": 3, "plastic": 4}
 	mat.set_shader_parameter("mode", modes[kind])
@@ -783,7 +788,7 @@ func make_surface(size2: Vector2, pole: int) -> SurfaceView3D:
 			if magnetic:
 				v.accent = new_neon(pc, 0.9)
 				v.accent_base = 0.72
-				v.accent_gain = 1.68
+				v.accent_gain = 1.3
 				# Неоновые полосы на обеих длинных гранях + полоса по верху
 				for sx in [-1.0, 1.0]:
 					mi(box_mesh(Vector3(0.03, L - 0.08, 0.14)), v.accent, Vector3(sx * (W * 0.5 + 0.012), 0, FLOOR_Z + H * 0.55), root)
@@ -820,13 +825,13 @@ func make_surface(size2: Vector2, pole: int) -> SurfaceView3D:
 	return v
 
 
-## Стена фабрики: стальной короб + жёлто-чёрная кромка + заклёпки (MultiMesh).
+## Стена фабрики: стальной короб + серая рифлёная кромка + заклёпки (MultiMesh).
 ## 4 вызова отрисовки на стену любой длины (раньше — по мешу на каждый кирпич).
 func _factory_wall(root: Node3D, W: float, L: float, H: float, pole: int) -> void:
 	mi(box_mesh(Vector3(W, L, H)), mat_body(pole), Vector3(0, 0, FLOOR_Z + H * 0.5), root)
 	var stripe: ShaderMaterial = _mats.get("factory_stripe")
 	if stripe == null:
-		stripe = new_glow(Color("f7c613"), 1, 0.55)
+		stripe = new_glow(Color("9aa3b5"), 1, 0.22)
 		stripe.set_shader_parameter("freq", 1.0)
 		stripe.set_shader_parameter("speed", 0.0)
 		_mats["factory_stripe"] = stripe
@@ -876,9 +881,9 @@ func make_spikes(size2: Vector2, spike_w: float) -> Node3D:
 	inst.material_override = mat
 	root.add_child(inst)
 	# Основание
-	mi(box_mesh(Vector3(size2.x * U, 0.08, 0.66)), mat_metal(Color(0.2, 0.2, 0.24), 0.4), Vector3(0, 0.04, FLOOR_Z + 0.33), root)
+	mi(box_mesh(Vector3(size2.x * U, 0.08, 0.66)), mat_metal(Color(0.2, 0.2, 0.24), 0.4) if kind == "toon" else mat_neon(c_hazard.darkened(0.25), 0.7), Vector3(0, 0.04, FLOOR_Z + 0.33), root)
 	# Опасное свечение по кромке
-	if kind in ["neon", "space", "deco"]:
+	if kind != "toon":
 		var g := mi(quad_mesh(Vector2(size2.x * U, h * 1.4)), new_glow(c_hazard, 1, 0.55), Vector3(0, h * 0.7, FLOOR_Z + 0.02), root)
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return root
@@ -901,10 +906,16 @@ func _spike_mat() -> StandardMaterial3D:
 				m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
 				m.next_pass = mat_outline()
 			"deco":
-				m.metallic = 1.0
-				m.roughness = 0.12
+				m.metallic = 0.6      # раскалённые: серебро на золоте терялось
+				m.roughness = 0.25
+				m.emission_enabled = true
+				m.emission = c_hazard
+				m.emission_energy_multiplier = 0.9
 			"plastic":
 				m.roughness = 0.3
+				m.emission_enabled = true
+				m.emission = c_hazard
+				m.emission_energy_multiplier = 0.35
 		_mats["spike"] = _m652
 	return _m652
 
@@ -914,7 +925,7 @@ func arch(root: Node3D, width: float, h: float) -> void:
 	var key := "arch_%.3f_%.3f" % [width,h]
 	if not _meshes.has(key):
 		_meshes[key] = preload("res://scripts/view3d/DistrictMesh.gd").new().arch(kind,width,h)
-	var arch_view := mi(_meshes[key],scenery,Vector3(0,0,FLOOR_Z),root)
+	var arch_view := mi(_meshes[key],gates,Vector3(0,0,FLOOR_Z),root)
 	arch_view.rotation.x = PI*0.5
 	arch_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	arch_view.set_meta("keep",true)

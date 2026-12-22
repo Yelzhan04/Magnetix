@@ -54,7 +54,7 @@ func on_pulse(_origin: Vector2) -> void:
 func _build_view(root: Node3D) -> void:
 	var th := theme
 	var R := radius * Theme3D.U
-	_ring_mat = th.new_glow(Color(1, 0.3, 0.35), 3, 1.2)
+	_ring_mat = th.new_glow(Clarity.hot(th.kind), 3, 1.2)
 	_ring_mat.set_shader_parameter("freq", 2.0)
 	_ring_mat.set_shader_parameter("speed", 3.0)
 	var q := th.mi(th.quad_mesh(Vector2(R * 2.2, R * 2.2)), _ring_mat, Vector3(0, 0, Theme3D.FLOOR_Z + 0.02), root)

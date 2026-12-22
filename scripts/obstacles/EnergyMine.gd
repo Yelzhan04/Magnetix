@@ -103,6 +103,7 @@ func _build_view(root: Node3D) -> void:
 	root.add_child(_body)
 	var base := th.mi(th.cyl_mesh(0.2, 0.24, 0.1, 16), th.mat_metal(Color(0.2, 0.22, 0.26), 0.35), Vector3(0, 0, Theme3D.FLOOR_Z + 0.05), _body)
 	base.rotation.x = PI * 0.5
+	Clarity.rim(base, th.kind)
 	_core_mat = th.new_neon(th.c_hazard, 1.0)
 	th.mi(th.sphere_mesh(0.11, 12), _core_mat, Vector3(0, 0, Theme3D.FLOOR_Z + 0.14), _body)
 	# Шипы-контакты вокруг
@@ -118,7 +119,7 @@ func _update_view(_delta: float) -> void:
 		return
 	if _armed_at < 0.0:
 		_core_mat.emission_energy_multiplier = 1.0 + 0.6 * sin(t * 4.0)
-		_ring_mat.set_shader_parameter("strength", 0.3)
+		_ring_mat.set_shader_parameter("strength", 0.45)
 		return
 	# Взведена: мигает всё чаще
 	var k := clampf(_since() / fuse, 0.0, 1.0)

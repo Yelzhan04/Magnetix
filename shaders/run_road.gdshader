@@ -191,7 +191,7 @@ void fragment() {
 		float bolt = length((plate - vec2(0.42, 0.45)) * vec2(1.9, 3.0));
 		col += vec3(0.22) * step(bolt, 0.055) * detail;
 		float hz = step(edge_d, 0.42) * step(0.06, edge_d);
-		col = mix(col, mix(vec3(0.05), line, step(0.5, fract((s + ax) * 0.8))), hz);
+		col = mix(col, mix(vec3(0.05), vec3(0.17, 0.18, 0.2), step(0.5, fract((s + ax) * 0.8))), hz);
 		// лента конвейера по центру бежит навстречу
 		float belt = step(ax, 0.62);
 		col = mix(col, vec3(0.09, 0.09, 0.1) + 0.05 * step(0.5, fract(s * 1.2 + TIME * 1.4)), belt * 0.75);

@@ -10,10 +10,16 @@ extends "res://scripts/view3d/DistrictMesh.gd"
 const KINDS := ["neon", "space", "toon", "deco", "plastic"]
 ## Цвет опасности мира: корпус, кромка, акцент. С цветами N и S не совпадает нарочно.
 const HAZARD := {
-	"neon": ["141c40", "ff6d1a", "ffd84a"], "space": ["2a1458", "ff62ee", "dff8ff"],
-	"toon": ["ff3d5a", "160f2c", "ffd128"], "deco": ["12100f", "f8be56", "ff5a3c"],
+	"neon": ["10163a", "ff6d1a", "ffd84a"], "space": ["2a1458", "ff8a2a", "ffe9c8"],
+	"toon": ["ffb800", "160f2c", "fff6c8"], "deco": ["12100f", "f8be56", "ff5a3c"],
 	"plastic": ["566375", "ffc414", "ff7a1a"],
 }
+
+## Детали, которые не бьют: ворота миров, рельсы, щиты. Им цвет опасности не положен.
+const SAFE := {"space": ["2a1458", "aa80ff", "dff8ff"], "toon": ["ff3d5a", "160f2c", "ffd128"]}
+const SAFE_PARTS := ["arch", "portal", "gate", "rail", "gift", "pad", "ferry"]
+## Дальний план и украшения событий: шейдер приглушает их, как дома (shaders/calm.gdshaderinc).
+const SCENERY := ["giant", "board", "set_", "bridge", "car"]
 
 ## Насколько металл мира блестит: комикс матовый, золото и сталь — нет.
 const METAL := {"neon": 0.7, "space": 0.85, "toon": 0.0, "deco": 1.0, "plastic": 0.8}
@@ -40,13 +46,22 @@ static func mesh(kind: String, part: String) -> ArrayMesh:
 	if not _cache.has(key):
 		var b := RunProps.new()
 		b.k = kind
-		b.body = HAZARD[kind][0]
-		b.edge = HAZARD[kind][1]
-		b.hot = HAZARD[kind][2]
+		var far := _is(part, SCENERY)
+		var set3: Array = SAFE.get(kind, HAZARD[kind]) if far or _is(part, SAFE_PARTS) else HAZARD[kind]
+		b.body = set3[0]
+		b.edge = set3[1]
+		b.hot = set3[2]
 		b.call("_" + part)
-		b._uv.fill(Vector2(METAL[kind], 0))
+		b._uv.fill(Vector2(METAL[kind], KINDS.find(kind) + 1 if far else 0))
 		_cache[key] = b.finish()
 	return _cache[key]
+
+
+static func _is(part: String, list: Array) -> bool:
+	for p: String in list:
+		if part.begins_with(p):
+			return true
+	return false
 
 
 ## Собрать узел препятствия. Подвижные части — отдельные дети: Spin, Head, Rise.
@@ -223,10 +238,10 @@ func slab(p: Vector3, size: Vector3) -> void:
 	match k:
 		"neon":
 			box(p, size, body)
-			box(top, Vector3(size.x + 0.06, size.y + 0.06, 0.1), edge, 1.0)
-			box(p - Vector3(0, 0, h.z - 0.05), Vector3(size.x + 0.06, size.y + 0.06, 0.07), edge, 0.7)
+			box(top, Vector3(size.x + 0.06, size.y + 0.06, 0.14), edge, 1.1)
+			box(p - Vector3(0, 0, h.z - 0.05), Vector3(size.x + 0.06, size.y + 0.06, 0.1), edge, 0.9)
 			for a in [-1.0, 1.0]:
-				box(f + Vector3(a * (h.x - 0.05), 0, 0), Vector3(0.09, 0.06, size.z), edge, 1.0)
+				box(f + Vector3(a * (h.x - 0.05), 0, 0), Vector3(0.14, 0.06, size.z), edge, 1.1)
 			var n := maxi(1, int(size.x / 0.75))
 			for i in n:
 				var x := (i - (n - 1) * 0.5) * 0.72
@@ -304,7 +319,7 @@ func _block1() -> void:
 			for j in 7:
 				var t := (j + 0.5) / 7.0
 				var r := 0.66 * sin(PI * t)
-				ring(Vector3(0, 0, 0.1 + 1.3 * t), r + 0.04, r, 0.2, INK if j != 3 else "ff3d5a", 16, 0.05 if j != 3 else 0.35)
+				ring(Vector3(0, 0, 0.1 + 1.3 * t), r + 0.04, r, 0.2, INK if j != 3 else "ff6d1a", 16, 0.05 if j != 3 else 0.35)
 			box(Vector3(0, 0, 1.45), Vector3(0.26, 0.26, 0.2), "8a7fb0")
 			motion = FLASH
 			spike(Vector3(0.05, 0, 1.5), 0.2, 0.5, hot, 1.2, 6)
@@ -333,7 +348,7 @@ func _wide0() -> void:
 func _wide1() -> void:
 	# барьер на стойках: энергетические полосы между столбами
 	for a in [-1.5, 1.5]:
-		box(Vector3(a, 0, 0.75), Vector3(0.34, 0.5, 1.5), body if k != "toon" else "ff3d5a")
+		box(Vector3(a, 0, 0.75), Vector3(0.34, 0.5, 1.5), body)
 		box(Vector3(a, 0, 1.52), Vector3(0.44, 0.6, 0.12), edge, 0.8 if k != "toon" else 0.0)
 		if k == "toon":
 			ink(Vector3(a, 0, 0.75), Vector3(0.34, 0.5, 1.5), 0.08)
@@ -393,7 +408,7 @@ func _saw() -> void:
 			face_ring(Vector3(0, -0.12, 0), 0.26, 0.25, 0.2, hot, 6, 0.9)
 		"toon":
 			face_ring(Vector3(0, 0.02, 0), 0.9, 0.89, 0.12, INK, 20, 0.0, 0.7)
-			face_ring(Vector3(0, -0.08, 0), 0.78, 0.77, 0.06, "ff3d5a", 20, 0.2, 0.7)
+			face_ring(Vector3(0, -0.08, 0), 0.78, 0.77, 0.06, body, 20, 0.2, 0.7)
 			face_ring(Vector3(0, -0.13, 0), 0.42, 0.41, 0.05, hot, 20, 0.35, 0.7)
 		_:
 			var rim := edge if k == "deco" else STEEL
@@ -401,7 +416,7 @@ func _saw() -> void:
 			for i in 10:
 				var a := TAU * i / 10.0
 				var at := _v.size()
-				box(Vector3(0, 0, 0.76), Vector3(0.2, 0.2, 0.2), hot if i % 5 == 0 else rim, 0.8 if i % 5 == 0 else 0.1)
+				box(Vector3(0, 0, 0.76), Vector3(0.2, 0.2, 0.2), hot, 0.8)
 				turn(at, Transform3D(Basis(Vector3(0, 1, 0), a), Vector3.ZERO))
 			for i in 4:
 				_spoke(TAU * i / 4.0, 0.56, 0.14, BRASS if k == "deco" else LEMON, 0.1)
@@ -448,7 +463,7 @@ func _riser() -> void:
 			slab(Vector3(0, 0, 0.72), Vector3(1.24, 0.9, 1.4))
 		"deco":
 			for i in 5:
-				spike(Vector3((i - 2) * 0.27, 0.1 * (i % 2), 0), 0.18, 1.7 - absf(i - 2.0) * 0.28, edge if i % 2 == 0 else BRASS, 0.3, 4)
+				spike(Vector3((i - 2) * 0.27, 0.1 * (i % 2), 0), 0.18, 1.7 - absf(i - 2.0) * 0.28, hot if i % 2 == 0 else edge, 0.45, 4)
 		"toon":
 			for i in 3:
 				spike(Vector3((i - 1) * 0.44, 0.1, 0), 0.32, 1.6 - 0.3 * absf(i - 1.0), INK, 0.0, 6)
@@ -461,7 +476,7 @@ func _riser() -> void:
 func _laser() -> void:
 	for a in [-1.78, 1.78]:
 		slab(Vector3(a, 0, 0.8), Vector3(0.42, 0.5, 1.5))
-	var red := "ff2d2d" if k != "toon" else "ff3d5a"
+	var red := "ff5a1a"
 	motion = FLASH
 	for z in [0.35, 0.8, 1.25]:
 		box(Vector3(0, 0, z), Vector3(3.2, 0.07, 0.07), "ffe9e0", 1.4)

@@ -74,7 +74,7 @@ func _build_view(root: Node3D) -> void:
 	var body_off := -d3 * (S.x * 0.275 if horizontal_spikes else S.y * 0.275)
 	th.mi(th.box_mesh(body_s), th.mat_metal(Color(0.14, 0.14, 0.17), 0.4), body_off + Vector3(0, 0, Theme3D.FLOOR_Z + 0.45), root)
 	# Красная полоса-предупреждение
-	th.mi(th.box_mesh(Vector3(body_s.x + 0.02, body_s.y + 0.02, 0.06)), th.mat_neon(Color(1, 0.1, 0.12), 1.4), body_off + Vector3(0, 0, Theme3D.FLOOR_Z + 0.92), root)
+	th.mi(th.box_mesh(Vector3(body_s.x + 0.02, body_s.y + 0.02, 0.06)), th.mat_neon(Clarity.hot(th.kind), 1.4), body_off + Vector3(0, 0, Theme3D.FLOOR_Z + 0.92), root)
 	var along := S.y if horizontal_spikes else S.x
 	var n := maxi(2, int(along / 0.26))
 	var spike_len := (S.x if horizontal_spikes else S.y) * 0.55
@@ -94,7 +94,8 @@ func _build_view(root: Node3D) -> void:
 	inst.multimesh = mm
 	inst.material_override = th.mat_metal(Color(0.85, 0.86, 0.9), 0.15) if th.kind != "toon" else th.mat_metal(Color(0.1, 0.06, 0.15), 0.4)
 	root.add_child(inst)
-	var g := th.mi(th.quad_mesh(Vector2(S.x * 1.3, S.y * 1.1)), th.new_glow(Color(1, 0.1, 0.15), 2, 0.35), Vector3(0, 0, Theme3D.FLOOR_Z + 0.02), root)
+	Clarity.rim(inst, th.kind)
+	var g := th.mi(th.quad_mesh(Vector2(S.x * 1.3, S.y * 1.1)), th.new_glow(Clarity.hot(th.kind), 2, 0.35), Vector3(0, 0, Theme3D.FLOOR_Z + 0.02), root)
 	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 

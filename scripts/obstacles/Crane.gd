@@ -92,7 +92,8 @@ func _build_view(root: Node3D) -> void:
 		th.mi(th.box_mesh(Vector3(0.025, 0.025, top - 0.4)), steel, Vector3(k * S * 0.3, 0, (top + 0.3) * 0.5), _trolley)
 	_load = Node3D.new()
 	_trolley.add_child(_load)
-	th.mi(th.box_mesh(Vector3(S, S * 0.8, 0.55)), th.mat_metal(Color("2f6fb0"), 0.55), Vector3(0, 0, 0.02), _load)
+	var cargo := th.mi(th.box_mesh(Vector3(S, S * 0.8, 0.55)), th.mat_metal(Color("d9541e"), 0.55), Vector3(0, 0, 0.02), _load)
+	Clarity.rim(cargo, th.kind)
 	for k in [-1.0, 1.0]:
 		th.mi(th.box_mesh(Vector3(S * 1.02, 0.04, 0.57)), steel, Vector3(0, k * S * 0.25, 0.02), _load)
 	var stripe := th.new_glow(Color("f7c613"), 1, 0.8)

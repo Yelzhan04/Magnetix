@@ -81,6 +81,7 @@ func hit_origin(p: Vector2) -> Vector2:
 func _build_view(root: Node3D) -> void:
 	var th := theme
 	var gold := th.mat_metal(th.c_trim, 0.22)
+	var ivory := th.mat_neon(Color("ffe9bd"), 0.25)
 	var black := th.mat_metal(Color(0.05, 0.05, 0.06), 0.3)
 	var H := Theme3D.WALL_H + 0.1
 	th.arch(root,6.4,H+0.5)
@@ -93,11 +94,14 @@ func _build_view(root: Node3D) -> void:
 		for k in 3:
 			th.mi(th.box_mesh(Vector3(2.6 - k * 0.7, THICK * Theme3D.U + 0.02, 0.05)), gold, Vector3(0, 0, Theme3D.FLOOR_Z + 0.2 + k * 0.22), door)
 		for j in 7:
-			var bar := th.mi(th.box_mesh(Vector3(0.05,0.035,H*0.88)),gold,Vector3((j-3)*0.39,-THICK*Theme3D.U*0.5-0.025,Theme3D.FLOOR_Z+H*0.5),door)
+			var bar := th.mi(th.box_mesh(Vector3(0.06,0.035,H*0.88)),ivory,Vector3((j-3)*0.39,-THICK*Theme3D.U*0.5-0.025,Theme3D.FLOOR_Z+H*0.5),door)
 			bar.rotation.y = (j-3)*0.22
 		_doors.append(door)
-		var lamp := th.new_neon(Color("ff5b4a"), 0.4)
+		var lamp := th.new_neon(Clarity.hot("deco"), 0.4)
 		_lamps.append(lamp)
+		# Раскалённая кромка по верху и низу створки: видно, какая половина закрыта
+		for z in [0.05, H - 0.03]:
+			th.mi(th.box_mesh(Vector3(3.14, THICK * Theme3D.U + 0.08, 0.08)), lamp, Vector3(0, 0, Theme3D.FLOOR_Z + z), door)
 		th.mi(th.sphere_mesh(0.08, 10), lamp, Vector3(-1.6 if i == 0 else 1.6, 0, Theme3D.FLOOR_Z + H + 0.62), root)
 
 
@@ -110,4 +114,4 @@ func _update_view(delta: float) -> void:
 		_lift[i] = move_toward(_lift[i], want, delta * (9.0 if want > _lift[i] else 3.5))
 		# Открытая створка уходит под пол
 		_doors[i].position.z = -(1.0 - _lift[i]) * (H + 0.05)
-		_lamps[i].emission_energy_multiplier = 4.0 if s == 2 else (3.0 if s == 1 and blink else 0.3)
+		_lamps[i].emission_energy_multiplier = 2.4 if s == 2 else (3.0 if s == 1 and blink else 0.3)

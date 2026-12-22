@@ -89,6 +89,9 @@ func _build_view(root: Node3D) -> void:
 		spring.rotation.z = PI * 0.5
 	_pad_mat = th.new_neon(Color("ff5fa2"), 0.6)
 	th.mi(th.box_mesh(Vector3(D * 0.4, L, Theme3D.WALL_H * 0.75)), _pad_mat, Vector3(s * D * 0.75, 0, Theme3D.FLOOR_Z + 0.4), _pad)
+	# Белая кромка: на чёрно-белом экране розовое не отличить от пола
+	for z in [0.0, Theme3D.WALL_H * 0.78]:
+		th.mi(th.box_mesh(Vector3(D * 0.5, L + 0.08, 0.07)), th.mat_neon(Color.WHITE, 0.3), Vector3(s * D * 0.75, 0, Theme3D.FLOOR_Z + 0.04 + z), _pad)
 	var arrow := th.sign(">>" if s > 0 else "<<", 90, Color("ffe14d"), root, Vector3(s * (D + 0.45), 0, Theme3D.FLOOR_Z + 0.02), Color(0.1, 0.06, 0.16))
 	arrow.rotation.z = 0.0
 	var glow := th.mi(th.quad_mesh(Vector2(D * 1.6, L)), th.new_glow(Color("ff5fa2"), 1, 0.4), Vector3(s * D * 0.8, 0, Theme3D.FLOOR_Z + 0.012), root)

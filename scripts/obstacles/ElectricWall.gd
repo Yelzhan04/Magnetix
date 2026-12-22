@@ -67,7 +67,7 @@ func danger_at(p: Vector2, dt: float, r: float = 24.0) -> bool:
 
 func _build_view(root: Node3D) -> void:
 	var th := theme
-	var c := th.c_special.lerp(Color(0.6, 0.9, 1.0), 0.4)
+	var c := Clarity.hot("neon")   # как у электропанелей: ток оранжевый, голубым светится только стена N
 	var W := width * Theme3D.U
 	var holder := Node3D.new()
 	holder.rotation.z = -ang
@@ -97,7 +97,7 @@ func _build_view(root: Node3D) -> void:
 	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_glow_mat.set_shader_parameter("edge", 0.0)
 	# Линия-предупреждение на полу
-	var warn := th.mi(th.quad_mesh(Vector2(W, 0.12)), th.new_glow(c, 0, 0.25), Vector3(0, 0, Theme3D.FLOOR_Z + 0.01), holder)
+	var warn := th.mi(th.quad_mesh(Vector2(W, 0.12)), th.new_glow(c, 0, 0.55), Vector3(0, 0, Theme3D.FLOOR_Z + 0.01), holder)
 	warn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
@@ -106,7 +106,7 @@ func _update_view(delta: float) -> void:
 	var active := _state == 2
 	var warn := _state == 1
 	for m in _cap_mats:
-		m.emission_energy_multiplier = 3.5 if active else (2.5 if warn and blink else 0.5)
+		m.emission_energy_multiplier = 3.5 if active else (2.5 if warn and blink else 1.3)
 	_glow_mat.set_shader_parameter("strength", 1.3 if active else (0.25 if warn and blink else 0.0))
 	_arc_timer -= delta
 	if _arc_timer > 0.0:
@@ -129,7 +129,7 @@ func _update_view(delta: float) -> void:
 			var z := 0.1 + s * 0.12 + randf_range(-amp, amp) * env
 			var col := Color(1, 1, 1, 1)
 			_arc_mesh.surface_set_color(col)
-			_arc_mesh.surface_add_vertex(Vector3(x, y - 0.018, z))
+			_arc_mesh.surface_add_vertex(Vector3(x, y - 0.03, z))
 			_arc_mesh.surface_set_color(col)
-			_arc_mesh.surface_add_vertex(Vector3(x, y + 0.018, z))
+			_arc_mesh.surface_add_vertex(Vector3(x, y + 0.03, z))
 		_arc_mesh.surface_end()

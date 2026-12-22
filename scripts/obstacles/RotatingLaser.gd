@@ -1,7 +1,8 @@
 class_name RotatingLaser
 extends Obstacle
 ## A) Вращающийся лазер. Цикл: выключен → предупреждение (тонкий мигающий луч, писк) →
-## включён (луч жжёт, вращение ускоряется). Излучатель крутится всегда — видно, куда пойдёт луч.
+## включён (луч жжёт, вращение ускоряется). Излучатель крутится всегда, а в паузе остаются бледный след луча
+## и круг его размаха на полу — видно, где и куда он пойдёт.
 ## JSON: {"type":"laser","pos":[x,d],"length":300,"arms":2,"speed":50,"accel":40,"max_speed":160,
 ##        "off":1.0,"warn":0.9,"on":2.6,"angle":0,"dir":1}
 
@@ -114,8 +115,12 @@ func on_pulse(_origin: Vector2) -> void:
 
 func _build_view(root: Node3D) -> void:
 	var th := theme
-	var hc := th.c_hazard if th.kind != "toon" else Color("ff2e4d")
-	th.mi(th.cyl_mesh(0.22, 0.28, 0.3, 20), th.mat_metal(Color(0.3, 0.32, 0.38), 0.3), Vector3(0, 0, Theme3D.FLOOR_Z + 0.15), root).rotation.x = PI * 0.5
+	var hc := th.c_hazard if th.kind != "toon" else Clarity.hot("toon")
+	var base := th.mi(th.cyl_mesh(0.22, 0.28, 0.3, 20), th.mat_metal(Color(0.62, 0.65, 0.74), 0.3), Vector3(0, 0, Theme3D.FLOOR_Z + 0.15), root)
+	base.rotation.x = PI * 0.5
+	Clarity.rim(base, th.kind)
+	var sweep := th.mi(th.quad_mesh(Vector2.ONE * length * 2.08 * Theme3D.U), th.new_glow(hc, 6, 0.55), Vector3(0, 0, Theme3D.FLOOR_Z + 0.012), root)
+	sweep.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_pivot = Node3D.new()
 	_pivot.position.z = 0.0
 	root.add_child(_pivot)
@@ -169,8 +174,8 @@ func _update_view(_delta: float) -> void:
 		var on := s == 2
 		_beam_core[i].visible = on
 		_beam_core[i].scale = Vector3(1, 1, 1)
-		var k := 1.6 if on else (0.35 * blink if s == 1 else 0.0)
+		var k := 1.6 if on else (0.45 + 0.75 * blink if s == 1 else 0.32)
 		_beam_mats[i].set_shader_parameter("strength", k)
 		_tip_sparks[i].emitting = on
-	_emitter_mat.emission_energy_multiplier = 3.5 if s == 2 else (1.0 + 2.0 * blink if s == 1 else 0.6)
+	_emitter_mat.emission_energy_multiplier = 3.5 if s == 2 else (1.0 + 2.0 * blink if s == 1 else 1.2)
 	(view.get_node("Light") as OmniLight3D).light_energy = 1.6 if s == 2 else (0.5 * blink if s == 1 else 0.0)

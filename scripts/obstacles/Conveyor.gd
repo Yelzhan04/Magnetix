@@ -67,7 +67,7 @@ func _build_view(root: Node3D) -> void:
 	var s := Obstacle.inward(side)
 	var L := length * Theme3D.U
 	var fast := mult >= 1.0
-	var c := Color("f7c613") if fast else Color("ff5b3a")
+	var c := Color("ffd84a") if fast else Color("ff8a4a")
 	# Лента вдоль грани стены (бегущие полосы) и такая же дорожка на полу
 	_belt_mat = th.new_glow(c, 1, 0.8)
 	_belt_mat.set_shader_parameter("freq", length / 45.0)
@@ -79,7 +79,7 @@ func _build_view(root: Node3D) -> void:
 	var fl := th.mi(th.quad_mesh(Vector2(LANE * Theme3D.U, L)), _floor_mat, Vector3(s * LANE * Theme3D.U * 0.5, 0, Theme3D.FLOOR_Z + 0.013), root)
 	fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var edge := th.mat_metal(Color("b9bec9"),0.32)
-	var rail := th.mat_metal(Color("273246"),0.42)
+	var rail := th.mat_neon(Color("e8eef8"), 0.35)   # светлая кромка: серая лента терялась на сером полу
 	for j in 2:
 		th.mi(th.box_mesh(Vector3(0.052,L,0.026)),rail,Vector3(s*(0.07+j*LANE*Theme3D.U*0.86),0,Theme3D.FLOOR_Z+0.016),root)
 	var ribs := maxi(2,int(L/0.34))
@@ -94,7 +94,7 @@ func _build_view(root: Node3D) -> void:
 	for i in n:
 		var y := -L * 0.5 + (i + 0.5) * L / n
 		var arrows := "^ ^ ^" if fast else "v v v"
-		th.sign(arrows, 64, c, root, Vector3(s * 0.75, y, Theme3D.FLOOR_Z + 0.02), Color(0, 0, 0, 0.6))
+		th.sign(arrows, 92, c.lightened(0.3), root, Vector3(s * 0.75, y, Theme3D.FLOOR_Z + 0.02), Color(0, 0, 0, 0.6))
 
 
 func _update_view(_delta: float) -> void:

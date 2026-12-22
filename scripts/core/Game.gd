@@ -655,10 +655,11 @@ func _on_combo_changed(count: int, mult: int) -> void:
 func _on_mechanic(kind: String, at: Vector2) -> void:
 	combo.add(kind, at)
 	var sp := _screen(at) + Vector2(0, -120)
+	# Комикс-слова встают у края экрана на высоте шара и ниже: трасса впереди остаётся открытой
 	if world.comic_words():
 		var w := world.word_for(kind)
 		if w != "":
-			hud.comic(w, sp, Color("ffe14d") if kind != "gate_pass" else Color("29ffd1"))
+			hud.comic(w, _comic_side(40.0), Color("ffe14d") if kind != "gate_pass" else Color("29ffd1"), 34)
 		return
 	match kind:
 		"portal":
@@ -671,14 +672,20 @@ func _on_mechanic(kind: String, at: Vector2) -> void:
 			hud.popup(Loc.t("POP_RIGHT_COLOR"), Color("29ffd1"), sp, 32)
 
 
+## Место для комикс-слова: край экрана напротив шара.
+func _comic_side(down: float) -> Vector2:
+	var w := get_viewport().get_visible_rect().size.x
+	var sp := _screen(player.global_position)
+	return Vector2(0.0 if sp.x > w * 0.5 else w, sp.y + down)
+
+
 func _on_tier_up(mult: int, _at: Vector2) -> void:
 	if not world.comic_words():
 		return
 	var w := world.word_for_tier(mult)
 	if w == "":
 		return
-	var vs := get_viewport().get_visible_rect().size
-	hud.comic(w, Vector2(vs.x * 0.5, 330.0), Color("ff5fa2") if mult >= 7 else Color("ffe14d"), 52 if mult >= 7 else 44, 0.5)
+	hud.comic(w, _comic_side(170.0), Color("ff5fa2") if mult >= 7 else Color("ffe14d"), 44 if mult >= 7 else 38, 0.5)
 	if mult >= 7:
 		hud.halftone_flash(Color("ffe14d") if mult < 10 else Color.WHITE)
 		camera.shake(0.3)

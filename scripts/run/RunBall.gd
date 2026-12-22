@@ -13,6 +13,7 @@ var fire := 0.0                 # 0..1 — огонь ускорения
 var double_on := false
 var over_on := false
 var links: Array[Vector3] = []  # куда бьют дуги магнита (места монет на сцене)
+var near_danger := 0.0          # 0..1 — препятствие рядом: оболочка бледнеет и не прячет его
 var rich := true                # полный набор дуг; на низком качестве — одна
 
 var poles := MeshInstance3D.new()
@@ -216,7 +217,7 @@ func _shells(delta: float) -> void:
 		_shell_mat.set_shader_parameter("kind", kind)
 		_shell_mat.set_shader_parameter("col", c)
 	shell.scale = Vector3.ONE * (0.72 + 0.28 * ease(_shell_k, 0.4))
-	_shell_mat.set_shader_parameter("power", _shell_k)
+	_shell_mat.set_shader_parameter("power", _shell_k * lerpf(1.0, 0.5, near_danger))
 	_shell_mat.set_shader_parameter("clock", _t)
 	_shell_mat.set_shader_parameter("hit", _dent)
 	_shell_mat.set_shader_parameter("hit_dir", _dent_dir)

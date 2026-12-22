@@ -131,6 +131,14 @@ func _build_view(root: Node3D) -> void:
 	var th := theme
 	var L := length * Theme3D.U
 	var c: Color = COLORS.get(modes[0], th.c_special)
+	# Подложка гасит узор пола, чтобы зона и стрелки не спорили с сотами
+	var dim := StandardMaterial3D.new()
+	dim.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dim.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dim.albedo_color = Color(0.01, 0.02, 0.06, 0.62)
+	dim.render_priority = -1
+	var plate := th.mi(th.quad_mesh(Vector2(6.4, L)), dim, Vector3(0, L * 0.5, Theme3D.FLOOR_Z + 0.008), root)
+	plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_floor_mat = th.new_glow(c, 1, 0.22)
 	_floor_mat.set_shader_parameter("freq", length / 160.0)
 	var fl := th.mi(th.quad_mesh(Vector2(6.4, L)), _floor_mat, Vector3(0, L * 0.5, Theme3D.FLOOR_Z + 0.012), root)
@@ -141,11 +149,13 @@ func _build_view(root: Node3D) -> void:
 		var arch := th.mi(th.torus_mesh(3.4, 3.55, 40), m, Vector3(0, y, Theme3D.FLOOR_Z), root)
 		arch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_arch_mats.append(m)
+	for x in [-2.98, 2.98]:   # чёткие края зоны вдоль стен
+		th.mi(th.quad_mesh(Vector2(0.09, L)), _arch_mats[0], Vector3(x, L * 0.5, Theme3D.FLOOR_Z + 0.016), root).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Надписи-стрелки на полу каждые ~4 м
 	var n := maxi(1, int(length / 420.0))
 	for i in n:
 		var y := (i + 0.5) * L / n
-		var l := th.label(_sign_text(modes[0]), 110, c.lightened(0.35), root, Vector3(0, y, Theme3D.FLOOR_Z + 0.02), Color(0, 0, 0, 0.55))
+		var l := th.label(_sign_text(modes[0]), 170, c.lightened(0.55), root, Vector3(0, y, Theme3D.FLOOR_Z + 0.02), Color(0, 0, 0, 0.55))
 		_labels.append(l)
 	if "zero" in modes and Stage3D.current and Stage3D.current.high_quality:
 		_motes = CPUParticles3D.new()
@@ -179,7 +189,7 @@ func _update_view(_delta: float) -> void:
 		am.emission_energy_multiplier = 1.2 + 1.6 * maxf(0.0, sin(t * 5.0)) + (1.0 if inside else 0.0)
 	for l in _labels:
 		l.text = _sign_text(show)
-		l.modulate = c.lightened(0.35)
+		l.modulate = c.lightened(0.55)
 
 
 static func _sign_text(mode: String) -> String:

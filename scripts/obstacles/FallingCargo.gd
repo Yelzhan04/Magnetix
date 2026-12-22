@@ -116,13 +116,13 @@ func _build_view(root: Node3D) -> void:
 	_shadow_mat.albedo_color = Color(0, 0, 0, 0.0)
 	var sh := th.mi(th.quad_mesh(Vector2(S * 1.1, S * 1.1)), _shadow_mat, Vector3(0, 0, Theme3D.FLOOR_Z + 0.014), root)
 	sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var warn := th.mi(th.quad_mesh(Vector2(S * 1.25, S * 1.25)), th.new_glow(Color("f7c613"), 3, 0.0), Vector3(0, 0, Theme3D.FLOOR_Z + 0.016), root)
+	var warn := th.mi(th.quad_mesh(Vector2(S * 1.25, S * 1.25)), th.new_glow(Clarity.hot("plastic"), 7, 0.0), Vector3(0, 0, Theme3D.FLOOR_Z + 0.016), root)
 	warn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	warn.name = "Warn"
 	_crate = Node3D.new()
 	root.add_child(_crate)
 	var steel := th.mat_metal(Color("c9772b"), 0.55)
-	th.mi(th.box_mesh(Vector3(S, S, S * 0.8)), steel, Vector3(0, 0, S * 0.4), _crate)
+	Clarity.rim(th.mi(th.box_mesh(Vector3(S, S, S * 0.8)), steel, Vector3(0, 0, S * 0.4), _crate), th.kind)
 	for k in [-1.0, 0.0, 1.0]:
 		th.mi(th.box_mesh(Vector3(S * 1.02, 0.04, S * 0.82)), th.mat_metal(Color("8a4b20"), 0.5), Vector3(0, k * S * 0.35, S * 0.4), _crate)
 	var stripe := th.new_glow(Color("f7c613"), 1, 0.8)
@@ -144,7 +144,8 @@ func _update_view(_delta: float) -> void:
 	if not _landed:
 		var a := clampf(k / warn_t, 0.0, 1.0)
 		_shadow_mat.albedo_color = Color(0, 0, 0, 0.15 + 0.45 * a)
-		(w.material_override as ShaderMaterial).set_shader_parameter("strength", (0.4 + 0.8 * a) * (1.0 if fmod(k, 0.2) < 0.1 else 0.3))
+		(w.material_override as ShaderMaterial).set_shader_parameter("strength", (0.7 + 0.8 * a) * (1.0 if fmod(k, 0.2) < 0.1 else 0.55))
+		w.scale = Vector3.ONE * lerpf(2.1, 1.0, a)   # рамка сжимается к месту удара
 		_crate.visible = k > warn_t - 0.6
 		var fall := clampf((k - (warn_t - 0.6)) / (0.6 + FALL), 0.0, 1.0)
 		# Груз опускается с высоты: медленно на тросе, последние FALL с — свободное падение

@@ -169,7 +169,7 @@ func _build_view(root: Node3D) -> void:
 		l.rotation.z = 0.0
 		_fuse_mat = th.new_neon(Color("ffdf3a"), 1.0)
 		th.mi(th.sphere_mesh(0.06, 8), _fuse_mat, Vector3(S * 0.3, S * 0.3, Theme3D.FLOOR_Z + S + 0.08), _body)
-		_ring_mat = th.new_glow(Color("ff2e4d"), 3, 0.25)
+		_ring_mat = th.new_glow(Clarity.hot(th.kind), 3, 0.25)
 		_ring_mat.set_shader_parameter("freq", 2.0)
 		var R := radius * Theme3D.U
 		var q := th.mi(th.quad_mesh(Vector2(R * 2.0, R * 2.0)), _ring_mat, Vector3(0, 0, Theme3D.FLOOR_Z + 0.012), root)

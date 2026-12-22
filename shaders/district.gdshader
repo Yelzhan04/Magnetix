@@ -1,9 +1,11 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
+#include "res://shaders/calm.gdshaderinc"
 uniform vec3 field_pos = vec3(0.,-100.,0.);
 uniform vec4 charge : source_color;
 uniform float clock = 0.;
 uniform int city_type = 0;
+uniform bool backdrop = true;   // false — арки ворот на трассе: они остаются яркими
 varying vec3 pos;
 varying float lamp;
 varying float windows;
@@ -56,5 +58,6 @@ void fragment(){
 		float lit=step(0.37,fract(dot(floor(grid),vec2(0.618,0.37))+0.13*sin(clock)));
 		col+=vec3(0.12,0.39,0.78)*lit*step(0.3,cell.x)*step(0.5,cell.y);
 	}
-	ALBEDO=col*mix(0.38,0.81,smoothstep(-5.,1.,pos.z));
+	col*=mix(0.38,0.81,smoothstep(-5.,1.,pos.z));
+	ALBEDO=backdrop?calm(col,city_type,1.0):col;
 }

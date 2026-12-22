@@ -1,6 +1,6 @@
 class_name Gear
 extends Obstacle
-## Шестерня (Ар-деко). Огромная золотая шестерня вращается в стене и по циклу выдвигается
+## Шестерня (Ар-деко). Огромная золотая шестерня с раскалёнными зубьями вращается в стене и по циклу выдвигается
 ## в полосу: сначала выглядывает (предупреждение), потом выезжает на depth. Выдвинутая — −1 HP.
 ## С "static": true стоит выдвинутой всегда (как шипы, но крутится).
 ## JSON: {"type":"gear","side":"L","pos":[0,d],"radius":120,"depth":112,"off":1.2,"warn":0.6,"on":1.2}
@@ -102,7 +102,7 @@ func _build_view(root: Node3D) -> void:
 		mm.set_instance_transform(i, Transform3D(Basis(Vector3.BACK, a - PI * 0.5), Vector3(cos(a), sin(a), 0) * R * 0.98 + Vector3(0, 0, -0.02)))
 	var teeth := MultiMeshInstance3D.new()
 	teeth.multimesh = mm
-	teeth.material_override = gold
+	teeth.material_override = th.mat_neon(Clarity.hot("deco"), 0.8)   # красные зубья: у декора они бронзовые
 	_wheel.add_child(teeth)
 	var enamel := th.mat_metal(Color("1b2c32"),0.32)
 	for j in 6:

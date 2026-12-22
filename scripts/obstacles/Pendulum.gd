@@ -86,10 +86,10 @@ func _build_view(root: Node3D) -> void:
 	th.mi(th.box_mesh(Vector3(0.18, 0.18, 0.03)), gold, Vector3(0, -L * 0.55, Theme3D.FLOOR_Z + 0.045), _arm).rotation.z = PI * 0.25
 	# Груз: золотой диск с рубиновым центром — на высоте шара
 	var B := bob * Theme3D.U
-	_bob_mat = th.new_neon(Color("d42a46"), 1.0)
+	_bob_mat = th.new_neon(Clarity.hot("deco"), 1.0)   # не красный: красным светится стена S
 	var disc := th.mi(th.cyl_mesh(B, B, 0.34, 28), gold, Vector3(0, -L, 0.0), _arm)
 	disc.rotation.x = PI * 0.5
-	var dial := th.mi(th.torus_mesh(B*0.68,B*0.79,24),th.mat_trim(),Vector3(0,-L,0.181),_arm)
+	var dial := th.mi(th.torus_mesh(B*0.74,B*0.9,24),th.mat_neon(Clarity.hot("deco"), 0.9),Vector3(0,-L,0.181),_arm)
 	dial.rotation.x = PI*0.5
 	for j in 8:
 		var a := TAU*j/8
@@ -98,7 +98,7 @@ func _build_view(root: Node3D) -> void:
 	gem.rotation.x = PI * 0.5
 	for i in 8:
 		var a := TAU * i / 8.0
-		var sp := th.mi(th.cyl_mesh(0.0, 0.06, 0.16, 6), th.mat_metal(Color("eef0f6"), 0.15), Vector3(cos(a) * (B + 0.06), -L + sin(a) * (B + 0.06), 0.0), _arm)
+		var sp := th.mi(th.cyl_mesh(0.0, 0.06, 0.16, 6), th.mat_neon(Clarity.hot("deco"), 0.9), Vector3(cos(a) * (B + 0.06), -L + sin(a) * (B + 0.06), 0.0), _arm)
 		sp.rotation.z = a - PI * 0.5
 	# Дуга качания на полу — видно, где ходит груз
 	var arc := th.mi(th.quad_mesh(Vector2(L * 2.0 * sin(amp) + B * 2.0, 0.08)), th.new_glow(th.c_trim, 0, 0.25), Vector3(0, L * (1.0 - cos(amp)) * 0.5, Theme3D.FLOOR_Z + 0.011), root)

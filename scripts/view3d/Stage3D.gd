@@ -457,9 +457,10 @@ func _process(delta: float) -> void:
 	if ball:
 		ball.sync(p2, player.side_velocity(), delta)
 		_scenery_time += delta
-		theme.scenery.set_shader_parameter("clock", _scenery_time)
-		theme.scenery.set_shader_parameter("field_pos", ball.position)
-		theme.scenery.set_shader_parameter("charge", ball.light.light_color)
+		for m: ShaderMaterial in [theme.scenery, theme.gates]:
+			m.set_shader_parameter("clock", _scenery_time)
+			m.set_shader_parameter("field_pos", ball.position)
+			m.set_shader_parameter("charge", ball.light.light_color)
 		if floor_mat:
 			floor_mat.set_shader_parameter("ball_pos", ball.position)
 			if not real_lights:

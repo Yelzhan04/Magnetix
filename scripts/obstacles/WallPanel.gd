@@ -103,13 +103,13 @@ func _build_view(root: Node3D) -> void:
 	root.add_child(_holder)
 	match look:
 		"clock":
-			_c_on = th.c_trim
-			_c_warn = Color("f2e2a8")
+			_c_on = Clarity.hot("deco")
+			_c_warn = Color("ff8a4a")
 		"press":
-			_c_on = Color("f7c613")
+			_c_on = Clarity.hot("plastic")
 			_c_warn = Color("ff8a1d")
 		_:
-			_c_on = Color("8fe8ff")
+			_c_on = Clarity.hot("neon")   # не голубой: голубым светится стена N
 			_c_warn = th.c_hazard
 	# Полоса опасной зоны на полу: предупреждение — бегущие полосы, удар — яркая заливка
 	_floor_mat = th.new_glow(_c_warn, 1, 0.0)
@@ -118,6 +118,8 @@ func _build_view(root: Node3D) -> void:
 	var fl := th.mi(th.quad_mesh(Vector2(D, L)), _floor_mat, Vector3(s * D * 0.5, 0, Theme3D.FLOOR_Z + 0.015), root)
 	fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_lamp_mat = th.new_neon(_c_warn, 0.3)
+	# Кромка зоны на полу: граница видна и без цвета
+	th.mi(th.box_mesh(Vector3(0.05, L, 0.04)), _lamp_mat, Vector3(s * D, 0, Theme3D.FLOOR_Z + 0.03), root)
 	match look:
 		"clock":
 			_build_clock(th, L, D, s)
@@ -161,7 +163,7 @@ func _build_electric(th: Theme3D, L: float, D: float, s: float, root: Node3D) ->
 
 
 func _build_clock(th: Theme3D, L: float, D: float, s: float) -> void:
-	# Золотая планка на стене и ряд шипов-стрелок (один MultiMesh), выезжают из стены
+	# Золотая планка на стене и ряд раскалённых шипов-стрелок (один MultiMesh), выезжают из стены
 	th.mi(th.box_mesh(Vector3(0.05, L, Theme3D.WALL_H * 0.7)), th.mat_metal(th.c_trim, 0.25), Vector3(s * 0.03, 0, Theme3D.FLOOR_Z + Theme3D.WALL_H * 0.4), view)
 	var n := maxi(2, int(length / 55.0))
 	var mm := MultiMesh.new()
@@ -175,7 +177,7 @@ func _build_clock(th: Theme3D, L: float, D: float, s: float) -> void:
 			mm.set_instance_transform(i * 2 + k, Transform3D(rot, Vector3(s * D * 0.55, y, Theme3D.FLOOR_Z + 0.2 + k * 0.32)))
 	var sp := MultiMeshInstance3D.new()
 	sp.multimesh = mm
-	sp.material_override = th.mat_metal(Color("eef0f6"), 0.15)
+	sp.material_override = th.mat_neon(Color("ff7a4a"), 0.9)
 	_holder.add_child(sp)
 	# Шестерёнка-«часы» в середине панели: мигает перед ударом
 	var gear := th.mi(th.gear_mesh(0.18,8,0.05), _lamp_mat, Vector3(s * 0.07, 0, Theme3D.FLOOR_Z + Theme3D.WALL_H * 0.75), view)
@@ -194,6 +196,9 @@ func _build_press(th: Theme3D, L: float, D: float, s: float) -> void:
 	stripe.set_shader_parameter("speed", 0.0)
 	var top := th.mi(th.quad_mesh(Vector2(D * 0.9, L - 0.1)), stripe, Vector3(s * D * 0.5, 0, Theme3D.FLOOR_Z + Theme3D.WALL_H * 0.9), _holder)
 	top.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var lip := th.mat_neon(Color("ffd84a"), 0.6)   # светлый торец плиты: серая сталь терялась на сером полу
+	th.mi(th.box_mesh(Vector3(0.07, L, 0.12)), lip, Vector3(s * D, 0, Theme3D.FLOOR_Z + Theme3D.WALL_H * 0.86), _holder)
+	th.mi(th.box_mesh(Vector3(0.07, L, 0.08)), lip, Vector3(s * D, 0, Theme3D.FLOOR_Z + 0.06), _holder)
 	for k in [-1.0, 1.0]:
 		var pis := th.mi(th.cyl_mesh(0.06, 0.06, D + 0.3, 10), th.mat_metal(Color(0.8, 0.82, 0.86), 0.2), Vector3(s * -0.1, k * L * 0.28, Theme3D.FLOOR_Z + Theme3D.WALL_H * 0.45), _holder)
 		pis.rotation.z = PI * 0.5
@@ -217,9 +222,9 @@ func _update_view(delta: float) -> void:
 		_holder.position.x = -s * D * (1.0 - _ext) * 0.95
 		if _state == 1:
 			_holder.position.y = randf_range(-0.01, 0.01)
-	_lamp_mat.emission_energy_multiplier = 3.5 if _state == 2 else (3.0 if _state == 1 and blink else 0.4)
+	_lamp_mat.emission_energy_multiplier = 3.5 if _state == 2 else (3.0 if _state == 1 and blink else 1.0)
 	_lamp_mat.emission = _c_on if _state == 2 else _c_warn
 	_floor_mat.set_shader_parameter("color", _c_on if _state == 2 else _c_warn)
-	_floor_mat.set_shader_parameter("strength", 0.9 if _state == 2 else (0.7 if _state == 1 and blink else 0.06))
+	_floor_mat.set_shader_parameter("strength", 0.9 if _state == 2 else (0.7 if _state == 1 and blink else 0.2))   # зона видна и в паузе
 	if _face_mat:
 		_face_mat.set_shader_parameter("strength", 1.8 if _state == 2 else (0.5 if _state == 1 and k > off_t + warn_t * 0.6 and blink else 0.0))

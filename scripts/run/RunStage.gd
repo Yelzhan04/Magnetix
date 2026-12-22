@@ -816,6 +816,7 @@ func _place_ball(delta: float) -> void:
 					var p := sim.path.place(float(it["s"]), sim.item_x(it), 0.78 + float(it["z"])).origin
 					_links.append(ball.to_local(p.lerp(holder.global_position, u * u)))
 	ball.set_shield(sim.shield)
+	orb.near_danger = move_toward(orb.near_danger, 1.0 if _danger_ahead() else 0.0, delta * 5.0)
 	orb.double_on = sim.fx["double"] > 0.0
 	orb.over_on = sim.fx["over"] > 0.0
 	orb.rich = beams_on
@@ -828,6 +829,17 @@ func _place_ball(delta: float) -> void:
 	road_mat.set_shader_parameter("ball_glow", Color(ball.light.light_color, 0.0 if real_lights else ball.light.light_energy * 0.22))
 	road_mat.set_shader_parameter("blob", clampf(0.75 - sim.z * 0.3, 0.0, 0.75) if not shadows_on else 0.0)
 	road_mat.set_shader_parameter("speed_k", clampf(sim.speed / 40.0, 0.0, 1.0))
+
+
+## Есть ли препятствие в ближайших метрах на пути шара (для прозрачности щита).
+func _danger_ahead() -> bool:
+	for o in sim.director.obstacles:
+		var ds := float(o["s"]) - sim.s
+		if ds > 16.0:
+			return false
+		if ds > 0.0 and not o.has("dead") and str(o["kind"]) not in ["pad", "ferry", "rail", "gate"] and absf(float(o.get("x", 0.0)) - sim.x) < 1.6:
+			return true
+	return false
 
 
 func _place_camera(delta: float) -> void:

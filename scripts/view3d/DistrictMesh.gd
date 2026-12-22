@@ -161,9 +161,9 @@ func space(s: float, y: float, variant: int) -> void:
 			quad(l,h,tip,tip,tint if j%2 else "7048dd",0.25)
 			quad(h,l,p-Vector3.BACK,p-Vector3.BACK,"392899")
 		motion = SPIN
-		ring(p,1.06,0.07,0.12,"af86ff",6,0.8)
+		ring(p,1.06,0.045,0.08,"6a52b0",6,0.4)
 		if detailed:
-			ring(p-Vector3.BACK*0.36,0.82,0.05,0.05,CYAN,3,0.7)
+			ring(p-Vector3.BACK*0.36,0.82,0.04,0.05,"3f7fa8",3,0.35)
 			for j in 3:
 				var a := TAU*j/3
 				box(p+Vector3(cos(a),sin(a),0)*1.07,Vector3(0.16,0.16,0.19),"edffff",1.1,a)
@@ -189,14 +189,12 @@ func comic(s: float, y: float, variant: int) -> void:
 		if (i+variant)%3==0:
 			ring(p+Vector3.BACK*0.25,1.09,1.08,0.17,INK,16,0,0.57)
 			ring(p+Vector3.BACK*0.28,0.94,0.93,0.05,LEMON,16,0.64,0.54)
-			box(p+Vector3.BACK*0.42+Vector3.UP*0.14,Vector3(0.19,0.68,0.19),INK,0,-0.2)
-			box(p+Vector3.BACK*0.42-Vector3.UP*0.39,Vector3(0.2,0.2,0.18),INK)
+			ring(p+Vector3.BACK*0.33,0.42,0.41,0.04,"fff8ce",12,0.4)   # точка, а не «!»: знак опасности — только у препятствий
 		elif (i+variant)%3==1:
 			for j in 3:
 				var v := p+Vector3(0,-0.6+j*0.58,0.33)
-				for k in [-1,1]:
-					beam(v+Vector3(k*0.54,0,0),v+Vector3.UP*0.34,0.24,INK)
-					beam(v+Vector3(k*0.54,0,0.1),v+Vector3(0,0.34,0.1),0.14,"fffdd0",0.5)
+				box(v,Vector3(1.24,0.26,0.24),INK)   # полосы, а не стрелки: они читались как предупреждение
+				box(v+Vector3.BACK*0.1,Vector3(1.08,0.15,0.14),"fffdd0",0.5)
 		else:
 			ring(p+Vector3.BACK*0.22,1.04,1.03,0.25,INK,10,0,0.51)
 			ring(p+Vector3.BACK*0.26,0.87,0.86,0.11,"fff8ce",10,0.5,0.5)

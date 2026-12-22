@@ -89,6 +89,7 @@ func _build_view(root: Node3D) -> void:
 	base.rotation.x = PI * 0.5
 	_head = Node3D.new()
 	_head.position = Vector3(s * 0.12, 0, Theme3D.FLOOR_Z + 0.62)
+	_head.scale = Vector3.ONE * 1.35     # крупнее только картинка, луч тот же
 	root.add_child(_head)
 	_head_mat = th.new_neon(c, 1.0)
 	var dish := th.mi(th.cyl_mesh(0.22, 0.1, 0.12, 16), th.mat_metal(Color(0.7, 0.72, 0.8), 0.2), Vector3(s * 0.1, 0, 0), _head)
@@ -112,7 +113,7 @@ func _build_view(root: Node3D) -> void:
 
 func _update_view(_delta: float) -> void:
 	var blink := fmod(t, 0.16) < 0.08
-	var strength := 1.6 if _state == 2 else (0.25 if _state == 1 and blink else 0.0)
+	var strength := 1.6 if _state == 2 else (0.6 if _state == 1 and blink else 0.2)   # в паузе — бледный прицел
 	_beam_mat.set_shader_parameter("strength", strength)
 	_head_mat.emission_energy_multiplier = 4.0 if _state == 2 else (2.5 if _state == 1 and blink else 0.6)
 	_head.rotation.x = sin(t * 3.0) * 0.08

@@ -127,14 +127,14 @@ void fragment() {
 		rough = 0.21;
 		met = 0.48;
 	} else if (mode == 4) {
-		// цех: бетон, стальные плиты со швами, жёлто-чёрная разметка у стен, пунктир по центру
+		// цех: бетон, стальные плиты со швами, серая рифлёная кромка у стен (жёлто-чёрное — только у опасных мест), пунктир по центру
 		col = base_color.rgb * (0.82 + 0.22 * vn(p * 2.5) + 0.06 * vn(p * 11.0));
 		vec2 plate = abs(fract(p / vec2(1.6, 2.4)) - 0.5);
 		float seam = smoothstep(0.012, 0.0, 0.5 - max(plate.x * 1.0, plate.y));
 		col *= 1.0 - seam * 0.45;
 		float hz = step(2.78, abs(p.x)) * step(abs(p.x), 3.2);
 		float diag = step(0.5, fract((p.y + abs(p.x)) * 2.2));
-		col = mix(col, mix(vec3(0.07), line_color.rgb, diag), hz);
+		col = mix(col, mix(vec3(0.05), vec3(0.17, 0.18, 0.2), diag), hz);
 		float rib = step(0.82,fract(p.y*2.2))*step(abs(abs(p.x)-1.62),0.27);
 		col *= 1.-rib*0.6;
 		float dash = step(abs(abs(p.x)-1.94),0.028)*step(0.35,fract(p.y*0.52));

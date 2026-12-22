@@ -3,6 +3,7 @@ render_mode unshaded, cull_disabled, skip_vertex_transform;
 // Окружение INFINITE RUN: те же кварталы миров, что в уровнях (DistrictMesh), но стоят вдоль
 // изгибающейся трассы: видеокарта ставит каждую вершину по кривой, отодвигая от края дороги.
 #include "res://shaders/run_path.gdshaderinc"
+#include "res://shaders/calm.gdshaderinc"
 
 uniform vec3 field_pos = vec3(0.0, -100.0, 0.0);
 uniform vec4 charge : source_color;
@@ -173,5 +174,6 @@ void fragment() {
 		col += vec3(0.12, 0.39, 0.78) * lit * step(0.3, cell.x) * step(0.5, cell.y) * (1.0 - smoothstep(30.0, 70.0, dist_s));
 	}
 	col *= mix(0.38, 1.0, smoothstep(-5.0, 1.0, pos.z));
+	col = calm(col, city_type, city_type == 2 ? 0.8 : 1.0);
 	ALBEDO = mix(col, haze.rgb, smoothstep(35.0, 104.0, dist_s) * haze.a);
 }
