@@ -19,12 +19,8 @@ signal started(type: String, title: String, color: Color)
 signal finished(type: String)
 signal gravity_dir_changed(dir: int)
 
-const TITLES := {
-	"electric_storm": "ЭЛЕКТРОШТОРМ", "laser_rush": "ЛАЗЕРНЫЙ ШТУРМ", "magnetic_chaos": "МАГНИТНЫЙ ХАОС",
-	"gravity_collapse": "ГРАВИТАЦИОННЫЙ КОЛЛАПС", "coin_rush": "ЗОЛОТАЯ ЛИХОРАДКА",
-	"combo_fever": "КОМБО-ЛИХОРАДКА", "time_distortion": "ИСКАЖЕНИЕ ВРЕМЕНИ",
-	"factory_overload": "ПЕРЕГРУЗКА ФАБРИКИ",
-}
+const TYPES: Array[String] = ["electric_storm", "laser_rush", "magnetic_chaos", "gravity_collapse", "coin_rush",
+	"combo_fever", "time_distortion", "factory_overload"]
 const ALIASES := {"energy_storm": "electric_storm", "gravity_shift": "gravity_collapse"}
 const LANES := [70.0, 650.0]
 ## Гравитационный коллапс: фазы [режим, длительность].
@@ -84,7 +80,7 @@ func append(list: Array) -> void:
 		if typeof(e) != TYPE_DICTIONARY:
 			continue
 		var type := canonical(str(e.get("type", "")))
-		if not TITLES.has(type):
+		if not type in TYPES:
 			push_warning("[Events] пропущено неизвестное событие: %s" % [e])
 			continue
 		var ev: Dictionary = (e as Dictionary).duplicate()
@@ -166,7 +162,7 @@ func _begin(e: Dictionary) -> void:
 			e["phase_t"] = 1.0     # первая фаза — после объявления
 		"magnetic_chaos":
 			e["timer"] = 1.0
-	started.emit(type, TITLES[type], color_of(type))
+	started.emit(type, Loc.t("EVENT_" + type), color_of(type))
 
 
 func _end(e: Dictionary) -> void:
@@ -259,7 +255,7 @@ func _tick(e: Dictionary, delta: float) -> void:
 				gravity_dir_changed.emit(dir)
 			var nxt: Array = _next_of(e, GRAVITY_SEQ)
 			if float(e["phase_t"]) < ANNOUNCE:
-				_announce({"left": "<< ГРАВИТАЦИЯ ВЛЕВО", "right": "ГРАВИТАЦИЯ ВПРАВО >>", "zero": "НЕВЕСОМОСТЬ"}[str(nxt[0])], color_of("gravity_collapse"))
+				_announce(Loc.t({"left": "STATUS_GRAV_LEFT", "right": "STATUS_GRAV_RIGHT", "zero": "STATUS_ZERO_G"}[str(nxt[0])]), color_of("gravity_collapse"))
 		"time_distortion":
 			_advance(e, delta, TIME_SEQ)
 			var k := 1.0 if int(e["phase"]) < 0 else float(TIME_SEQ[int(e["phase"])][0])
@@ -272,7 +268,7 @@ func _tick(e: Dictionary, delta: float) -> void:
 			var nxt2: Array = _next_of(e, TIME_SEQ)
 			if float(e["phase_t"]) < ANNOUNCE:
 				var nk: float = float(nxt2[0])
-				_announce("ВРЕМЯ: МЕДЛЕННЕЕ" if nk < 1.0 else ("ВРЕМЯ: БЫСТРЕЕ!" if nk > 1.0 else "ВРЕМЯ: НОРМА"), color_of("time_distortion"))
+				_announce(Loc.t("STATUS_TIME_SLOWER" if nk < 1.0 else ("STATUS_TIME_FASTER" if nk > 1.0 else "STATUS_TIME_NORMAL")), color_of("time_distortion"))
 
 
 ## Перейти к следующей фазе последовательности, когда текущая кончилась.

@@ -19,7 +19,7 @@ var _lamp: StandardMaterial3D
 
 
 func _init() -> void:
-	reason = "Шестерня"
+	reason = "gear"
 	hint_kind = "gear"
 
 

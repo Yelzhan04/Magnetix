@@ -22,7 +22,7 @@ var _rim: StandardMaterial3D
 
 
 func _init() -> void:
-	reason = "Время"
+	reason = "time"
 	hint_kind = "timezone"
 
 
@@ -101,7 +101,7 @@ func _build_view(root: Node3D) -> void:
 	_rim = th.new_neon(c, 1.0)
 	for y in [0.0, L]:
 		th.mi(th.box_mesh(Vector3(6.4, 0.06, 0.03)), _rim, Vector3(0, y, Theme3D.FLOOR_Z + 0.02), root)
-	th.sign("ВРЕМЯ x%.2f" % scale_k, 70, c.lightened(0.2), root, Vector3(0, 0.35, Theme3D.FLOOR_Z + 0.02), Color(0, 0, 0, 0.6))
+	th.sign(Loc.t("SIGN_TIME", {"n": "%.2f" % scale_k}), 70, c.lightened(0.2), root, Vector3(0, 0.35, Theme3D.FLOOR_Z + 0.02), Color(0, 0, 0, 0.6))
 
 
 func _update_view(_delta: float) -> void:

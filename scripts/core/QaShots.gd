@@ -15,6 +15,8 @@ func _ready() -> void:
 				_shots.append(float(v))
 		elif a.begins_with("--shot-dir="):
 			_dir = a.trim_prefix("--shot-dir=")
+		elif a.begins_with("--qa-open="):   # QA: language, legal или документ (privacy, terms…)
+			_open_panel.call_deferred(a.get_slice("=", 1))
 		elif a == "--qa-settings":   # QA: открыть панель настроек поверх меню
 			get_tree().create_timer(0.8).timeout.connect(func() -> void:
 				get_tree().current_scene.add_child(SettingsPanel.new()))
@@ -74,3 +76,15 @@ func _process(delta: float) -> void:
 	if _shots.is_empty():
 		print("QA: SHOTS DONE")
 		GameManager.quit(0)
+
+
+func _open_panel(what: String) -> void:
+	var scene := get_tree().current_scene
+	while scene == null or not scene.is_node_ready() or scene.name == "Main":
+		await get_tree().process_frame
+		scene = get_tree().current_scene
+	match what:
+		"language": scene.add_child(LanguagePanel.new())
+		"legal": scene.add_child(LegalCenter.new())
+		"welcome": scene.add_child(WelcomePanel.new())
+		_: LegalCenter.open(scene, what)

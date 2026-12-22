@@ -11,8 +11,6 @@ const BRICK := 64.0
 
 func _init() -> void:
 	id = "brick"
-	title = "Конструктор"
-	subtitle = "Фабрика: конвейеры и краны"
 	font_path = "res://assets/fonts/Rubik.ttf"
 	font_variable = true
 	color_blue = Color("0a5bd6")
@@ -155,8 +153,8 @@ func draw_finish(ci, size: Vector2, t: float) -> void:
 		var r := Rect2(origin + Vector2(x * cell, 0), Vector2(cell, size.y))
 		box(ci, r, c, 4, c.darkened(0.4), 1)
 		box(ci, Rect2(r.position + Vector2(10, -6), Vector2(20, 7)), c, 2, c.darkened(0.4), 1)
-	text_center(ci, "ФИНИШ", Vector2(2, origin.y - 40), 40, Color(0, 0, 0, 0.3), 900)
-	text_center(ci, "ФИНИШ", Vector2(0, origin.y - 42), 40, Color("f7c613"), 900, 6, Color("1d1d24"))
+	text_center(ci, Loc.t("SIGN_FINISH"), Vector2(2, origin.y - 40), 40, Color(0, 0, 0, 0.3), 900)
+	text_center(ci, Loc.t("SIGN_FINISH"), Vector2(0, origin.y - 42), 40, Color("f7c613"), 900, 6, Color("1d1d24"))
 
 
 func draw_finish_fx(ci, size: Vector2, t: float) -> void:

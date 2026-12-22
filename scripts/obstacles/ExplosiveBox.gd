@@ -30,7 +30,7 @@ var _ring_mat: ShaderMaterial
 
 
 func _init() -> void:
-	reason = "Взрыв TNT"
+	reason = "tnt"
 
 
 func _configure(d: Dictionary) -> void:

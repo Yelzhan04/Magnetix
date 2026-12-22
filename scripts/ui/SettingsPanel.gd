@@ -20,21 +20,27 @@ func _ready() -> void:
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 	var v := UIKit.center_panel(self, 560)
-	var title := UIKit.label("НАСТРОЙКИ", 44, 900, UIKit.st().ui_title)
+	var title := UIKit.label(Loc.t("SET_TITLE"), 44, 900, UIKit.st().ui_title)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(title)
-	_slider_row(v, "Общая громкость", AudioManager.get_volume("Master"), func(x: float) -> void:
+	# Язык и правовая информация
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	v.add_child(row)
+	_nav_button(row, "Language", "globe", Loc.info(Loc.lang())["name"], open_language)
+	_nav_button(row, "Legal", "doc", Loc.t("SET_LEGAL"), func() -> void: add_child(LegalCenter.new()))
+	_slider_row(v, Loc.t("SET_VOL_MASTER"), AudioManager.get_volume("Master"), func(x: float) -> void:
 		AudioManager.set_volume("Master", x))
-	_music = _slider_row(v, "Музыка", AudioManager.music_volume, func(x: float) -> void: AudioManager.set_music_volume(x))
-	_sfx = _slider_row(v, "Звуки игры", AudioManager.sfx_volume, func(x: float) -> void:
+	_music = _slider_row(v, Loc.t("SET_VOL_MUSIC"), AudioManager.music_volume, func(x: float) -> void: AudioManager.set_music_volume(x))
+	_sfx = _slider_row(v, Loc.t("SET_VOL_SFX"), AudioManager.sfx_volume, func(x: float) -> void:
 		AudioManager.set_sfx_volume(x)
 		AudioManager.play("coin", -6.0))
-	_slider_row(v, "Интерфейс", AudioManager.get_volume("UI"), func(x: float) -> void:
+	_slider_row(v, Loc.t("SET_VOL_UI"), AudioManager.get_volume("UI"), func(x: float) -> void:
 		AudioManager.set_volume("UI", x)
 		AudioManager.play("ui_tap", -4.0))
-	_slider_row(v, "Фон миров", AudioManager.get_volume("Ambient"), func(x: float) -> void:
+	_slider_row(v, Loc.t("SET_VOL_AMBIENT"), AudioManager.get_volume("Ambient"), func(x: float) -> void:
 		AudioManager.set_volume("Ambient", x))
-	_vib = UIKit.big_toggle("Вибрация", bool(SaveManager.get_setting("vibration", true)), func(on: bool) -> void:
+	_vib = UIKit.big_toggle(Loc.t("SET_VIBRATION"), bool(SaveManager.get_setting("vibration", true)), func(on: bool) -> void:
 		SaveManager.set_setting("vibration", on)
 		AudioManager.vibrate(30))
 	v.add_child(_vib)
@@ -53,22 +59,22 @@ func _ready() -> void:
 			Stage3D._stepped_up = false
 		_update_quality())
 	v.add_child(_quality)
-	var note := UIKit.label("Качество применится с началом уровня", 18, 500, Color(UIKit.st().ui_text, 0.6))
+	var note := UIKit.label(Loc.t("SET_GFX_NOTE"), 18, 500, Color(UIKit.st().ui_text, 0.6))
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(note)
-	var fps := UIKit.big_toggle("Счётчик FPS", PerfProbe.overlay_on, func(on: bool) -> void:
+	var fps := UIKit.big_toggle(Loc.t("SET_FPS"), PerfProbe.overlay_on, func(on: bool) -> void:
 		SaveManager.set_setting("fps_overlay", on)
 		PerfProbe.set_overlay(on))
 	v.add_child(fps)
-	var again := UIKit.button("Показать обучение снова", 24)
+	var again := UIKit.button(Loc.t("SET_REPLAY_TUTORIAL"), 24)
 	again.custom_minimum_size = Vector2(0, 60)
 	again.pressed.connect(func() -> void:
 		MechanicIntro.reset_all()
-		again.text = "Готово: подсказки покажутся снова"
+		again.text = Loc.t("SET_REPLAY_DONE")
 		again.disabled = true
 		AudioManager.play("ui_tap", -4.0))
 	v.add_child(again)
-	var back := UIKit.button("ГОТОВО", 32, true)
+	var back := UIKit.button(Loc.t("BTN_DONE"), 32, true)
 	back.custom_minimum_size = Vector2(0, 84)
 	back.pressed.connect(func() -> void:
 		closed.emit()
@@ -76,16 +82,60 @@ func _ready() -> void:
 	v.add_child(back)
 
 
+func open_language() -> void:
+	add_child(LanguagePanel.new())
+
+
+func _nav_button(row: Container, node_name: String, icon: String, text: String, cb: Callable) -> void:
+	var b := UIKit.button(text, 24)
+	b.name = node_name
+	b.custom_minimum_size = Vector2(0, 76)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for sname in ["normal", "hover", "pressed"]:   # место под значок
+		var sb := b.get_theme_stylebox(sname).duplicate() as StyleBox
+		sb.content_margin_left = 12.0 if Loc.is_rtl() else 62.0
+		sb.content_margin_right = 62.0 if Loc.is_rtl() else 12.0
+		b.add_theme_stylebox_override(sname, sb)
+	var ic := UIKit.Icon.new(icon, UIKit.st().ui_accent, 40)
+	b.add_child(ic.pin(Vector2(14, -1)))
+	b.pressed.connect(cb)
+	row.add_child(b)
+
+
+## Язык сменили: экран перестраивается целиком, а игрок остаётся в том же окне выбора языка.
+## Экраны меню вызывают это в начале _ready и подписываются на смену языка.
+static var _reopen := false
+
+static func follow_language(screen: Node) -> void:
+	var on_change := func() -> void:
+		_reopen = screen.find_children("*", "SettingsPanel", true, false).size() > 0
+		if screen.is_inside_tree():
+			screen.get_tree().reload_current_scene.call_deferred()
+	Loc.bus.changed.connect(on_change, CONNECT_ONE_SHOT)
+	screen.tree_exiting.connect(func() -> void:
+		if Loc.bus.changed.is_connected(on_change):
+			Loc.bus.changed.disconnect(on_change))
+	if _reopen:
+		_reopen = false
+		show_with_language(screen)
+
+
+static func show_with_language(parent: Node) -> void:
+	var p := SettingsPanel.new()
+	parent.add_child.call_deferred(p)
+	p.ready.connect(p.open_language)
+
+
 func _update_quality() -> void:
 	match str(SaveManager.get_setting("quality", SaveManager.default_quality())):
 		"high":
-			_quality.text = "Графика: высокая"
+			_quality.text = Loc.t("SET_GFX_HIGH")
 		"medium":
-			_quality.text = "Графика: средняя"
+			_quality.text = Loc.t("SET_GFX_MEDIUM")
 		"low":
-			_quality.text = "Графика: низкая (для слабых)"
+			_quality.text = Loc.t("SET_GFX_LOW")
 		_:
-			_quality.text = "Графика: авто (под устройство)"
+			_quality.text = Loc.t("SET_GFX_AUTO")
 
 
 func _slider_row(v: VBoxContainer, title: String, value: float, cb: Callable) -> HSlider:

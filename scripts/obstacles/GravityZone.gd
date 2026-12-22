@@ -11,7 +11,7 @@ extends BallMod
 ##       {"type":"gravity","pos":[360,d],"length":1400,"modes":["left","right"],"period":2.6,"warn":0.9}
 
 const COLORS := {"invert": Color("b45cff"), "left": Color("29ffd1"), "right": Color("29ffd1"), "zero": Color("9fd8ff")}
-const TEXT := {"invert": "ИНВЕРСИЯ", "left": "<<  <<  <<", "right": ">>  >>  >>", "zero": "НЕВЕСОМОСТЬ"}
+const ARROWS := {"left": "<<  <<  <<", "right": ">>  >>  >>"}
 
 var length := 900.0
 var modes: Array[String] = ["left"]
@@ -29,7 +29,7 @@ var _motes: CPUParticles3D
 
 
 func _init() -> void:
-	reason = "Гравитация"
+	reason = "gravity"
 	hint_kind = "gravity"
 
 
@@ -145,7 +145,7 @@ func _build_view(root: Node3D) -> void:
 	var n := maxi(1, int(length / 420.0))
 	for i in n:
 		var y := (i + 0.5) * L / n
-		var l := th.label(TEXT.get(modes[0], ""), 110, c.lightened(0.35), root, Vector3(0, y, Theme3D.FLOOR_Z + 0.02), Color(0, 0, 0, 0.55))
+		var l := th.label(_sign_text(modes[0]), 110, c.lightened(0.35), root, Vector3(0, y, Theme3D.FLOOR_Z + 0.02), Color(0, 0, 0, 0.55))
 		_labels.append(l)
 	if "zero" in modes and Stage3D.current and Stage3D.current.high_quality:
 		_motes = CPUParticles3D.new()
@@ -178,5 +178,14 @@ func _update_view(_delta: float) -> void:
 		am.emission = c
 		am.emission_energy_multiplier = 1.2 + 1.6 * maxf(0.0, sin(t * 5.0)) + (1.0 if inside else 0.0)
 	for l in _labels:
-		l.text = TEXT.get(show, "")
+		l.text = _sign_text(show)
 		l.modulate = c.lightened(0.35)
+
+
+static func _sign_text(mode: String) -> String:
+	match mode:
+		"invert":
+			return Loc.t("SIGN_INVERSION")
+		"zero":
+			return Loc.t("STATUS_ZERO_G")
+	return ARROWS.get(mode, "")

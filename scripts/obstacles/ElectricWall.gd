@@ -20,7 +20,7 @@ var _arc_timer := 0.0
 
 
 func _init() -> void:
-	reason = "Электрическая стена"
+	reason = "electric"
 	hint_kind = "electric"
 
 

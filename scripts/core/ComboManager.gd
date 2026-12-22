@@ -48,18 +48,18 @@ func add(kind: String, at: Vector2 = Vector2.INF, value: int = 1) -> void:
 	combo_changed.emit(count, mult)
 	if mult > old:
 		AudioManager.play("combo", -2.0, minf(2.0, 1.0 + 0.1 * mult))
-		popup.emit("КОМБО x%d" % mult, Color("ffe14d"), at)
+		popup.emit(Loc.t("HUD_COMBO_X", {"n": mult}), Color("ffe14d"), at)
 		tier_up.emit(mult, at)
 	match kind:
 		"near_miss":
 			near_misses += 1
 			AudioManager.play("near_miss", -4.0)
-			popup.emit("NEAR MISS +%d" % pts, Color("29ffd1"), at)
+			popup.emit(Loc.t("POP_NEAR", {"n": pts}), Color("29ffd1"), at)
 		"precise":
 			precise_switches += 1
-			popup.emit("ТОЧНО! +%d" % pts, Color("8cf5ff"), at)
+			popup.emit(Loc.t("POP_PRECISE", {"n": pts}), Color("8cf5ff"), at)
 		"crystal":
-			popup.emit("КРИСТАЛЛ +%d" % pts, Color("6ffcff"), at)
+			popup.emit(Loc.t("POP_CRYSTAL", {"n": pts}), Color("6ffcff"), at)
 
 
 func add_score(pts: int) -> void:

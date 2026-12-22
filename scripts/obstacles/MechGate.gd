@@ -19,7 +19,7 @@ var _was := [false, false]
 
 
 func _init() -> void:
-	reason = "Ритм-ворота"
+	reason = "rhythm_gate"
 	hint_kind = "mgate"
 
 

@@ -19,18 +19,12 @@ const T_OUT := 0.45
 const HOLD_MAX := 4.5
 const CLOSE_PX := 260.0
 
-const TITLES := {
-	"panel": "Перегрузка стены", "mine": "Энергомина", "turret": "Магнитная турель",
-	"flip": "Стена-перевёртыш", "island": "Магнитный остров", "slide_spikes": "Ездящие шипы",
-	"laser": "Вращающийся лазер", "electric": "Электростена",
-	"gravity": "Гравитационная зона", "gravity_zero": "Невесомость", "gravity_invert": "Обратное поле",
-	"portal": "Портал", "box": "Ящик", "tnt": "Динамит", "bounce": "Батут", "pgate": "Ворота полярности",
-	"pendulum": "Маятник", "mgate": "Механические ворота", "gear": "Шестерня", "clock_panel": "Часовая ловушка",
-	"timezone": "Зона времени", "conveyor": "Конвейер", "cargo": "Падающий груз", "crane": "Кран",
-	"dwall": "Кирпичная стена", "press": "Гидропресс",
-	"gate": "Энерговорота", "platform": "Движущаяся платформа", "crusher": "Пресс", "blades": "Лезвия",
-	"tunnel": "Гравитационный тоннель", "trap": "Магнитная ловушка", "spike_wall": "Шипованная стена",
-}
+const KINDS: Array[String] = [
+	"panel", "mine", "turret", "flip", "island", "slide_spikes", "laser", "electric", "gravity",
+	"gravity_zero", "gravity_invert", "portal", "box", "tnt", "bounce", "pgate", "pendulum", "mgate",
+	"gear", "clock_panel", "timezone", "conveyor", "cargo", "crane", "dwall", "press", "gate", "platform",
+	"crusher", "blades", "tunnel", "trap", "spike_wall",
+]
 
 var game: Node
 var player: MagnetBall
@@ -70,7 +64,7 @@ static func reset_all() -> void:
 
 ## Показывать ли обучение этой механике сейчас.
 static func wanted(k: String) -> bool:
-	if k == "" or not TITLES.has(k):
+	if k == "" or not k in KINDS:
 		return false
 	if "--autoplay" in OS.get_cmdline_user_args() and not "--tutorial" in OS.get_cmdline_user_args():
 		return false
@@ -240,18 +234,24 @@ class _Overlay extends Control:
 		# описание сливалось с фоном → на тёмной карточке текст светлый.
 		var body_col: Color = st.ui_text if st.ui_text.get_luminance() > 0.5 else Color(0.92, 0.94, 1.0)
 		st.box(ci, card, Color(0.04, 0.05, 0.1, 0.9 * a), 22, Color(intro.color, 0.8 * a), 3)
-		ci.draw_rect(Rect2(card.position, Vector2(8, card.size.y)), Color(c, a))
-		var title: String = MechanicIntro.TITLES.get(intro.kind, "Новое!")
-		if praise:
-			title = "Отлично!"
-		ci.draw_string(st.font(900), card.position + Vector2(30, 52), ("НОВОЕ: " if not praise else "") + title.to_upper(),
-				HORIZONTAL_ALIGNMENT_LEFT, w - 50, 32, Color(st.ui_title, a))
-		ci.draw_multiline_string(st.font(600), card.position + Vector2(30, 92), intro.text,
-				HORIZONTAL_ALIGNMENT_LEFT, w - 50, 24, 2, Color(body_col, a))
+		ci.draw_rect(Rect2(Vector2(card.position.x + Loc.mx(w, 0, 8), card.position.y), Vector2(8, card.size.y)), Color(c, a))
+		var title := Loc.upper(Loc.t("TUT_GREAT") if praise else Loc.t("INTRO_NEW", {"title": Loc.t("MECH_" + intro.kind)}))
+		var tf := st.font(900)
+		var tfs := Loc.fit(tf, title, 32, w - 50.0)
+		ci.draw_string(tf, card.position + Vector2(Loc.mx(w, 30, Loc.text_width(tf, title, tfs)), 52), title,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, tfs, Color(st.ui_title, a))
+		var bf := st.font(600)
+		var bfs := 24
+		while bfs > 16 and Loc.lines(intro.text, bf, bfs, w - 50.0).size() > (2 if bfs > 19 else 3):
+			bfs -= 1
+		var body := Loc.lines(intro.text, bf, bfs, w - 50.0)
+		for i in body.size():
+			ci.draw_string(bf, card.position + Vector2(Loc.mx(w, 30, Loc.text_width(bf, body[i], bfs)), 90 + i * (bfs + 5)), body[i],
+					HORIZONTAL_ALIGNMENT_LEFT, -1, bfs, Color(body_col, a))
 		# Значок касания внизу: «попробуй сам»
 		if not praise:
 			var tp := Vector2(vs.x * 0.5, vs.y - 300.0)
 			var k2 := fmod(real_t * 1.4, 1.0)
 			ci.draw_circle(tp, 26.0, Color(1, 1, 1, 0.85 * a), true, -1.0, true)
 			ci.draw_arc(tp, 26.0 + 40.0 * k2, 0.0, TAU, 40, Color(1, 1, 1, (1.0 - k2) * 0.8 * a), 4.0, true)
-			ci.draw_string(st.font(800), tp + Vector2(-160, 72), "Попробуй: тапни", HORIZONTAL_ALIGNMENT_CENTER, 320, 26, Color(1, 1, 1, a))
+			ci.draw_string(st.font(800), tp + Vector2(-230, 72), Loc.t("INTRO_TRY"), HORIZONTAL_ALIGNMENT_CENTER, 460, 26, Color(1, 1, 1, a))

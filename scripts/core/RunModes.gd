@@ -22,13 +22,13 @@ const DAILY_SPEED := 335.0
 const DAILY_REWARD := 100
 const DAILY_STREAK_STEP := 25
 const DAILY_STREAK_MAX := 4
-## Цели дня. value — порог. [ДОГАДКА]
+## Цели дня. value — порог, текст — GOAL_<вид> в locale/gameplay.csv. [ДОГАДКА]
 const GOALS := {
-	"coins": {"text": "Собери %d%% монет", "value": 85},
-	"nohit": {"text": "Финишируй без единого удара", "value": 0},
-	"combo": {"text": "Набери комбо %d", "value": 40},
-	"near": {"text": "Сделай %d Near Miss", "value": 3},
-	"chains": {"text": "Собери %d цепочки монет целиком", "value": 3},
+	"coins": {"value": 85},
+	"nohit": {"value": 0},
+	"combo": {"value": 40},
+	"near": {"value": 3},
+	"chains": {"value": 3},
 }
 
 
@@ -123,7 +123,7 @@ static func endless_level(style: String, gen: EndlessGen, first_blocks: int = 5)
 	for i in first_blocks:
 		blocks.append(gen.next())
 	return {
-		"version": 2, "level_id": "endless_" + style, "title": "Бесконечный забег", "style": style,
+		"version": 2, "level_id": "endless_" + style, "title": Loc.t("ENDLESS_NAME"), "style": style,
 		"endless": true,
 		"player": {"start": [360, 0], "forward": [0, -1], "speed": ENDLESS_SPEED, "starting_polarity": "N"},
 		"blocks": blocks,
@@ -193,9 +193,10 @@ static func daily_info() -> Dictionary:
 
 
 static func goal_text(info: Dictionary) -> String:
-	var g: Dictionary = GOALS.get(str(info.get("goal", "")), GOALS["nohit"])
-	var t := str(g["text"])
-	return t % int(info.get("value", g["value"])) if "%d" in t else t
+	var kind := str(info.get("goal", ""))
+	if not GOALS.has(kind):
+		kind = "nohit"
+	return Loc.t("GOAL_" + kind.to_upper(), {"n": int(info.get("value", GOALS[kind]["value"]))})
 
 
 ## Награда за выполнение сегодня (растёт с серией дней).
@@ -232,7 +233,7 @@ static func daily_level(info: Dictionary) -> Dictionary:
 		used[str(e["block"])] = true
 		blocks.append(e)
 	return {
-		"version": 2, "level_id": "daily_" + str(info["date"]), "title": "Задание дня", "style": style,
+		"version": 2, "level_id": "daily_" + str(info["date"]), "title": Loc.t("DAILY_NAME"), "style": style,
 		"player": {"start": [360, 0], "forward": [0, -1], "speed": DAILY_SPEED, "starting_polarity": "N"},
 		"blocks": blocks,
 	}

@@ -316,7 +316,7 @@ func _physics_process(delta: float) -> void:
 			# Удар «в лоб». О неподвижную стену — проигрыш (его останавливают щит и фаза),
 			# о движущуюся платформу — минус 1 HP. Если шар выжил — отскок вбок от торца.
 			var soft := cs != null and cs.moving
-			take_hit("Удар о платформу" if soft else "Удар о стену", not soft, col.get_position())
+			take_hit("platform_hit" if soft else "wall_hit", not soft, col.get_position())
 			if not alive:
 				return
 			_bounce_off_edge(col.get_position())

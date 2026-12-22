@@ -10,20 +10,18 @@ var _drag: UIKit.DragScroll
 
 ## Карточка уровня.
 class LevelCard extends Button:
-	const KIND := ["Знакомство", "Новая механика", "Механика и препятствия", "Сложные сочетания", "Испытание"]
-
 	## Подпись уровня по номеру (12 уровней в мире): 1 — знакомство, 2–3 — новые механики,
 	## 4–6 — механики с препятствиями, 7–9 — сложные сочетания, 10–12 — испытания.
 	static func _kind(n: int) -> String:
 		if n <= 1:
-			return KIND[0]
+			return Loc.t("LVL_KIND_1")
 		if n <= 3:
-			return KIND[1]
+			return Loc.t("LVL_KIND_2")
 		if n <= 6:
-			return KIND[2]
+			return Loc.t("LVL_KIND_3")
 		if n <= 9:
-			return KIND[3]
-		return KIND[4]
+			return Loc.t("LVL_KIND_4")
+		return Loc.t("LVL_KIND_5")
 	var num := 1
 	var title := ""
 	var stars := 0
@@ -61,7 +59,7 @@ class LevelCard extends Button:
 		sb.bg_color = Color(st.ui_bg, 0.92 if not locked else 0.6)
 		ci.draw_style_box(sb, r)
 		# Номер в круге
-		var c := Vector2(72, size.y * 0.5)
+		var c := Vector2(Loc.mx(size.x, 72), size.y * 0.5)
 		ci.draw_circle(c, 44, Color(st.ui_accent, 0.25 if not locked else 0.08), true, -1.0, true)
 		ci.draw_arc(c, 44, 0, TAU, 40, Color(st.ui_accent, 0.9 if not locked else 0.3), 4.0, true)
 		var f := st.font(900)
@@ -74,11 +72,11 @@ class LevelCard extends Button:
 			ci.draw_string(f, c + Vector2(-tsz.x * 0.5, fs * 0.36), ns, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, st.ui_title)
 		var x := 140.0
 		var text_col := Color(st.ui_text, 1.0 if not locked else 0.45)
-		ci.draw_string(st.font(800), Vector2(x, 54), title, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 20, int(32 * st.font_size_scale), text_col)
+		Loc.card(ci, size.x, st.font(800), Vector2(x, 54), title, size.x - x - 20, int(32 * st.font_size_scale), text_col)
 		for i in 3:
-			UIKit.draw_icon(ci, "star" if i < stars else "star_empty", Rect2(x + i * 42, 70, 36, 36), Color("ffd34d") if not locked else Color(st.ui_text, 0.25))
-		var sub: String = "Пройди уровень %d" % (num - 1) if locked else ("Рекорд: %d" % best if best > 0 else _kind(num))
-		ci.draw_string(st.font(600), Vector2(x + 140, 98), sub, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 160, int(22 * st.font_size_scale), Color(text_col, 0.7))
+			UIKit.draw_icon(ci, "star" if i < stars else "star_empty", Rect2(Loc.mx(size.x, x + i * 42, 36), 70, 36, 36), Color("ffd34d") if not locked else Color(st.ui_text, 0.25))
+		var sub: String = Loc.t("LVL_LOCKED", {"n": num - 1}) if locked else (Loc.t("LVL_BEST", {"n": best}) if best > 0 else _kind(num))
+		Loc.card(ci, size.x, st.font(600), Vector2(x + 140, 98), sub, size.x - x - 160, int(22 * st.font_size_scale), Color(text_col, 0.7))
 
 
 ## v8: «Бесконечный забег» этого мира — после списка уровней. Открывается после уровня 1.
@@ -126,17 +124,17 @@ class EndlessCard extends Button:
 			for i in 6:
 				var y := fmod(_t * 160.0 + i * 40.0, size.y + 40.0) - 10.0
 				var a := 0.22 * (1.0 - absf(y - size.y * 0.5) / (size.y * 0.6))
-				ci.draw_line(Vector2(30, size.y - y), Vector2(114, size.y - y - 20), Color(st.ui_accent, maxf(0.0, a)), 6.0, true)
-		var c := Vector2(72, size.y * 0.5)
+				ci.draw_line(Vector2(Loc.mx(size.x, 30), size.y - y), Vector2(Loc.mx(size.x, 114), size.y - y - 20), Color(st.ui_accent, maxf(0.0, a)), 6.0, true)
+		var c := Vector2(Loc.mx(size.x, 72), size.y * 0.5)
 		ci.draw_circle(c, 44, Color(st.ui_accent, 0.25 if not locked else 0.08), true, -1.0, true)
 		UIKit.draw_icon(ci, "lock" if locked else "bolt", Rect2(c - Vector2(28, 28), Vector2(56, 56)),
 				Color(st.ui_text, 0.6) if locked else st.ui_title)
 		var x := 140.0
 		var text_col := Color(st.ui_text, 1.0 if not locked else 0.45)
-		ci.draw_string(st.font(900), Vector2(x, 54), "БЕСКОНЕЧНЫЙ ЗАБЕГ", HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 20,
+		Loc.card(ci, size.x, st.font(900), Vector2(x, 54), Loc.t("ENDLESS_TITLE"), size.x - x - 20,
 				int(30 * st.font_size_scale), st.ui_title if not locked else text_col)
-		var sub := "Пройди уровень 1" if locked else ("Рекорд: %d м" % best if best > 0 else "Беги, пока есть сердца. Монеты сохраняются")
-		ci.draw_string(st.font(600), Vector2(x, 96), sub, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 20, int(22 * st.font_size_scale), Color(text_col, 0.8))
+		var sub := Loc.t("LVL_LOCKED", {"n": 1}) if locked else (Loc.t("ENDLESS_BEST", {"n": best}) if best > 0 else Loc.t("ENDLESS_SUB"))
+		Loc.card(ci, size.x, st.font(600), Vector2(x, 96), sub, size.x - x - 20, int(22 * st.font_size_scale), Color(text_col, 0.8))
 
 
 func _ready() -> void:
@@ -162,7 +160,7 @@ func _ready() -> void:
 	stars_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	stars_row.add_theme_constant_override("separation", 8)
 	stars_row.add_child(UIKit.Icon.new("star", Color("ffd34d"), 40))
-	stars_row.add_child(UIKit.label("%d / %d" % [got.x, got.y], 32, 900, UIKit.gold_text()))
+	stars_row.add_child(UIKit.label(Loc.num("%d / %d" % [got.x, got.y]), 32, 900, UIKit.gold_text()))
 	box.add_child(stars_row)
 	var sub := UIKit.label(style.subtitle, 24, 500, Color(style.ui_text, 0.8))
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -182,7 +180,7 @@ func _ready() -> void:
 	for i in levels.size():
 		var info: Dictionary = levels[i]
 		var rec := SaveManager.level_record(info["id"])
-		var card := LevelCard.new(style, i + 1, str(info["title"]), int(rec.get("stars", 0)), int(rec.get("best_score", 0)),
+		var card := LevelCard.new(style, i + 1, GameManager.level_title(info), int(rec.get("stars", 0)), int(rec.get("best_score", 0)),
 				not GameManager.is_unlocked(sid, i))
 		card.pressed.connect(_play.bind(i))
 		list.add_child(card)
@@ -201,14 +199,13 @@ func _ready() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	box.add_child(row)
-	var skins := UIKit.button("СКИНЫ ШАРА", 30)
+	var skins := UIKit.button(Loc.t("SKINS_TITLE"), 30)
 	skins.custom_minimum_size = Vector2(0, 90)
 	skins.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	skins.pressed.connect(GameManager.open_skins)
 	row.add_child(skins)
 	if Skins.can_buy_any():
-		skins.text = "СКИНЫ ШАРА  •  МОЖНО КУПИТЬ"
-		skins.add_theme_font_size_override("font_size", int(24 * style.font_size_scale))
+		skins.text = Loc.t("SKINS_CAN_BUY")
 	var settings := UIKit.icon_button("gear", 90)
 	settings.pressed.connect(func() -> void: add_child(SettingsPanel.new()))
 	row.add_child(settings)
@@ -218,6 +215,7 @@ func _ready() -> void:
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_fade)
+	SettingsPanel.follow_language(self)
 	create_tween().tween_property(_fade, "modulate:a", 0.0, 0.25)
 
 

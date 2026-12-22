@@ -13,7 +13,7 @@ var _core: MeshInstance3D
 
 
 func _init() -> void:
-	reason = "Лазерный штурм"
+	reason = "laser_rush"
 
 
 func setup(from_x: float, to_x: float) -> void:

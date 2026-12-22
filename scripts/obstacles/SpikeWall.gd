@@ -13,7 +13,7 @@ var _base := Vector2.ZERO
 
 
 func _init() -> void:
-	reason = "Шипованная стена"
+	reason = "spike_wall"
 	hint_kind = "spike_wall"
 	lethal = true
 

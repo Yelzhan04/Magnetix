@@ -14,16 +14,7 @@ const MIN_SHOW := 0.6
 ## Быстрый вариант для «Ещё раз»: тот же уровень, без названия мира и подсказки.
 const MIN_SHOW_QUICK := 0.25
 
-const TIPS := [
-	"Тапни в любом месте экрана, и шар сменит полярность",
-	"Шар тянется к стене своего цвета, а от другой отталкивается",
-	"Пролети рядом с шипами и не коснись: это риск-бонус",
-	"Собери монеты цепочкой без пропусков, и награда вырастет",
-	"Щит спасает от одного удара, магнит сам собирает монеты",
-	"Замедление времени даёт пару секунд подумать",
-	"Серия без ошибок поднимает множитель очков",
-	"Стена мигает перед тем, как сменить цвет: успей переключиться",
-]
+const TIPS := 8   # подсказки: TIP_1 … TIP_8 в locale/gameplay.csv
 
 var _root: Control
 var _art: _Art
@@ -45,7 +36,7 @@ func _ready() -> void:
 	_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_art)
-	_tip_i = randi() % TIPS.size()
+	_tip_i = randi() % TIPS
 	visible = false
 
 
@@ -59,11 +50,11 @@ func cover(style: TrackStyle, world_title: String, level_line: String, quick: bo
 	if _tween:
 		_tween.kill()
 	_quick = quick
-	_art.setup(style, world_title, level_line, "" if quick else TIPS[_tip_i % TIPS.size()])
+	_art.setup(style, world_title, level_line, "" if quick else Loc.t("TIP_%d" % (_tip_i % TIPS + 1)))
 	_tip_i += 1
 	_art.progress = 0.0
 	_art.target = 0.08
-	_art.label = "Загрузка"
+	_art.label = Loc.t("LOAD_LOADING")
 	if not _active:
 		_root.modulate.a = 0.0
 	_active = true
@@ -92,7 +83,7 @@ func finish() -> void:
 	if not _active:
 		return
 	_art.target = 1.0
-	_art.label = "Поехали!"
+	_art.label = Loc.t("LOAD_GO")
 	var min_ms := int((MIN_SHOW_QUICK if _quick else MIN_SHOW) * 1000.0)
 	var left := float(min_ms - (Time.get_ticks_msec() - _shown_ms)) / 1000.0
 	await get_tree().create_timer(maxf(0.12, left), true, false, true).timeout
@@ -200,8 +191,10 @@ class _Art extends Control:
 		# Подписи
 		var f := style.font(900)
 		var fs := int(64 * style.font_size_scale)
-		_text_c(ci, world_title.to_upper(), Vector2(c.x, sz.y * 0.56), fs, style.ui_title, f, 10)
-		_text_c(ci, level_line, Vector2(c.x, sz.y * 0.56 + 70), int(32 * style.font_size_scale), Color(style.ui_text, 0.92), style.font(700), 6)
+		var wt := Loc.upper(world_title)
+		_text_c(ci, wt, Vector2(c.x, sz.y * 0.56), Loc.fit(f, wt, fs, sz.x - 60.0), style.ui_title, f, 10)
+		var f7 := style.font(700)
+		_text_c(ci, level_line, Vector2(c.x, sz.y * 0.56 + 70), Loc.fit(f7, level_line, int(32 * style.font_size_scale), sz.x - 60.0), Color(style.ui_text, 0.92), f7, 6)
 
 		# Полоса загрузки в цветах полюсов
 		var bw := minf(sz.x - 140.0, 480.0)
@@ -228,7 +221,7 @@ class _Art extends Control:
 		var pct := "%d%%" % int(round(progress * 100.0))
 		_text_c(ci, pct, Vector2(br.position.x, br.end.y + 40), int(30 * style.font_size_scale), style.ui_text, style.font(800), 6, false)
 		var lf := style.font(600)
-		var lfs := int(24 * style.font_size_scale)
+		var lfs := Loc.fit(lf, label, int(24 * style.font_size_scale), bw - 110.0)
 		var lw := lf.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, lfs).x
 		_text_c(ci, label, Vector2(br.end.x - lw * 0.5, br.end.y + 40), lfs, Color(style.ui_text, 0.75), lf, 5)
 
@@ -237,7 +230,7 @@ class _Art extends Control:
 			var tf := style.font(600)
 			var tfs := int(27 * style.font_size_scale)
 			var tw := sz.x - 120.0
-			var lines := _wrap(tip, tf, tfs, tw)
+			var lines := Loc.lines(tip, tf, tfs, tw)
 			var ty := sz.y * 0.84
 			var box_h := lines.size() * (tfs + 10) + 34
 			style.box(ci, Rect2(Vector2(c.x - tw * 0.5 - 24, ty - 26), Vector2(tw + 48, box_h)), Color(style.ui_bg, 0.8), 22, style.ui_border, style.ui_border_width)
@@ -250,17 +243,3 @@ class _Art extends Control:
 		if style.ui_outline.a > 0.0 and outline > 0:
 			ci.draw_string_outline(f, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, style.ui_outline)
 		ci.draw_string(f, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
-
-	func _wrap(s: String, f: Font, fs: int, w: float) -> PackedStringArray:
-		var out := PackedStringArray()
-		var line := ""
-		for word in s.split(" "):
-			var t := word if line == "" else line + " " + word
-			if f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w and line != "":
-				out.append(line)
-				line = word
-			else:
-				line = t
-		if line != "":
-			out.append(line)
-		return out

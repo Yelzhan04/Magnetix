@@ -23,7 +23,7 @@ var _sound_t := 0.0
 
 
 func _init() -> void:
-	reason = "Лезвия"
+	reason = "blades"
 	hint_kind = "blades"
 
 

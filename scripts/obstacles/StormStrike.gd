@@ -11,7 +11,7 @@ var _bolt: MeshInstance3D
 
 
 func _init() -> void:
-	reason = "Молния"
+	reason = "lightning"
 
 
 func reach() -> float:

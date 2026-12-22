@@ -22,7 +22,7 @@ var _cable: MeshInstance3D
 
 
 func _init() -> void:
-	reason = "Падающий груз"
+	reason = "cargo"
 	hint_kind = "cargo"
 
 

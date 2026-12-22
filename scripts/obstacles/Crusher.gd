@@ -23,7 +23,7 @@ var _lamp_mat: StandardMaterial3D
 
 
 func _init() -> void:
-	reason = "Пресс"
+	reason = "crusher"
 	hint_kind = "crusher"
 
 

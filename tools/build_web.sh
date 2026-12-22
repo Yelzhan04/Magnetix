@@ -53,7 +53,9 @@ for f in index.html index.js index.wasm index.pck; do
   [ -s "build/web/$f" ] || { echo "!! Нет build/web/$f, экспорт не удался"; exit 1; }
 done
 echo ">> Сжатие gzip для быстрой загрузки"
-cp web/qrcode.js build/web/
+cp web/qrcode.js web/i18n.js build/web/
+# Страницы документов (ссылки для App Store Connect) — только когда документы действуют
+python3 tools/legal_pages.py build/web || echo "!! Страницы документов не собраны (нужен python3)"
 for f in index.wasm index.pck; do
   gzip -9 -n -c "build/web/$f" > "build/web/$f.gz.bin"
   echo "   $f: $(du -h "build/web/$f" | cut -f1) -> $(du -h "build/web/$f.gz.bin" | cut -f1)"

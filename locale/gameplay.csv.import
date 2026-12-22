@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://btm3bcg2y43hl"
+
+[deps]
+
+files=["res://locale/gameplay.en.translation", "res://locale/gameplay.ru.translation", "res://locale/gameplay.es.translation", "res://locale/gameplay.kk.translation", "res://locale/gameplay.de.translation", "res://locale/gameplay.fr.translation", "res://locale/gameplay.pt.translation", "res://locale/gameplay.tr.translation", "res://locale/gameplay.ja.translation", "res://locale/gameplay.ko.translation", "res://locale/gameplay.zh_CN.translation", "res://locale/gameplay.ar.translation"]
+
+source_file="res://locale/gameplay.csv"
+dest_files=["res://locale/gameplay.en.translation", "res://locale/gameplay.ru.translation", "res://locale/gameplay.es.translation", "res://locale/gameplay.kk.translation", "res://locale/gameplay.de.translation", "res://locale/gameplay.fr.translation", "res://locale/gameplay.pt.translation", "res://locale/gameplay.tr.translation", "res://locale/gameplay.ja.translation", "res://locale/gameplay.ko.translation", "res://locale/gameplay.zh_CN.translation", "res://locale/gameplay.ar.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

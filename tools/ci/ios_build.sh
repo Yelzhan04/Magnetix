@@ -26,13 +26,22 @@ echo ">> $BUNDLE_ID $SHORT_VERSION ($BUILD_NUMBER)"
 
 # 1. Подпись: временная связка ключей с сертификатом + профиль
 echo ">> Сертификат и профиль"
+# Секреты, вставленные из Блокнота, бывают с пробелами / переводами строк по краям — убираем
+IOS_P12_PASSWORD="$(printf '%s' "$IOS_P12_PASSWORD" | tr -d '\r\n' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+case "$IOS_P12_PASSWORD" in *=*) IOS_P12_PASSWORD="${IOS_P12_PASSWORD##*= }";; esac
+IOS_P12_BASE64="$(printf '%s' "$IOS_P12_BASE64" | tr -d ' \r\n')"
+IOS_PROFILE_BASE64="$(printf '%s' "$IOS_PROFILE_BASE64" | tr -d ' \r\n')"
+echo "   пароль .p12: ${#IOS_P12_PASSWORD} символов (в SECRETS.txt — 20)"
 KEYCHAIN="$TMP/build.keychain-db"
 KEYCHAIN_PASS="$(uuidgen)"
 echo "$IOS_P12_BASE64" | base64 --decode > "$TMP/dist.p12"
 security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN"
 security set-keychain-settings -lut 21600 "$KEYCHAIN"
 security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN"
-security import "$TMP/dist.p12" -P "$IOS_P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+if ! security import "$TMP/dist.p12" -P "$IOS_P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"; then
+  echo "!! Неверный пароль IOS_DIST_CERT_PASSWORD (или IOS_DIST_CERT_P12_BASE64 скопирован не целиком: $(wc -c < "$TMP/dist.p12") байт, должно быть 3208)"
+  exit 1
+fi
 security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASS" "$KEYCHAIN" >/dev/null
 security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
 SIGN_ID=$(security find-identity -v -p codesigning "$KEYCHAIN" | sed -n 's/.*"\(Apple Distribution[^"]*\)".*/\1/p' | head -1)
@@ -69,6 +78,18 @@ mkdir -p build && touch build/.gdignore
 "$GODOT_BIN" --headless --path . --import >/dev/null 2>&1 || true
 "$GODOT_BIN" --headless --path . --export-release "iOS" "$OUT/Magnetix.ipa"
 [ -d "$OUT/Magnetix.xcodeproj" ] || { echo "!! Godot не создал проект Xcode"; exit 1; }
+# Камеру, микрофон и фото игра не использует: пустые пояснения Godot из Info.plist убираем
+PLIST="$OUT/Magnetix/Magnetix-Info.plist"
+for k in NSCameraUsageDescription NSMicrophoneUsageDescription NSPhotoLibraryUsageDescription; do
+  if [ -z "$(/usr/libexec/PlistBuddy -c "Print :$k" "$PLIST" 2>/dev/null)" ]; then
+    /usr/libexec/PlistBuddy -c "Delete :$k" "$PLIST" 2>/dev/null || true
+  fi
+done
+# Упрощённый китайский у Apple называется zh-Hans (Godot пишет zh_CN)
+if [ -d "$OUT/Magnetix/zh_CN.lproj" ]; then
+  mv "$OUT/Magnetix/zh_CN.lproj" "$OUT/Magnetix/zh-Hans.lproj"
+  sed -i '' -e 's|name = zh_CN;|name = "zh-Hans";|; s|path = zh_CN.lproj/|path = "zh-Hans.lproj/|; s|\("zh-Hans.lproj/InfoPlist.strings\);|\1";|' "$OUT/Magnetix.xcodeproj/project.pbxproj"
+fi
 
 # 3. Архив с ручной подписью (сертификат + профиль из секретов)
 echo ">> xcodebuild archive"

@@ -30,7 +30,7 @@ var _c_warn := Color.WHITE
 
 
 func _init() -> void:
-	reason = "Перегрузка стены"
+	reason = "overload"
 
 
 func _configure(d: Dictionary) -> void:
@@ -43,10 +43,10 @@ func _configure(d: Dictionary) -> void:
 	look = str(d.get("look", look))
 	match look:
 		"clock":
-			reason = "Часовая ловушка"
+			reason = "clock_trap"
 			hint_kind = "clock_panel"
 		"press":
-			reason = "Гидропресс"
+			reason = "press"
 			hint_kind = "press"
 		_:
 			hint_kind = "panel"

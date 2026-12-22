@@ -75,7 +75,7 @@ class _Card extends Control:
 		var stats_y := maxf(y + 26, 838.0)
 		_center(ci, f7, "   ".join(parts), stats_y, 24, Color(1, 1, 1, 0.9), 5, Color(0, 0, 0, 0.6))
 		var url := str(info.get("url", ""))
-		_center(ci, f7, ("Сможешь лучше?  " + url) if url != "" else "Сможешь лучше?", maxf(884.0, stats_y + 30), 22, Color(st.ui_accent.lightened(0.3), 0.95), 5, Color(0, 0, 0, 0.6))
+		_center(ci, f7, (Loc.t("SHARE_CHALLENGE") + "  " + url) if url != "" else Loc.t("SHARE_CHALLENGE"), maxf(884.0, stats_y + 30), 22, Color(st.ui_accent.lightened(0.3), 0.95), 5, Color(0, 0, 0, 0.6))
 
 	func _center(ci, f: Font, text: String, baseline: float, fs: int, c: Color, outline: int = 0, oc: Color = Color.BLACK) -> void:
 		while fs > 14 and f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > W - 60:

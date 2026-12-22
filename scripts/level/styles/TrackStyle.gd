@@ -7,13 +7,17 @@ extends RefCounted
 ## во всех стилях, ловушки всегда контрастны фону.
 
 var id := "classic"
-var title := "Классика"
-var subtitle := "Неоновый оригинал"
+## Название и подзаголовок мира на языке игры (locale/content.csv: WORLD_<id>, WORLD_<id>_SUB).
+var title: String:
+	get: return Loc.t("WORLD_" + id)
+var subtitle: String:
+	get: return Loc.t("WORLD_%s_SUB" % id)
 
 # Шрифт
 var font_path := "res://assets/fonts/Exo2.ttf"
 var font_variable := true   # у вариативного шрифта есть ось насыщенности wght
 var font_size_scale := 1.0
+var kk_font_path := ""          # замена, если в шрифте мира нет казахских букв (вариативный шрифт)
 
 # Цвета геймплея
 var color_blue := Color("2ea8ff")
@@ -70,22 +74,38 @@ func pole_color(p: int) -> Color:
 	return color_neutral
 
 
-func font(weight: int = 700) -> Font:
-	if _fonts.has(weight):
-		return _fonts[weight]
-	var base: Font = load(font_path)
+## Язык сменился: собранные шрифты больше не нужны.
+func forget_fonts() -> void:
+	_fonts.clear()
+
+
+## Шрифт мира для языка code (по умолчанию — язык игры). К нему добавляется шрифт письма
+## языка (иероглифы, арабский): недостающие буквы берутся оттуда.
+func font(weight: int = 700, code: String = "") -> Font:
+	if code == "":
+		code = Loc.lang()
+	var key := "%s|%d" % [code, weight]
+	if _fonts.has(key):
+		return _fonts[key]
+	var path := font_path
+	var variable := font_variable
+	if code == "kk" and kk_font_path != "":
+		path = kk_font_path
+		variable = true
+	var base: Font = load(path)
+	var extra := Loc.script_font(code)
 	var f: Font = base
-	if font_variable:
+	if variable or weight >= 800 or extra != null:
 		var fv := FontVariation.new()
 		fv.base_font = base
-		fv.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): weight}
+		if variable:
+			fv.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): weight}
+		elif weight >= 800:
+			fv.variation_embolden = 0.6
+		if extra != null:
+			fv.fallbacks = [extra]
 		f = fv
-	elif weight >= 800:
-		var fb := FontVariation.new()
-		fb.base_font = base
-		fb.variation_embolden = 0.6
-		f = fb
-	_fonts[weight] = f
+	_fonts[key] = f
 	return f
 
 
@@ -335,7 +355,7 @@ func draw_finish(ci, size: Vector2, t: float) -> void:
 		for x in int(size.x / cell):
 			var col := Color(1, 1, 1, 0.9) if (x + y) % 2 == 0 else Color(0.1, 0.1, 0.2, 0.6)
 			ci.draw_rect(Rect2(origin + Vector2(x * cell, y * cell), Vector2(cell, cell)), col)
-	text_center(ci, "FINISH", Vector2(0, origin.y - 34), 40, Color(1, 1, 1, 0.95), 800)
+	text_center(ci, Loc.t("SIGN_FINISH"), Vector2(0, origin.y - 34), 40, Color(1, 1, 1, 0.95), 800)
 
 
 func draw_finish_fx(ci, size: Vector2, t: float) -> void:

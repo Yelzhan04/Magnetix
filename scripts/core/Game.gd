@@ -104,7 +104,7 @@ func _ready() -> void:
 	# перерисоваться и сдвинуть полосу. Пока идёт сборка, игра на паузе.
 	get_tree().paused = true
 	_step("setup")
-	Loading.set_progress(0.2, "Строим трассу")
+	Loading.set_progress(0.2, Loc.t("LOAD_TRACK"))
 	await get_tree().process_frame
 	_mode = GameManager.mode
 	var loaded := false
@@ -130,7 +130,7 @@ func _ready() -> void:
 		Loading.hide_now()
 		player.alive = false
 		player.visible = false
-		hud.show_game_over("Не удалось загрузить уровень", {}, false)
+		hud.show_game_over("LOSE_LOAD_FAILED", {}, false)
 		if _autoplay:
 			print("AUTOPLAY: LOAD FAILED %s" % GameManager.current_level_path)
 			GameManager.quit(2)
@@ -151,15 +151,15 @@ func _ready() -> void:
 	camera.snap()
 	stage.cam2d = camera
 	_step("level_data")
-	Loading.set_progress(0.5, "Расставляем препятствия")
+	Loading.set_progress(0.5, Loc.t("LOAD_OBSTACLES"))
 	await get_tree().process_frame
 	stage.build_track(_start.y, level.finish.position.y if level.finish else _start.y - level.length)
 	_step("track3d")
-	Loading.set_progress(0.72, "Включаем свет")
+	Loading.set_progress(0.72, Loc.t("LOAD_LIGHTS"))
 	await get_tree().process_frame
 	stage.attach_player(player, Skins.by_id(SaveManager.current_skin()))
 	_step("player3d")
-	Loading.set_progress(0.85, "Разогреваем шейдеры")
+	Loading.set_progress(0.85, Loc.t("LOAD_SHADERS"))
 	await stage.warmup()
 	_step("warmup")
 	AudioManager.duck_music(false)
@@ -170,10 +170,10 @@ func _ready() -> void:
 	var title := str(level.data.get("title", GameManager.current_level_title))
 	match _mode:
 		"endless":
-			hud.set_title("БЕСКОНЕЧНЫЙ ЗАБЕГ · " + TrackStyles.current().title)
+			hud.set_title(Loc.t("ENDLESS_TITLE") + " · " + TrackStyles.current().title)
 			hud.set_endless(_endless_best)
 		"daily":
-			hud.set_title("ЗАДАНИЕ ДНЯ · " + TrackStyles.current().title)
+			hud.set_title(Loc.t("DAILY_TITLE") + " · " + TrackStyles.current().title)
 		_:
 			hud.set_level(GameManager.level_index + 1, title)
 	hud.set_hp(player.health.hp, player.health.max_hp, false)
@@ -369,7 +369,7 @@ func _connect_game() -> void:
 func _hook_gate(g: Node) -> void:
 	if g is EnergyGate:
 		(g as EnergyGate).opened.connect(func() -> void:
-			hud.popup("ВОРОТА ОТКРЫТЫ", Color("b45cff"), _screen(player.global_position) + Vector2(0, -140), 34))
+			hud.popup(Loc.t("POP_GATE_OPEN"), Color("b45cff"), _screen(player.global_position) + Vector2(0, -140), 34))
 
 
 ## Точка трассы → экран (для HUD).
@@ -474,15 +474,15 @@ func _update_daily_goal() -> void:
 	var text := RunModes.goal_text(_daily)
 	match str(_daily.get("goal", "")):
 		"nohit":
-			text = "БЕЗ УДАРОВ" + ("" if g.x == 0 else " — не вышло")
+			text = Loc.t("GOALHUD_NOHIT" if g.x == 0 else "GOALHUD_NOHIT_FAIL")
 		"coins":
-			text = "МОНЕТЫ %d%% / %d%%" % [g.x, g.y]
+			text = Loc.t("GOALHUD_COINS", {"a": g.x, "b": g.y})
 		"combo":
-			text = "КОМБО %d / %d" % [mini(g.x, g.y), g.y]
+			text = Loc.t("GOALHUD_COMBO", {"a": mini(g.x, g.y), "b": g.y})
 		"near":
-			text = "NEAR MISS %d / %d" % [mini(g.x, g.y), g.y]
+			text = Loc.t("GOALHUD_NEAR", {"a": mini(g.x, g.y), "b": g.y})
 		"chains":
-			text = "ЦЕПОЧКИ %d / %d" % [mini(g.x, g.y), g.y]
+			text = Loc.t("GOALHUD_CHAINS", {"a": mini(g.x, g.y), "b": g.y})
 	hud.set_goal(text, ok and str(_daily.get("goal", "")) != "nohit" and str(_daily.get("goal", "")) != "coins")
 
 
@@ -504,7 +504,7 @@ func _update_status() -> void:
 		if z is GravityZone and z.inside:
 			var nx: String = z.upcoming(z.t)
 			if nx != "":
-				text = "СМЕНА: " + {"left": "<< ВЛЕВО", "right": "ВПРАВО >>", "zero": "НЕВЕСОМОСТЬ", "invert": "ИНВЕРСИЯ"}.get(nx, nx)
+				text = Loc.t("STATUS_NEXT", {"what": Loc.t({"left": "STATUS_LEFT", "right": "STATUS_RIGHT", "zero": "STATUS_ZERO_G", "invert": "STATUS_INVERT"}.get(nx, nx))})
 				c = GravityZone.COLORS.get(nx, c)
 	if text == "" and events.status_text != "":
 		text = events.status_text
@@ -513,20 +513,20 @@ func _update_status() -> void:
 		text = " "      # мигание объявления (пробел — та же строка, без перестройки HUD)
 	elif text == "":
 		if player.zone_magnet < 0.9:
-			text = "НЕВЕСОМОСТЬ"
+			text = Loc.t("STATUS_ZERO_G")
 			c = Color("9fd8ff")
 		elif player.zone_force < -1.0:
-			text = "<< ГРАВИТАЦИЯ ВЛЕВО"
+			text = Loc.t("STATUS_GRAV_LEFT")
 		elif player.zone_force > 1.0:
-			text = "ГРАВИТАЦИЯ ВПРАВО >>"
+			text = Loc.t("STATUS_GRAV_RIGHT")
 		elif player.zone_fwd > 1.05:
-			text = "КОНВЕЙЕР: БЫСТРЕЕ"
+			text = Loc.t("STATUS_CONV_FAST")
 			c = Color("f7c613")
 		elif player.zone_fwd < 0.95:
-			text = "КОНВЕЙЕР: МЕДЛЕННЕЕ"
+			text = Loc.t("STATUS_CONV_SLOW")
 			c = Color("ff8a5b")
 		elif Obstacle.zone_scale < 1.0:
-			text = "ВРЕМЯ ЗАМЕДЛЕНО"
+			text = Loc.t("STATUS_TIME_SLOWED")
 			c = Color("f3e6c4")
 	hud.set_status(text, c)
 
@@ -552,7 +552,7 @@ func _on_damaged(hp: int, reason: String) -> void:
 	_precise = {}
 	_clean_t = 0.0
 	_clean_n = 0
-	hud.popup("-1 HP", Color("ff3b5c"), _screen(player.global_position) + Vector2(0, -80), 38)
+	hud.popup(Loc.t("POP_HIT"), Color("ff3b5c"), _screen(player.global_position) + Vector2(0, -80), 38)
 	if world.comic_words():
 		hud.crash_panel()
 
@@ -564,11 +564,11 @@ func _on_shield_broken() -> void:
 		player.view.shield_break()
 	hud.white_flash(0.35)
 	camera.shake(0.4)
-	hud.popup("ЩИТ СПАС!", Color("5ad7ff"), _screen(player.global_position) + Vector2(0, -90), 34)
+	hud.popup(Loc.t("POP_SHIELD_SAVED"), Color("5ad7ff"), _screen(player.global_position) + Vector2(0, -90), 34)
 
 
 func _on_phase_used() -> void:
-	hud.popup("ФАЗА!", Color("d9b3ff"), _screen(player.global_position) + Vector2(0, -90), 34)
+	hud.popup(Loc.t("POP_PHASE"), Color("d9b3ff"), _screen(player.global_position) + Vector2(0, -90), 34)
 
 
 ## Отложенный вызов, который живёт не дольше сцены уровня (таймер дерева пережил бы
@@ -590,7 +590,7 @@ func _on_picked(kind: String, value: int, at: Vector2) -> void:
 ## v8 риск и награда: цепочка монет собрана целиком.
 func _on_chain_done(count: int, bonus: int, at: Vector2) -> void:
 	combo.add("coin_chain", at, count)
-	hud.popup("ЦЕПОЧКА x%d  +%d" % [count, bonus], Color("ffd23f"), _screen(at) + Vector2(0, -100), 40)
+	hud.popup(Loc.t("POP_CHAIN", {"n": count, "b": bonus}), Color("ffd23f"), _screen(at) + Vector2(0, -100), 40)
 	_later(0.3, func() -> void: hud.bump_coins(collectibles.coins))
 
 
@@ -610,31 +610,19 @@ func _update_clean(delta: float) -> void:
 		var coins_bonus := 2 * _clean_n
 		combo.add_score(pts)
 		collectibles.award_coins(coins_bonus, player.global_position)
-		hud.popup("БЕЗ ОШИБОК %d С  +%d" % [int(CLEAN_STEP * _clean_n), pts], Color("7dffb2"),
+		hud.popup(Loc.t("POP_CLEAN", {"n": int(CLEAN_STEP * _clean_n), "b": pts}), Color("7dffb2"),
 				_screen(player.global_position) + Vector2(0, -150), 36)
 
 
 ## Первая встреча с бонусом: короткое пояснение, что он делает (один раз на сохранение).
-const BONUS_TIPS := {
-	"shield": "Щит: следующий удар не отнимет сердце",
-	"magnet": "Магнит: монеты сами летят к шару",
-	"slowmo": "Замедление: препятствия двигаются медленнее",
-	"double": "x2: каждая монета считается за две",
-	"phase": "Фаза: шар пролетает сквозь опасности",
-	"speed": "Ускорение: быстрее к финишу, больше очков",
-	"pulse": "Импульс: расталкивает всё вокруг",
-	"health": "+1 сердце",
-}
-
-
 func _on_powerup_picked(kind: String, at: Vector2) -> void:
 	combo.add("powerup", at)
 	powerups.activate(kind)
 	var seen: Array = SaveManager.data.get("bonus_seen", [])
-	if kind not in seen and BONUS_TIPS.has(kind):
+	if kind not in seen and kind in PowerUpManager.KINDS:
 		seen.append(kind)
 		SaveManager.data["bonus_seen"] = seen
-		hud.tip(BONUS_TIPS[kind], CollectibleManager.powerup_color(stage.theme, kind) if Stage3D.current else Color.WHITE)
+		hud.tip(Loc.t("PUTIP_" + kind), CollectibleManager.powerup_color(stage.theme, kind) if Stage3D.current else Color.WHITE)
 
 
 func _on_bonus_started(kind: String, duration: float) -> void:
@@ -674,13 +662,13 @@ func _on_mechanic(kind: String, at: Vector2) -> void:
 		return
 	match kind:
 		"portal":
-			hud.popup("ТЕЛЕПОРТ!", Color("5ad7ff"), sp, 34)
+			hud.popup(Loc.t("POP_TELEPORT"), Color("5ad7ff"), sp, 34)
 		"wall_break":
-			hud.popup("ПРОБИЛ! +%d" % ComboManager.POINTS["wall_break"], Color("f7c613"), sp, 34)
+			hud.popup(Loc.t("POP_WALL_BREAK", {"n": ComboManager.POINTS["wall_break"]}), Color("f7c613"), sp, 34)
 		"smash":
 			hud.popup("+%d" % ComboManager.POINTS["smash"], Color("ffe14d"), sp, 30)
 		"gate_pass":
-			hud.popup("ТОЧНО В ЦВЕТ!", Color("29ffd1"), sp, 32)
+			hud.popup(Loc.t("POP_RIGHT_COLOR"), Color("29ffd1"), sp, 32)
 
 
 func _on_tier_up(mult: int, _at: Vector2) -> void:
@@ -802,7 +790,7 @@ func _on_finished() -> void:
 	hud.set_progress(1.0)
 	camera.shake(0.4)
 	if perfect:
-		hud.banner("PERFECT RUN!", Color("29ffd1"), 1.2)
+		hud.banner(Loc.t("WIN_PERFECT"), Color("29ffd1"), 1.2)
 	AudioManager.victory_sting(perfect)
 	if _autoplay:
 		print("AUTOPLAY: FINISHED time=%.2f switches=%d hp=%d hp_lost=%d coins=%d/%d orbs=%d crystals=%d score=%d max_combo=%d near=%d precise=%d stars=%d committed=%s" % [
@@ -854,27 +842,28 @@ func _share() -> void:
 	var text := ""
 	match _mode:
 		"endless":
-			info["line"] = "Бесконечный забег"
-			info["big"] = "%d м" % int(r.get("meters", 0))
-			info["big_label"] = "ПРОЙДЕНО"
-			info["badge"] = "НОВЫЙ РЕКОРД!" if bool(r.get("record", false)) else ""
-			text = "Magnetix: %d м в бесконечном забеге (%s). Сможешь дальше?" % [int(r.get("meters", 0)), st.title]
+			info["line"] = Loc.t("ENDLESS_NAME")
+			info["big"] = Loc.t("HUD_METERS", {"n": int(r.get("meters", 0))})
+			info["big_label"] = Loc.t("SHARE_COVERED")
+			info["badge"] = Loc.t("HUD_NEW_RECORD") if bool(r.get("record", false)) else ""
+			text = Loc.t("SHARE_TEXT_ENDLESS", {"n": int(r.get("meters", 0)), "world": st.title})
 		"daily":
-			info["line"] = "Задание дня " + RunModes.date_key()
+			info["line"] = Loc.t("DAILY_NAME") + " " + RunModes.date_key()
 			info["big"] = str(r.get("score", 0))
-			info["big_label"] = "ОЧКОВ"
+			info["big_label"] = Loc.t("SHARE_POINTS")
 			info["stars"] = int(r.get("stars", 0))
-			info["badge"] = "ЦЕЛЬ ВЫПОЛНЕНА" if bool(r.get("goal_ok", false)) else ""
-			text = "Magnetix: задание дня — %d очков. Сможешь лучше?" % int(r.get("score", 0))
+			info["badge"] = Loc.t("SHARE_GOAL_OK") if bool(r.get("goal_ok", false)) else ""
+			text = Loc.t("SHARE_TEXT_DAILY", {"n": int(r.get("score", 0))})
 		_:
-			info["line"] = "Уровень %d · %s" % [GameManager.level_index + 1, GameManager.current_level_title]
+			info["line"] = Loc.t("LVL_LINE", {"n": GameManager.level_index + 1, "title": GameManager.current_level_title})
 			info["big"] = str(r.get("score", 0))
-			info["big_label"] = "ОЧКОВ"
+			info["big_label"] = Loc.t("SHARE_POINTS")
 			if r.has("stars"):
 				info["stars"] = int(r["stars"])
-			info["badge"] = "PERFECT RUN" if bool(r.get("perfect", false)) else ""
-			text = "Magnetix: %d очков на уровне «%s». Сможешь лучше?" % [int(r.get("score", 0)), GameManager.current_level_title]
-	info["stats"] = [["Комбо", r.get("max_combo", 0)], ["Монеты", r.get("coins", 0)], ["Время", "%.0f с" % float(r.get("time", 0.0))]]
+			info["badge"] = Loc.t("WIN_PERFECT") if bool(r.get("perfect", false)) else ""
+			text = Loc.t("SHARE_TEXT_LEVEL", {"n": int(r.get("score", 0)), "title": GameManager.current_level_title})
+	info["stats"] = [[Loc.t("STAT_MAX_COMBO"), r.get("max_combo", 0)], [Loc.t("STAT_COINS"), r.get("coins", 0)],
+			[Loc.t("STAT_TIME"), Loc.t("HUD_SECONDS", {"n": "%.0f" % float(r.get("time", 0.0))})]]
 	var img: Image = await ShareCard.render(hud, info, _snap)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--qa-share="):   # QA: сохранить карточку и не открывать папку
@@ -883,7 +872,7 @@ func _share() -> void:
 			return
 	var where := ShareCard.share(img, text)
 	if where != "shared":
-		hud.tip("Картинка сохранена: " + where.get_file(), Color("29ffd1"))
+		hud.tip(Loc.t("SHARE_SAVED", {"file": where.get_file()}), Color("29ffd1"))
 	if _autoplay:
 		print("AUTOPLAY: SHARE %s %dx%d" % [where, img.get_width(), img.get_height()])
 

@@ -7,5 +7,3 @@ extends TrackStyle
 func _init() -> void:
 	ui_accent_text = Color("06142a")   # Figma: тёмный текст на голубой кнопке
 	id = "classic"
-	title = "Классика"
-	subtitle = "Неон и магниты"

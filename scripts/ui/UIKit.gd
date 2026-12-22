@@ -46,6 +46,7 @@ static func label(text: String, size: int, weight: int = 700, color: Color = Col
 static func style_label(l: Label, size: int, weight: int = 700, color: Color = Color(0, 0, 0, 0)) -> void:
 	var s := st()
 	l.add_theme_font_override("font", s.font(weight))
+	l.set_meta("font_weight", weight)
 	l.add_theme_font_size_override("font_size", int(size * s.font_size_scale))
 	l.add_theme_color_override("font_color", s.ui_text if color.a == 0.0 else color)
 	if s.ui_outline.a > 0.0:
@@ -53,12 +54,45 @@ static func style_label(l: Label, size: int, weight: int = 700, color: Color = C
 		l.add_theme_color_override("font_outline_color", s.ui_outline)
 
 
+## Язык сменился: у подписей другой набор букв, поэтому шрифт берётся заново.
+static func refont(node: Node) -> void:
+	if node.has_meta("font_weight"):
+		(node as Control).add_theme_font_override("font", st().font(int(node.get_meta("font_weight"))))
+	for c in node.get_children():
+		refont(c)
+
+
 static func button(text: String, size: int = 30, accent: bool = false) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
 	style_button(b, size, accent)
+	if text != "" or size > 24:
+		fit_text(b)
 	return b
+
+
+## Длинный перевод: подпись или кнопка не растягивает окно, а уменьшает шрифт под свою ширину.
+## Работает при любом изменении текста и размера (проверка — перед отрисовкой).
+static func fit_text(c: Control, min_size: int = 13) -> void:
+	c.set("clip_text", true)
+	c.set_meta("fit_base", c.get_theme_font_size("font_size"))
+	c.draw.connect(func() -> void:
+		var text := str(c.get("text"))
+		var room := c.size.x
+		if c is Button:
+			var sb := c.get_theme_stylebox("normal")
+			room -= sb.get_margin(SIDE_LEFT) + sb.get_margin(SIDE_RIGHT)
+			if c is CheckButton:
+				room -= c.get_theme_icon("checked").get_width() + 16.0
+		var key := "%s|%d" % [text, int(room)]
+		if room <= 4.0 or text == "" or c.get_meta("fit_key", "") == key:
+			return
+		c.set_meta("fit_key", key)
+		var f := c.get_theme_font("font")
+		var fs := Loc.fit(f, text, int(c.get_meta("fit_base")), room - 4.0, min_size)
+		if fs != c.get_theme_font_size("font_size"):
+			c.add_theme_font_size_override.call_deferred("font_size", fs))
 
 
 static func style_button(b: Button, size: int = 30, accent: bool = false) -> void:
@@ -124,6 +158,20 @@ class Icon extends Control:
 		size = Vector2(sz, sz)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
+	## Закрепить в точке родителя (не контейнера): from_end — отступ от конца строки. По вертикали
+	## y < 0 — по центру. Работает одинаково при письме слева направо и справа налево.
+	func pin(at: Vector2, from_end: bool = false) -> Icon:
+		var place := func() -> void:
+			var p := get_parent_control()
+			if p == null:
+				return
+			var right := from_end != p.is_layout_rtl()
+			position = Vector2(p.size.x - at.x - size.x if right else at.x, (p.size.y - size.y) * 0.5 if at.y < 0.0 else at.y)
+		ready.connect(func() -> void:
+			get_parent_control().resized.connect(place)
+			place.call())
+		return self
+
 	func _draw() -> void:
 		# Аудит: объёмный значок кодом = десятки сглаженных многоугольников, каждый — отдельный
 		# вызов отрисовки (сердце ≈ 64). В мирах без SVG-значков HUD давал ~430 вызовов на кадр.
@@ -185,7 +233,7 @@ static func baked_icon(kind: String, c: Color, px: Vector2, who: CanvasItem) -> 
 	if ArtPack.texture("icons/icon_%s.svg" % kind):
 		return null   # SVG-значок и так одна текстура
 	var sz := Vector2i(maxi(4, roundi(px.x)), maxi(4, roundi(px.y)))
-	var key := "%s|%s|%d|%d" % [kind, c.to_html(), sz.x, sz.y]
+	var key := "%s|%s|%d|%d" % [kind + ("-rtl" if kind == "back" and Loc.is_rtl() else ""), c.to_html(), sz.x, sz.y]
 	if _baked.has(key):
 		return _baked[key]
 	if _baking.has(key):
@@ -245,7 +293,10 @@ static func draw_icon(ci, kind: String, r: Rect2, c: Color, fill: float = 1.0, g
 	# v9: свой рисунок из art/…/icons/icon_<kind>.svg (пак графики) вместо нарисованного кодом
 	var art := ArtPack.texture("icons/icon_%s.svg" % kind)
 	if art:
-		ArtPack.draw_fit(ci, art, r, Color(1, 1, 1, c.a))
+		if kind == "back" and Loc.is_rtl():   # отрицательная ширина — зеркально
+			ci.draw_texture_rect(art, Rect2(r.position, Vector2(-r.size.x, r.size.y)), false, Color(1, 1, 1, c.a))
+		else:
+			ArtPack.draw_fit(ci, art, r, Color(1, 1, 1, c.a))
 		if fill < 1.0:
 			ci.draw_arc(ctr, s * 0.52, -PI * 0.5, -PI * 0.5 + TAU * fill, 32, Color(c, 0.95), maxf(3.0, s * 0.08), true)
 		return
@@ -303,8 +354,23 @@ static func _icon_shape(ci, kind: String, r: Rect2, c: Color, fill: float) -> vo
 			ci.draw_rect(Rect2(ctr + Vector2(-s * 0.24, -s * 0.28), Vector2(s * 0.16, s * 0.56)), c)
 			ci.draw_rect(Rect2(ctr + Vector2(s * 0.08, -s * 0.28), Vector2(s * 0.16, s * 0.56)), c)
 		"back":
-			ci.draw_polyline(PackedVector2Array([ctr + Vector2(s * 0.12, -s * 0.3), ctr + Vector2(-s * 0.18, 0), ctr + Vector2(s * 0.12, s * 0.3)]),
+			var m := -1.0 if Loc.is_rtl() else 1.0   # в арабском «назад» смотрит вправо
+			ci.draw_polyline(PackedVector2Array([ctr + Vector2(s * 0.12 * m, -s * 0.3), ctr + Vector2(-s * 0.18 * m, 0), ctr + Vector2(s * 0.12 * m, s * 0.3)]),
 					c, maxf(3.0, s * 0.11), true)
+		"globe":
+			ci.draw_circle(ctr, s * 0.38, c, false, maxf(2.5, s * 0.07), true)
+			ci.draw_line(ctr + Vector2(-s * 0.38, 0), ctr + Vector2(s * 0.38, 0), c, maxf(2.0, s * 0.05), true)
+			ci.draw_line(ctr + Vector2(0, -s * 0.38), ctr + Vector2(0, s * 0.38), c, maxf(2.0, s * 0.05), true)
+			var gp := PackedVector2Array()
+			for i in 33:
+				var a := TAU * i / 32.0
+				gp.append(ctr + Vector2(cos(a) * s * 0.18, sin(a) * s * 0.38))
+			ci.draw_polyline(gp, c, maxf(2.0, s * 0.05), true)
+		"doc":
+			ci.draw_polyline(PackedVector2Array([ctr + Vector2(s * 0.12, -s * 0.38), ctr + Vector2(-s * 0.28, -s * 0.38), ctr + Vector2(-s * 0.28, s * 0.38),
+				ctr + Vector2(s * 0.28, s * 0.38), ctr + Vector2(s * 0.28, -s * 0.22), ctr + Vector2(s * 0.12, -s * 0.38)]), c, maxf(2.5, s * 0.06), true)
+			for i in 3:
+				ci.draw_line(ctr + Vector2(-s * 0.15, -s * 0.08 + i * s * 0.14), ctr + Vector2(s * 0.15, -s * 0.08 + i * s * 0.14), c, maxf(2.0, s * 0.05), true)
 		"lock":
 			ci.draw_arc(ctr + Vector2(0, -s * 0.1), s * 0.18, PI, TAU, 16, c, maxf(2.5, s * 0.08), true)
 			ci.draw_rect(Rect2(ctr + Vector2(-s * 0.28, -s * 0.1), Vector2(s * 0.56, s * 0.42)), c)
@@ -445,8 +511,7 @@ static func icon_button(kind: String, sz: float = 84.0, accent: bool = false) ->
 	var b := button("", 24, accent)
 	b.custom_minimum_size = Vector2(sz, sz)
 	var ic := Icon.new(kind, st().ui_text, sz * 0.62)
-	ic.position = Vector2(sz, sz) * 0.19
-	b.add_child(ic)
+	b.add_child(ic.pin(Vector2(sz * 0.19, -1)))
 	return b
 
 
@@ -484,7 +549,7 @@ static func top_bar(parent: Control, title: String, on_back: Callable) -> HBoxCo
 	var t := label(title, 40, 900, st().ui_title)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	fit_text(t, 20)
 	bar.add_child(t)
 	var cc := CoinCounter.new(32)
 	cc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -614,9 +679,9 @@ class Badge extends Control:
 static func add_badge(b: Control) -> void:
 	var d := Badge.new()
 	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	d.position = Vector2(b.custom_minimum_size.x - 18, -2)
 	d.size = Vector2(20, 20)
 	b.add_child(d)
+	d.position = Vector2(b.custom_minimum_size.x - 18, -2)
 
 
 ## Аудит: крупный переключатель (стандартный значок CheckButton ~40×24 px — мелко для пальца).
@@ -641,6 +706,7 @@ static func big_toggle(text: String, on: bool, cb: Callable) -> CheckButton:
 	t.add_theme_icon_override("checked_mirrored", on_tex)
 	t.add_theme_icon_override("unchecked_mirrored", off_tex)
 	t.toggled.connect(cb)
+	fit_text(t)
 	return t
 
 

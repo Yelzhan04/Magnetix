@@ -20,7 +20,7 @@ var _bank: Node
 
 
 func _init() -> void:
-	reason = "Энерговорота закрыты"
+	reason = "energy_gate"
 	hint_kind = "gate"
 
 
@@ -125,8 +125,8 @@ func _update_view(_delta: float) -> void:
 	_doors[1].visible = not _broken
 	_field_mat.set_shader_parameter("strength", 0.8 * (1.0 - e))
 	if is_open:
-		_label.text = "ОТКРЫТО" if not _broken else ""
+		_label.text = Loc.t("SIGN_OPEN") if not _broken else ""
 		_label.modulate = Color(theme.c_green, 1.0 - e * 0.5)
 	else:
-		_label.text = "СФЕРЫ %d / %d" % [mini(_orbs(), need), need]
+		_label.text = Loc.t("SIGN_ORBS", {"a": mini(_orbs(), need), "b": need})
 		_label.modulate = Color.WHITE

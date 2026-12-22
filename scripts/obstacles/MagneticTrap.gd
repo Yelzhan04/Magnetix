@@ -20,7 +20,7 @@ var _flow: CPUParticles3D
 
 
 func _init() -> void:
-	reason = "Магнитная ловушка"
+	reason = "magnetic_trap"
 	hint_kind = "trap"
 
 

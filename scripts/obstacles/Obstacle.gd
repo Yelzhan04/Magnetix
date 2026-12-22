@@ -27,7 +27,7 @@ static func reset_scale() -> void:
 	event_scale = 1.0
 	speed_scale = 1.0
 
-@export var reason: String = "Препятствие"
+@export var reason: String = "obstacle"
 ## Мгновенное поражение вместо 1 HP.
 @export var lethal: bool = false
 

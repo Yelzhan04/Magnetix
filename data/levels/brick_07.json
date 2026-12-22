@@ -1,7 +1,6 @@
 {
  "version": 2,
  "level_id": "brick_07",
- "title": "Грузопоток",
  "style": "brick",
  "player": {
   "start": [

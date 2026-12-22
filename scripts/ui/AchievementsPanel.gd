@@ -16,8 +16,9 @@ func _ready() -> void:
 	var v := UIKit.center_panel(self, 640)
 	var got: Dictionary = SaveManager.data.get("achievements", {})
 	var list := Achievements.all()
-	var title := UIKit.label("ДОСТИЖЕНИЯ  %d/%d" % [got.size(), list.size()], 40, 900, UIKit.st().ui_title)
+	var title := UIKit.label(Loc.t("ACH_TITLE") + "  %d/%d" % [got.size(), list.size()], 40, 900, UIKit.st().ui_title)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UIKit.fit_text(title)
 	v.add_child(title)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(0, 820)
@@ -30,7 +31,7 @@ func _ready() -> void:
 	scroll.add_child(rows)
 	for a in list:
 		rows.add_child(_row(a, got.has(str(a["id"]))))
-	var back := UIKit.button("ГОТОВО", 30, true)
+	var back := UIKit.button(Loc.t("BTN_DONE"), 30, true)
 	back.custom_minimum_size = Vector2(0, 80)
 	back.pressed.connect(func() -> void:
 		closed.emit()
@@ -56,8 +57,8 @@ func _row(a: Dictionary, done: bool) -> Control:
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", 0)
 	h.add_child(col)
-	col.add_child(UIKit.label(str(a.get("title", "")), 24, 900, gold if done else UIKit.st().ui_text))
-	var d := UIKit.label(str(a.get("desc", "")), 18, 600, Color(UIKit.st().ui_text, 0.7))
+	col.add_child(UIKit.label(Achievements.title(a), 24, 900, gold if done else UIKit.st().ui_text))
+	var d := UIKit.label(Achievements.desc(a), 18, 600, Color(UIKit.st().ui_text, 0.7))
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(d)
 	if not done:
@@ -76,10 +77,10 @@ func _row(a: Dictionary, done: bool) -> Control:
 		bar.add_theme_stylebox_override("background", bg)
 		bar.add_theme_stylebox_override("fill", fg)
 		col.add_child(bar)
-		col.add_child(UIKit.label("%d / %d" % [cur, int(a["goal"])], 16, 700, Color(UIKit.st().ui_text, 0.6)))
+		col.add_child(UIKit.label(Loc.num("%d / %d" % [cur, int(a["goal"])]), 16, 700, Color(UIKit.st().ui_text, 0.6)))
 	var rw := HBoxContainer.new()
 	rw.add_theme_constant_override("separation", 4)
-	rw.add_child(UIKit.label("+%d" % int(a.get("reward", 0)), 22, 900, gold if not done else Color(1, 1, 1, 0.5)))
+	rw.add_child(UIKit.label(Loc.num("+%d" % int(a.get("reward", 0))), 22, 900, gold if not done else Color(1, 1, 1, 0.5)))
 	rw.add_child(UIKit.Icon.new("check" if done else "coin", gold, 28))
 	h.add_child(rw)
 	return pc

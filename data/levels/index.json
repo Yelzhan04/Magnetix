@@ -1,314 +1,254 @@
 {
-  "_comment": "Уровни каждого мира по порядку (обучение: 1 знакомство, 2 одна механика, 3 механика + препятствия, 4 сочетания, 5 испытание). id — ключ прогресса в сохранении.",
+  "_comment": "Уровни каждого мира по порядку (обучение: 1 знакомство, 2 одна механика, 3 механика + препятствия, 4 сочетания, 5 испытание). id — ключ прогресса в сохранении. Названия — LEVEL_<id> в locale/content.csv.",
   "styles": {
     "classic": [
       {
         "id": "classic_01",
-        "file": "classic_01.json",
-        "title": "Первый разряд"
+        "file": "classic_01.json"
       },
       {
         "id": "classic_02",
-        "file": "classic_02.json",
-        "title": "Под напряжением"
+        "file": "classic_02.json"
       },
       {
         "id": "classic_03",
-        "file": "classic_03.json",
-        "title": "Лазерный рубеж"
+        "file": "classic_03.json"
       },
       {
         "id": "classic_04",
-        "file": "classic_04.json",
-        "title": "Перегрузка"
+        "file": "classic_04.json"
       },
       {
         "id": "classic_05",
-        "file": "classic_05.json",
-        "title": "Электрошторм"
+        "file": "classic_05.json"
       },
       {
         "id": "classic_06",
-        "file": "classic_06.json",
-        "title": "Неоновый слалом"
+        "file": "classic_06.json"
       },
       {
         "id": "classic_07",
-        "file": "classic_07.json",
-        "title": "Двойной перевёртыш"
+        "file": "classic_07.json"
       },
       {
         "id": "classic_08",
-        "file": "classic_08.json",
-        "title": "Острова"
+        "file": "classic_08.json"
       },
       {
         "id": "classic_09",
-        "file": "classic_09.json",
-        "title": "Ловушка турели"
+        "file": "classic_09.json"
       },
       {
         "id": "classic_10",
-        "file": "classic_10.json",
-        "title": "Лазерная сеть"
+        "file": "classic_10.json"
       },
       {
         "id": "classic_11",
-        "file": "classic_11.json",
-        "title": "Короткое замыкание"
+        "file": "classic_11.json"
       },
       {
         "id": "classic_12",
-        "file": "classic_12.json",
-        "title": "Неоновый шторм"
+        "file": "classic_12.json"
       }
     ],
     "scifi": [
       {
         "id": "scifi_01",
-        "file": "scifi_01.json",
-        "title": "Первый полёт"
+        "file": "scifi_01.json"
       },
       {
         "id": "scifi_02",
-        "file": "scifi_02.json",
-        "title": "Невесомость"
+        "file": "scifi_02.json"
       },
       {
         "id": "scifi_03",
-        "file": "scifi_03.json",
-        "title": "Туманность"
+        "file": "scifi_03.json"
       },
       {
         "id": "scifi_04",
-        "file": "scifi_04.json",
-        "title": "Гравитационный разлом"
+        "file": "scifi_04.json"
       },
       {
         "id": "scifi_05",
-        "file": "scifi_05.json",
-        "title": "Гравитационный коллапс"
+        "file": "scifi_05.json"
       },
       {
         "id": "scifi_06",
-        "file": "scifi_06.json",
-        "title": "Звёздный слалом"
+        "file": "scifi_06.json"
       },
       {
         "id": "scifi_07",
-        "file": "scifi_07.json",
-        "title": "Квантовый лабиринт"
+        "file": "scifi_07.json"
       },
       {
         "id": "scifi_08",
-        "file": "scifi_08.json",
-        "title": "Обратная сторона"
+        "file": "scifi_08.json"
       },
       {
         "id": "scifi_09",
-        "file": "scifi_09.json",
-        "title": "Орбита"
+        "file": "scifi_09.json"
       },
       {
         "id": "scifi_10",
-        "file": "scifi_10.json",
-        "title": "Чёрная дыра"
+        "file": "scifi_10.json"
       },
       {
         "id": "scifi_11",
-        "file": "scifi_11.json",
-        "title": "Сверхновая"
+        "file": "scifi_11.json"
       },
       {
         "id": "scifi_12",
-        "file": "scifi_12.json",
-        "title": "Край галактики"
+        "file": "scifi_12.json"
       }
     ],
     "popart": [
       {
         "id": "popart_01",
-        "file": "popart_01.json",
-        "title": "Первый БУМ"
+        "file": "popart_01.json"
       },
       {
         "id": "popart_02",
-        "file": "popart_02.json",
-        "title": "Батутный рай"
+        "file": "popart_02.json"
       },
       {
         "id": "popart_03",
-        "file": "popart_03.json",
-        "title": "Бум! Бах!"
+        "file": "popart_03.json"
       },
       {
         "id": "popart_04",
-        "file": "popart_04.json",
-        "title": "Комикс-хаос"
+        "file": "popart_04.json"
       },
       {
         "id": "popart_05",
-        "file": "popart_05.json",
-        "title": "Финал комикса"
+        "file": "popart_05.json"
       },
       {
         "id": "popart_06",
-        "file": "popart_06.json",
-        "title": "TNT-зигзаг"
+        "file": "popart_06.json"
       },
       {
         "id": "popart_07",
-        "file": "popart_07.json",
-        "title": "Цветные ворота"
+        "file": "popart_07.json"
       },
       {
         "id": "popart_08",
-        "file": "popart_08.json",
-        "title": "Батутное комбо"
+        "file": "popart_08.json"
       },
       {
         "id": "popart_09",
-        "file": "popart_09.json",
-        "title": "Вечеринка"
+        "file": "popart_09.json"
       },
       {
         "id": "popart_10",
-        "file": "popart_10.json",
-        "title": "Ба-бах!"
+        "file": "popart_10.json"
       },
       {
         "id": "popart_11",
-        "file": "popart_11.json",
-        "title": "Последний выпуск"
+        "file": "popart_11.json"
       },
       {
         "id": "popart_12",
-        "file": "popart_12.json",
-        "title": "Суперфинал"
+        "file": "popart_12.json"
       }
     ],
     "artdeco": [
       {
         "id": "artdeco_01",
-        "file": "artdeco_01.json",
-        "title": "Первый такт"
+        "file": "artdeco_01.json"
       },
       {
         "id": "artdeco_02",
-        "file": "artdeco_02.json",
-        "title": "Маятники"
+        "file": "artdeco_02.json"
       },
       {
         "id": "artdeco_03",
-        "file": "artdeco_03.json",
-        "title": "Золотой век"
+        "file": "artdeco_03.json"
       },
       {
         "id": "artdeco_04",
-        "file": "artdeco_04.json",
-        "title": "Полночный экспресс"
+        "file": "artdeco_04.json"
       },
       {
         "id": "artdeco_05",
-        "file": "artdeco_05.json",
-        "title": "Полночь"
+        "file": "artdeco_05.json"
       },
       {
         "id": "artdeco_06",
-        "file": "artdeco_06.json",
-        "title": "Дуэт"
+        "file": "artdeco_06.json"
       },
       {
         "id": "artdeco_07",
-        "file": "artdeco_07.json",
-        "title": "Часовщик"
+        "file": "artdeco_07.json"
       },
       {
         "id": "artdeco_08",
-        "file": "artdeco_08.json",
-        "title": "Замедленный бал"
+        "file": "artdeco_08.json"
       },
       {
         "id": "artdeco_09",
-        "file": "artdeco_09.json",
-        "title": "Ритм города"
+        "file": "artdeco_09.json"
       },
       {
         "id": "artdeco_10",
-        "file": "artdeco_10.json",
-        "title": "Золотой час"
+        "file": "artdeco_10.json"
       },
       {
         "id": "artdeco_11",
-        "file": "artdeco_11.json",
-        "title": "Бальный зал"
+        "file": "artdeco_11.json"
       },
       {
         "id": "artdeco_12",
-        "file": "artdeco_12.json",
-        "title": "Последний вальс"
+        "file": "artdeco_12.json"
       }
     ],
     "brick": [
       {
         "id": "brick_01",
-        "file": "brick_01.json",
-        "title": "Первая смена"
+        "file": "brick_01.json"
       },
       {
         "id": "brick_02",
-        "file": "brick_02.json",
-        "title": "Конвейер"
+        "file": "brick_02.json"
       },
       {
         "id": "brick_03",
-        "file": "brick_03.json",
-        "title": "Ночная смена"
+        "file": "brick_03.json"
       },
       {
         "id": "brick_04",
-        "file": "brick_04.json",
-        "title": "Перегрузка цеха"
+        "file": "brick_04.json"
       },
       {
         "id": "brick_05",
-        "file": "brick_05.json",
-        "title": "Аврал"
+        "file": "brick_05.json"
       },
       {
         "id": "brick_06",
-        "file": "brick_06.json",
-        "title": "Пресс-линия"
+        "file": "brick_06.json"
       },
       {
         "id": "brick_07",
-        "file": "brick_07.json",
-        "title": "Грузопоток"
+        "file": "brick_07.json"
       },
       {
         "id": "brick_08",
-        "file": "brick_08.json",
-        "title": "Крановщик"
+        "file": "brick_08.json"
       },
       {
         "id": "brick_09",
-        "file": "brick_09.json",
-        "title": "Снос"
+        "file": "brick_09.json"
       },
       {
         "id": "brick_10",
-        "file": "brick_10.json",
-        "title": "Сверхурочные"
+        "file": "brick_10.json"
       },
       {
         "id": "brick_11",
-        "file": "brick_11.json",
-        "title": "Главный цех"
+        "file": "brick_11.json"
       },
       {
         "id": "brick_12",
-        "file": "brick_12.json",
-        "title": "Конец смены"
+        "file": "brick_12.json"
       }
     ]
   }

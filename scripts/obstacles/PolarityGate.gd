@@ -21,7 +21,7 @@ var _root: Node3D
 
 
 func _init() -> void:
-	reason = "Ворота другого цвета"
+	reason = "wrong_gate"
 	hint_kind = "pgate"
 
 

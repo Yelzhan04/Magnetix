@@ -19,7 +19,7 @@ var _rollers: Array[Node3D] = []
 
 
 func _init() -> void:
-	reason = "Конвейер"
+	reason = "conveyor"
 	hint_kind = "conveyor"
 
 

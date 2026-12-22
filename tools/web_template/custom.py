@@ -50,7 +50,6 @@ module_openxr_enabled = "no"
 module_raycast_enabled = "no"
 module_regex_enabled = "no"
 module_svg_enabled = "no"
-module_text_server_adv_enabled = "no"
 module_tga_enabled = "no"
 module_theora_enabled = "no"
 module_tinyexr_enabled = "no"
@@ -63,7 +62,10 @@ module_websocket_enabled = "no"
 module_webxr_enabled = "no"
 module_xatlas_unwrap_enabled = "no"
 module_zip_enabled = "no"
-# Текстовый сервер без ICU/HarfBuzz: кириллица и латиница рисуются нормально
-module_text_server_fb_enabled = "yes"
+# Полный текстовый сервер (HarfBuzz + ICU): без него арабский рисуется отдельными буквами
+# и слева направо. Словари переносов ICU в сборку не входят — см. Loc.breakable().
+module_text_server_adv_enabled = "yes"
+module_text_server_fb_enabled = "no"
+graphite = "no"
 # Ненужные классы (тайлмапы, скелеты, GPU-частицы, 2D-свет и т. п.) — список в magnetix_profile.json
 build_profile = "magnetix_profile.json"

@@ -32,6 +32,11 @@ func _ready() -> void:
 	await _run("пул эффектов: узлы переиспользуются, лимит соблюдается", _test_vfx_pool)
 	await _run("управление: быстрое второе касание не теряется", _test_tap_buffer)
 	await _run("обучение механикам: один раз, сохраняется, «показать снова»", _test_mech_intro)
+	await _run("языки: выбор, язык устройства, сохранение, все ключи", _test_languages)
+	await _run("языки: шрифты содержат все символы", _test_glyphs)
+	await _run("документы: все языки, поля, черновик", _test_legal_docs)
+	await _run("согласия: версии, повторный запрос, отдельные переключатели", _test_consents)
+	await _run("удаление всех данных игры", _test_wipe)
 	for f in ["test_save.json", "test_save.bak", "test_save.tmp"]:
 		DirAccess.remove_absolute("user://" + f)
 	print("TESTS: %d passed, %d failed" % [_pass, _fail])
@@ -156,7 +161,7 @@ func _test_skins(e: Array[String]) -> void:
 	_check(e, all.size() == 14, "скинов %d вместо 14 (v8: +Радуга, +Пульсар)" % all.size())
 	var ids := {}
 	for s in all:
-		for k in ["id", "name", "price", "pattern", "core", "glow", "particles", "switch_fx", "appear"]:
+		for k in ["id", "price", "pattern", "core", "glow", "particles", "switch_fx", "appear"]:
 			_check(e, s.has(k), "у скина %s нет поля %s" % [s.get("id", "?"), k])
 		_check(e, not ids.has(s["id"]), "повтор id скина %s" % s["id"])
 		ids[s["id"]] = true
@@ -302,7 +307,7 @@ func _test_coverage(e: Array[String]) -> void:
 			"panel", "mine", "turret", "gravity", "portal", "box", "tnt", "bounce", "pgate",
 			"pendulum", "mgate", "gear", "timezone", "conveyor", "cargo", "crane", "dwall"]:
 		_check(e, census.has(k), "ни в одном уровне нет препятствия %s" % k)
-	for k in EventManager.TITLES:
+	for k in EventManager.TYPES:
 		_check(e, events.has(k), "ни в одном уровне нет события %s" % k)
 	for k in CollectibleManager.POWERUPS:
 		_check(e, powerups.has(k), "ни в одном уровне нет бонуса %s" % k)
@@ -312,8 +317,8 @@ func _test_coverage(e: Array[String]) -> void:
 func _test_worlds(e: Array[String]) -> void:
 	for sid in GameManager.levels:
 		var w := WorldConfig.for_style(sid)
-		_check(e, w.name != "" and w.theme_name != "", "мир %s: нет данных data/worlds/%s.json" % [sid, sid])
-		_check(e, EventManager.TITLES.has(w.world_event), "мир %s: неизвестное событие %s" % [sid, w.world_event])
+		_check(e, Loc.has("WORLD_" + str(sid)) and w.theme_name != "", "мир %s: нет данных data/worlds/%s.json" % [sid, sid])
+		_check(e, EventManager.TYPES.has(w.world_event), "мир %s: неизвестное событие %s" % [sid, w.world_event])
 		_check(e, not w.combo_tiers.is_empty(), "мир %s: нет порогов комбо" % sid)
 		var census := {}
 		var events := {}
@@ -687,6 +692,144 @@ func _test_mech_intro(errors: Array[String]) -> void:
 	SaveManager.load_game()
 	_check(errors, MechanicIntro.wanted("flip"), "«Показать обучение снова» не сбросило механики")
 	_check(errors, not SaveManager.data.get("tutorial_done", true), "«Показать обучение снова» не вернуло обучение первой трассы")
-	for k in MechanicIntro.TITLES:
-		_check(errors, (MechanicIntro.TITLES[k] as String) != "", "нет названия для " + k)
+	for k in MechanicIntro.KINDS:
+		_check(errors, Loc.has("MECH_" + k), "нет названия для " + k)
 	Engine.time_scale = 1.0
+
+
+# --- Языки, документы, согласия -------------------------------------------------------
+
+func _test_languages(e: Array[String]) -> void:
+	var codes: Array = Loc.languages().map(func(l: Dictionary) -> String: return l["code"])
+	_check(e, codes == ["en", "ru", "es", "kk", "de", "fr", "pt", "tr", "ja", "ko", "zh_CN", "ar"], "список языков: %s" % [codes])
+	for pair in [["ru_RU", "ru"], ["kk-KZ", "kk"], ["pt_BR", "pt"], ["zh_Hans_CN", "zh_CN"], ["zh-CN", "zh_CN"], ["zh_TW", "en"],
+			["ar_EG", "ar"], ["de_AT", "de"], ["it_IT", "en"], ["uk_UA", "en"], ["C", "en"], ["", "en"]]:
+		_check(e, Loc.match_locale(pair[0]) == pair[1], "язык устройства %s → %s, а нужен %s" % [pair[0], Loc.match_locale(pair[0]), pair[1]])
+	# все ключи переведены и отличаются от имени ключа, включая составные
+	var keys: Array[String] = []
+	for k in MechanicIntro.KINDS:
+		keys.append("MECH_" + k)
+	for k in PowerUpManager.KINDS:
+		keys.append_array(["PU_" + k, "PUTIP_" + k])
+	for k in EventManager.TYPES:
+		keys.append("EVENT_" + k)
+	for a in Achievements.all():
+		keys.append_array(["ACH_" + str(a["id"]), "ACH_combo_D" if a["stat"] == "best_combo" else "ACH_%s_D" % a["id"]])
+	for s in Skins.all():
+		keys.append("SKIN_" + str(s["id"]))
+	for sid in GameManager.levels:
+		keys.append_array(["WORLD_" + str(sid), "WORLD_%s_SUB" % sid])
+		for l in GameManager.levels[sid]:
+			keys.append("LEVEL_" + str(l["id"]))
+	for d in Legal.documents():
+		keys.append("LEGAL_DOC_" + str(d["id"]).to_upper())
+	for f in Legal.config()["fields"]:
+		keys.append("LEGAL_FIELD_" + str(f))
+	var was := Loc.setting()
+	for code: String in codes:
+		Loc.set_language(code)
+		_check(e, Loc.lang() == code and TranslationServer.get_locale() == code, "язык %s не включился" % code)
+		for k in keys:
+			_check(e, Loc.has(k), "%s: нет перевода %s" % [code, k])
+		SaveManager.load_game()
+		_check(e, Loc.setting() == code and Loc.lang() == code, "язык %s не сохранился" % code)
+	_check(e, Loc.is_rtl(), "арабский должен идти справа налево")
+	_check(e, Loc.num("a +50 b 3 / 12, 7") == "a \u2066+50\u2069 b \u20663 / 12\u2069, 7", "числа в арабском: " + Loc.num("a +50 b 3 / 12, 7").c_escape())
+	Loc.set_language("tr")
+	_check(e, Loc.upper("ışik") == "IŞİK", "турецкие прописные: " + Loc.upper("ışik"))
+	Loc.set_language("auto")
+	_check(e, Loc.lang() == Loc.device_language(), "«Автоматически» не вернуло язык устройства")
+	SaveManager.set_setting("language", "xx")
+	SaveManager.load_game()
+	_check(e, Loc.setting() == "auto" and Loc.has("SET_TITLE"), "неизвестный язык в сохранении ломает тексты")
+	Loc.set_language(was)
+
+
+## Нет «квадратиков»: у шрифта каждого мира (с запасными) есть все символы текстов и документов.
+func _test_glyphs(e: Array[String]) -> void:
+	var was := Loc.setting()
+	for l in Loc.languages():
+		var code: String = l["code"]
+		Loc.set_language(code)
+		var text: String = l["name"]
+		for f in ["ui", "gameplay", "content"]:
+			var tr := load("res://locale/%s.%s.translation" % [f, code]) as Translation
+			text += "".join(tr.get_translated_message_list())
+		for d in Legal.documents():
+			for p in Legal.paragraphs(d["id"], code):
+				text += p["text"]
+		var chars := {}
+		for c in text:
+			chars[c] = true
+		for st in TrackStyles.all():
+			var fonts: Array[Font] = [st.font(800)]
+			fonts.append_array(st.font(800).fallbacks)
+			var miss := ""
+			for c: String in chars:
+				var u := c.unicode_at(0)
+				if u <= 32 or u in [0x200B, 0x200C, 0x200D, 0x200E, 0x200F, 0x2060, 0xA0, 0x202F, 0xFEFF]:
+					continue
+				if not fonts.any(func(f: Font) -> bool: return f.has_char(u)):
+					miss += c
+			_check(e, miss == "", "%s, мир %s: в шрифте нет символов «%s»" % [code, st.id, miss])
+	Loc.set_language(was)
+
+
+func _test_legal_docs(e: Array[String]) -> void:
+	for d in Legal.documents():
+		for l in Loc.languages():
+			var ps := Legal.paragraphs(d["id"], l["code"])
+			_check(e, ps.size() > 5 and ps[0]["kind"] == "h1", "документ %s/%s пуст" % [l["code"], d["id"]])
+			for p in ps:
+				_check(e, not (p["text"] as String).contains("{{"), "%s/%s: поле не подставлено: %s" % [l["code"], d["id"], p["text"]])
+	if Legal.blanks().size() > 0:
+		_check(e, not Legal.is_final(), "документы с пустыми полями не могут действовать")
+		_check(e, Legal.pending().is_empty(), "черновик не должен требовать согласия")
+	_check(e, Engine.get_license_text().length() > 500 and FileAccess.file_exists("res://assets/fonts/NotoSansJP_OFL.txt"), "нет текстов лицензий")
+
+
+func _test_consents(e: Array[String]) -> void:
+	var real := Legal.config().duplicate(true)
+	var cfg := Legal.config()
+	SaveManager.data["legal"] = {}
+	Legal.accept_pending()
+	_check(e, (SaveManager.data["legal"] as Dictionary).is_empty() or Legal.is_final(), "для черновика записано согласие")
+	# действующие документы (пробные значения, только в этой проверке)
+	cfg["status"] = "final"
+	cfg["effective_date"] = "2000-01-01"
+	for k in cfg["fields"]:
+		cfg["fields"][k] = "TEST"
+	cfg["optional_consents"] = ["analytics", "ads"]
+	_check(e, Legal.pending() == (["terms", "eula"] as Array[String]), "ждут принятия: %s" % [Legal.pending()])
+	Legal.accept_pending()
+	_check(e, Legal.pending().is_empty() and Legal.acceptance("terms").get("version", "") == "1.0", "принятие не записано")
+	_check(e, Legal.acceptance("privacy").is_empty(), "политика — для ознакомления, согласие на неё не пишется")
+	_check(e, not Legal.consent("analytics") and not Legal.consent("ads"), "необязательные согласия должны быть выключены")
+	Legal.set_consent("analytics", true)
+	_check(e, Legal.consent("analytics") and not Legal.consent("ads"), "согласия должны меняться по отдельности")
+	SaveManager.load_game()
+	_check(e, Legal.pending().is_empty() and Legal.consent("analytics"), "согласия не сохранились")
+	Legal.document("terms")["version"] = "1.1"
+	_check(e, Legal.pending().is_empty(), "мелкая правка не должна спрашивать заново")
+	Legal.document("terms")["version"] = "2.0"
+	_check(e, Legal.pending() == (["terms"] as Array[String]), "существенное изменение должно спросить заново")
+	Legal.set_consent("analytics", false)
+	_check(e, not Legal.consent("analytics"), "согласие нельзя отозвать")
+	Legal._cfg = real
+	SaveManager.data["legal"] = {}
+	SaveManager.data["consents"] = {}
+
+
+func _test_wipe(e: Array[String]) -> void:
+	SaveManager.data["coins"] = 777
+	SaveManager.data["levels"] = {"classic_01": {"stars": 3}}
+	SaveManager.data["welcome_done"] = true
+	Loc.set_language("de")
+	SaveManager.save_game()
+	SaveManager.save_game()
+	SaveManager.wipe()
+	for f in [SaveManager.FILE, SaveManager.BAK, SaveManager.TMP]:
+		_check(e, not FileAccess.file_exists(SaveManager.DIR + f), "после удаления остался " + f)
+	SaveManager.load_game()
+	_check(e, int(SaveManager.data["coins"]) == 0 and (SaveManager.data["levels"] as Dictionary).is_empty(), "прогресс не стёрт")
+	_check(e, Loc.setting() == "auto" and SaveManager.is_new_player(), "настройки не сброшены")

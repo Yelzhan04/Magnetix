@@ -17,7 +17,7 @@ var _last_side := 0
 
 
 func _init() -> void:
-	reason = "Маятник"
+	reason = "pendulum"
 	hint_kind = "pendulum"
 
 

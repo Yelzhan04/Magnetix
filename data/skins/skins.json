@@ -1,9 +1,8 @@
 {
- "_comment": "12 скинов шара. Скины меняют только вид, не характеристики. pattern — режим шейдера shaders/energy_core.gdshader; particles/switch_fx/appear — см. scripts/view3d/BallView3D.gd",
+ "_comment": "12 скинов шара. Скины меняют только вид, не характеристики. pattern — режим шейдера shaders/energy_core.gdshader; particles/switch_fx/appear — см. scripts/view3d/BallView3D.gd. Названия — SKIN_<id> в locale/content.csv",
  "skins": [
   {
    "id": "default",
-   "name": "Стандарт",
    "price": 0,
    "pattern": 0,
    "core": "c8fbff",
@@ -14,7 +13,6 @@
   },
   {
    "id": "plasma",
-   "name": "Плазма",
    "price": 150,
    "pattern": 1,
    "core": "ffd1ff",
@@ -25,7 +23,6 @@
   },
   {
    "id": "fire",
-   "name": "Огонь",
    "price": 200,
    "pattern": 2,
    "core": "fff3b0",
@@ -36,7 +33,6 @@
   },
   {
    "id": "ice",
-   "name": "Лёд",
    "price": 200,
    "pattern": 3,
    "core": "f0ffff",
@@ -47,7 +43,6 @@
   },
   {
    "id": "toxic",
-   "name": "Токсик",
    "price": 250,
    "pattern": 4,
    "core": "eaffc0",
@@ -58,7 +53,6 @@
   },
   {
    "id": "galaxy",
-   "name": "Галактика",
    "price": 350,
    "pattern": 5,
    "core": "e8d8ff",
@@ -69,7 +63,6 @@
   },
   {
    "id": "electric",
-   "name": "Электро",
    "price": 350,
    "pattern": 6,
    "core": "ffffff",
@@ -80,7 +73,6 @@
   },
   {
    "id": "golden",
-   "name": "Золотой",
    "price": 500,
    "pattern": 7,
    "core": "fff1b8",
@@ -91,7 +83,6 @@
   },
   {
    "id": "blackhole",
-   "name": "Чёрная дыра",
    "price": 600,
    "pattern": 8,
    "core": "050208",
@@ -102,7 +93,6 @@
   },
   {
    "id": "quantum",
-   "name": "Квант",
    "price": 700,
    "pattern": 9,
    "core": "e0fff8",
@@ -113,7 +103,6 @@
   },
   {
    "id": "cyber",
-   "name": "Кибер",
    "price": 800,
    "pattern": 10,
    "core": "d0f8ff",
@@ -124,7 +113,6 @@
   },
   {
    "id": "rainbow",
-   "name": "Радуга",
    "price": 900,
    "pattern": 12,
    "core": "ffffff",
@@ -136,7 +124,6 @@
   },
   {
    "id": "diamond",
-   "name": "Алмаз",
    "price": 1000,
    "pattern": 11,
    "core": "ffffff",
@@ -147,7 +134,6 @@
   },
   {
    "id": "pulsar",
-   "name": "Пульсар",
    "price": 1200,
    "pattern": 13,
    "core": "fff0f6",

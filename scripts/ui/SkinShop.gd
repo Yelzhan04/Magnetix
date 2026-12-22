@@ -4,11 +4,6 @@ extends Control
 ## Скины меняют только внешний вид (ядро, свечение, частицы, эффект переключения, появление).
 ## Магазин всегда в тёмной неоновой теме (классический мир), выбранный мир возвращается на выходе.
 
-const PARTICLES := {"spark": "искры", "ember": "угольки", "flake": "снежинки", "bubble": "пузыри",
-	"star": "звёзды", "bolt": "молнии", "glitter": "блёстки", "void": "тёмная материя",
-	"glitch": "глитч", "pixel": "пиксели"}
-const SWITCH_FX := {"ring": "волна", "double": "двойная волна", "nova": "вспышка", "shards": "осколки",
-	"implode": "схлопывание"}
 const GOLD := Color("ffd34d")
 const SHOP_STYLE := "classic"
 
@@ -155,18 +150,18 @@ class SkinTile extends Button:
 		# Значки: «можно купить» (хватает монет) и «анимированный»
 		if can_buy:
 			var k := 0.75 + 0.25 * sin(_t * 4.0)
-			st.box(ci, Rect2(8, 8, 74, 24), Color(0.12, 0.75, 0.42, k), 12)
-			ci.draw_string(Magnetism.font(800), Vector2(16, 26), "КУПИ", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
+			st.box(ci, Rect2(Loc.mx(size.x, 8, 74), 8, 74, 24), Color(0.12, 0.75, 0.42, k), 12)
+			_tag(ci, Loc.t("SHOP_TAG_BUY"), Loc.mx(size.x, 8, 74) + 37.0, 60.0)
 		if anim != "":
-			st.box(ci, Rect2(size.x - 70, 8, 62, 24), Color(0.55, 0.25, 0.95, 0.9), 12)
-			ci.draw_string(Magnetism.font(800), Vector2(size.x - 62, 26), "АНИМ", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
+			st.box(ci, Rect2(Loc.mx(size.x, size.x - 70, 62), 8, 62, 24), Color(0.55, 0.25, 0.95, 0.9), 12)
+			_tag(ci, Loc.t("SHOP_TAG_ANIM"), Loc.mx(size.x, size.x - 70, 62) + 31.0, 50.0)
 		var f := st.font(800)
 		var fs := int(20 * st.font_size_scale)
-		var nm := str(skin["name"])
-		var ns := f.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
-		ci.draw_string(f, Vector2((size.x - ns.x) * 0.5, 136), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, st.ui_text)
+		var nm := Skins.title(skin)
+		var nfs := Loc.fit(f, nm, fs, size.x - 14.0)
+		ci.draw_string(f, Vector2((size.x - Loc.text_width(f, nm, nfs)) * 0.5, 136), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs, st.ui_text)
 		if SaveManager.current_skin() == skin["id"]:
-			UIKit.draw_icon(ci, "check", Rect2(size.x - 40, 8, 32, 32), glow.lightened(0.3))
+			UIKit.draw_icon(ci, "check", Rect2(Loc.mx(size.x, size.x - 40, 32), 8, 32, 32), glow.lightened(0.3))
 		elif not owned:
 			var price := str(int(skin.get("price", 0)))
 			var ps := f.get_string_size(price, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
@@ -175,9 +170,14 @@ class SkinTile extends Button:
 			ci.draw_string(f, Vector2(x0, 164), price, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, GOLD if can else Color(GOLD, 0.45))
 			UIKit.draw_icon(ci, "coin", Rect2(x0 + ps.x + 4, 146, 22, 22), Color("ffc535") if can else Color("ffc535", 0.45))
 		else:
-			var own := "есть"
+			var own := Loc.t("SHOP_OWNED")
 			var os := f.get_string_size(own, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 			ci.draw_string(f, Vector2((size.x - os.x) * 0.5, 164), own, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(st.ui_text, 0.55))
+
+	func _tag(ci, text: String, cx: float, room: float) -> void:
+		var f := Magnetism.font(800)
+		var fs := Loc.fit(f, text, 15, room, 9)
+		ci.draw_string(f, Vector2(cx - Loc.text_width(f, text, fs) * 0.5, 26), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
 
 
 func _ready() -> void:
@@ -201,7 +201,7 @@ func _ready() -> void:
 	box.offset_bottom = -30
 	box.add_theme_constant_override("separation", 12)
 	add_child(box)
-	UIKit.top_bar(box, "СКИНЫ ШАРА", _back)
+	UIKit.top_bar(box, Loc.t("SKINS_TITLE"), _back)
 
 	_frame = PreviewFrame.new()
 	_frame.custom_minimum_size = Vector2(656, 440)
@@ -218,7 +218,7 @@ func _ready() -> void:
 	border.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_frame.add_child(border)
 	_frame.add_child(_mode_toggle())
-	_bought = UIKit.label("КУПЛЕНО!", 64, 900, GOLD)
+	_bought = UIKit.label(Loc.t("SHOP_BOUGHT"), 64, 900, GOLD)
 	_bought.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_bought.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_bought.add_theme_color_override("font_outline_color", Color(0.15, 0.07, 0.0))
@@ -232,6 +232,7 @@ func _ready() -> void:
 	box.add_child(_name)
 	_info = UIKit.label("", 22, 600, Color(st.ui_text, 0.75))
 	_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UIKit.fit_text(_info)
 	box.add_child(_info)
 	_action = UIKit.button("", 32, true)
 	_action.custom_minimum_size = Vector2(440, 84)
@@ -242,6 +243,7 @@ func _ready() -> void:
 	# Зачем копить монеты: ближайший скин и сколько до него осталось
 	_goal = UIKit.label("", 22, 800, Color("ffd34d"))
 	_goal.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UIKit.fit_text(_goal)
 	box.add_child(_goal)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -287,11 +289,12 @@ func _restore_style() -> void:
 ## Переключатель «Витрина / В игре» в левом верхнем углу рамки.
 func _mode_toggle() -> HBoxContainer:
 	var row := HBoxContainer.new()
+	row.layout_direction = Control.LAYOUT_DIRECTION_LTR
 	row.position = Vector2(20, 18)
 	row.add_theme_constant_override("separation", 8)
 	for i in 2:
 		var b := Button.new()
-		b.text = "ВИТРИНА" if i == 0 else "В ИГРЕ"
+		b.text = Loc.t("SHOP_MODE_SHOWCASE") if i == 0 else Loc.t("SHOP_MODE_INGAME")
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(124, 44)
 		b.add_theme_font_override("font", TrackStyles.current().font(800))
@@ -341,9 +344,9 @@ func _select(id: String) -> void:
 	for t in _tiles:
 		t.selected = t.skin["id"] == id
 	var sk := Skins.by_id(id)
-	_name.text = str(sk["name"])
-	_info.text = ("Анимированный  ·  " if str(sk.get("anim", "")) != "" else "") + "Частицы: %s  ·  Переключение: %s" % [
-			PARTICLES.get(sk.get("particles", ""), "искры"), SWITCH_FX.get(sk.get("switch_fx", ""), "волна")]
+	_name.text = Skins.title(sk)
+	_info.text = (Loc.t("SHOP_ANIMATED") + "  ·  " if str(sk.get("anim", "")) != "" else "") + Loc.t("SHOP_INFO", {
+			"p": Loc.t("PART_" + str(sk.get("particles", "spark"))), "s": Loc.t("SWFX_" + str(sk.get("switch_fx", "ring")))})
 	_update_goal()
 	if not first:
 		AudioManager.play("ui_tap", -4.0)
@@ -355,11 +358,11 @@ func _select(id: String) -> void:
 func _update_goal() -> void:
 	var g := Skins.next_goal()
 	if g.is_empty():
-		_goal.text = "Все скины собраны!"
+		_goal.text = Loc.t("SHOP_ALL_OWNED")
 	elif int(g["need"]) == 0:
-		_goal.text = "Монет хватает на новый скин — выбирай со значком «КУПИ»"
+		_goal.text = Loc.t("SHOP_CAN_BUY", {"tag": Loc.t("SHOP_TAG_BUY")})
 	else:
-		_goal.text = "Монеты — за уровни, задания дня и забеги. До «%s» ещё %d" % [g["skin"]["name"], int(g["need"])]
+		_goal.text = Loc.t("SHOP_NEED_MORE", {"name": Skins.title(g["skin"]), "n": int(g["need"])})
 
 
 func _refresh_action() -> void:
@@ -367,16 +370,16 @@ func _refresh_action() -> void:
 	var sk := Skins.by_id(_selected)
 	var price := int(sk.get("price", 0))
 	if SaveManager.current_skin() == _selected:
-		_action.text = "ВЫБРАН"
+		_action.text = Loc.t("SHOP_SELECTED")
 		_action.disabled = true
 	elif SaveManager.owns_skin(_selected):
-		_action.text = "ВЫБРАТЬ"
+		_action.text = Loc.t("SHOP_SELECT")
 		_action.disabled = false
 	elif SaveManager.coins() >= price:
-		_action.text = "КУПИТЬ ЗА %d" % price
+		_action.text = Loc.t("SHOP_BUY_FOR", {"n": price})
 		_action.disabled = false
 	else:
-		_action.text = "НУЖНО %d МОНЕТ" % price
+		_action.text = Loc.t("SHOP_PRICE_IS", {"n": price})
 		_action.disabled = true
 
 

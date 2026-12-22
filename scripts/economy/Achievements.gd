@@ -18,6 +18,16 @@ static func all() -> Array:
 	return _list
 
 
+## Название и условие на языке игры: ACH_<id>, ACH_<id>_D (у комбо общий текст ACH_combo_D).
+static func title(a: Dictionary) -> String:
+	return Loc.t("ACH_" + str(a["id"]))
+
+
+static func desc(a: Dictionary) -> String:
+	var key := "ACH_combo_D" if str(a["stat"]) == "best_combo" else "ACH_%s_D" % a["id"]
+	return Loc.t(key, {"n": int(a["goal"])})
+
+
 ## Текущее значение счётчика по сохранению.
 static func stat(data: Dictionary, key: String) -> int:
 	var st: Dictionary = data.get("stats", {})

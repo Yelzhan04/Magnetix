@@ -18,7 +18,7 @@ var _pad_mat: StandardMaterial3D
 
 
 func _init() -> void:
-	reason = "Батут"
+	reason = "bounce"
 	hint_kind = "bounce"
 
 

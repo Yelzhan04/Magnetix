@@ -24,7 +24,7 @@ pages:
       - .cache/godot/
   before_script:
     - apt-get update -qq
-    - apt-get install -y -qq --no-install-recommends curl unzip ca-certificates fontconfig >/dev/null
+    - apt-get install -y -qq --no-install-recommends curl unzip ca-certificates fontconfig python3 >/dev/null
   script:
     - bash tools/build_web.sh
     - rm -rf public && cp -r build/web public
@@ -32,7 +32,7 @@ pages:
     # (заголовки, как в netlify.toml, тут задать нельзя).
     - |
       cd public
-      for f in *.html *.js; do gzip -9 -n -k -f "$f"; done
+      for f in *.html *.js legal/*/*.html; do [ -f "$f" ] || continue; gzip -9 -n -k -f "$f"; done
       # Запасной путь для старых браузеров (без DecompressionStream):
       # они просят index.wasm / index.pck напрямую, отдадим сжатыми.
       for f in index.wasm index.pck; do cp "$f.gz.bin" "$f.gz"; done

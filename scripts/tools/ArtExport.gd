@@ -10,8 +10,6 @@ const ICONS := ["heart", "heart_empty", "coin", "orb", "crystal", "gem", "star",
 	"lock", "check", "gear", "ball", "bolt", "fire", "flag", "crown", "shield",
 	"health", "magnet", "speed", "slowmo", "double", "phase", "pulse"]
 const POWERUPS := ["health", "shield", "magnet", "speed", "slowmo", "double", "phase", "pulse"]
-const POWERUP_NAMES := {"health": "Аптечка", "shield": "Щит", "magnet": "Магнит", "speed": "Ускорение",
-	"slowmo": "Замедление", "double": "Двойные очки", "phase": "Призрак", "pulse": "Импульс"}
 
 const SHEET_W := 2200.0
 const PAD := 64.0
@@ -103,7 +101,7 @@ func _export_world(id: String) -> void:
 	for sub in POWERUPS:
 		var s: String = sub
 		_asset("items/powerup_%s.svg" % s, Vector2(160, 160), func(ci) -> void: _powerup(ci, s, Vector2(80, 80), 160.0),
-				"powerup_%s (%s)" % [s, POWERUP_NAMES[s]])
+				"powerup_%s (%s)" % [s, Loc.t("PU_" + s)])
 
 	_section("Персонаж и трасса — characters/, track/ (2D-вид мира: превью карточек, справочник для 3D)")
 	for p in [Magnetism.Pole.BLUE, Magnetism.Pole.RED]:
@@ -796,7 +794,7 @@ func _export_common() -> void:
 	for sk in skins:
 		var k: Dictionary = sk
 		_asset("skins/skin_%s.svg" % k["id"], Vector2(256, 256), func(ci) -> void: _skin(ci, k, Vector2(128, 128), 92.0),
-				"skin_%s (%s)" % [k["id"], k["name"]])
+				"skin_%s (%s)" % [k["id"], Skins.title(k)])
 	_save_sheet_named("skins_sheet.svg")
 	# 3D-вид скинов (справка): то же превью, что в магазине
 	await _clear_stage()
@@ -810,7 +808,7 @@ func _export_common() -> void:
 		var img := sp.viewport.get_texture().get_image()
 		var path := _dir.path_join("skins/skin_%s_3d.png" % sk["id"])
 		img.save_png(path)
-		_add("skins/skin_%s_3d.png" % sk["id"], Vector2(320, 320), "%s — 3D в игре (справка)" % sk["name"])
+		_add("skins/skin_%s_3d.png" % sk["id"], Vector2(320, 320), "%s — 3D в игре (справка)" % Skins.title(sk))
 	sp.queue_free()
 	# Шрифты (OFL) — чтобы Figma и браузер показали тексты как в игре
 	DirAccess.make_dir_recursive_absolute(out.path_join("fonts"))

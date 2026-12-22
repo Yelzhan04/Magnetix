@@ -42,6 +42,11 @@ static func can_buy_any() -> bool:
 	return not g.is_empty() and int(g["need"]) == 0
 
 
+## Название скина на языке игры (SKIN_<id>).
+static func title(sk: Dictionary) -> String:
+	return Loc.t("SKIN_" + str(sk.get("id", "default")))
+
+
 static func by_id(id: String) -> Dictionary:
 	for s in all():
 		if s["id"] == id:
@@ -50,5 +55,5 @@ static func by_id(id: String) -> Dictionary:
 
 
 static func _fallback() -> Dictionary:
-	return {"id": "default", "name": "Стандарт", "price": 0, "pattern": 0, "core": "c8fbff", "glow": "19e6ff",
+	return {"id": "default", "price": 0, "pattern": 0, "core": "c8fbff", "glow": "19e6ff",
 		"core_c": Color("c8fbff"), "glow_c": Color("19e6ff"), "particles": "spark", "switch_fx": "ring", "appear": "pop"}

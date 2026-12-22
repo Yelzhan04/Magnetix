@@ -16,7 +16,7 @@ var _label: Label3D
 
 
 func _init() -> void:
-	reason = "Кирпичная стена"
+	reason = "brick_wall"
 	hint_kind = "dwall"
 
 
@@ -110,4 +110,4 @@ func _build_view(root: Node3D) -> void:
 	mat.roughness = 0.85
 	_bricks.material_override = mat
 	root.add_child(_bricks)
-	_label = th.label("ПРОБЕЙ!", 64, Color("f7c613"), root, Vector3(0, -T - 0.3, Theme3D.FLOOR_Z + 0.02), Color(0, 0, 0, 0.6))
+	_label = th.label(Loc.t("SIGN_SMASH"), 64, Color("f7c613"), root, Vector3(0, -T - 0.3, Theme3D.FLOOR_Z + 0.02), Color(0, 0, 0, 0.6))

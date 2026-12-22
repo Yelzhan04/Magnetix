@@ -4,11 +4,11 @@
 собранный из исходников с отключёнными лишними модулями. Его использует пресет «Web»
 (`custom_template/release`) и `tools/build_web.sh`.
 
-Размер движка `index.wasm`: 21.8 МБ вместо 39.5 МБ у официального шаблона, в gzip 5.2 МБ вместо 10.1 МБ.
+Размер движка `index.wasm`: 22.2 МБ вместо 39.5 МБ у официального шаблона, в gzip 5.4 МБ вместо 10.1 МБ.
 
 ## Что выключено
 
-* модули: всё, кроме `gdscript`, `godot_physics_2d`, `freetype`, `text_server_fb`, `ogg`, `vorbis`,
+* модули: всё, кроме `gdscript`, `godot_physics_2d`, `freetype`, `text_server_adv` (нужен арабскому письму), `ogg`, `vorbis`,
   `interactive_music` (полный список — в `custom.py`);
 * 3D-физика, 2D/3D-навигация, XR, «продвинутые» GUI-классы (RichTextLabel, TextEdit, Tree, OptionButton,
   SubViewportContainer и др.), minizip, brotli.

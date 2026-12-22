@@ -20,7 +20,14 @@ var style_id := "classic"
 var level_index := 0
 var current_level_path := ""
 var current_level_id := ""
-var current_level_title := ""
+## Название текущей трассы на текущем языке (язык можно сменить на паузе).
+var current_level_title: String:
+	get:
+		match mode:
+			"endless": return Loc.t("ENDLESS_NAME")
+			"daily": return Loc.t("DAILY_NAME")
+		var info := level_info(TrackStyles.current().id, level_index)
+		return level_title(info) if not info.is_empty() and current_level_path.ends_with(str(info["file"])) else ""
 ## Трасса → список уровней [{id, file, title}].
 var levels := {}
 ## Попытки текущего уровня за эту сессию (сбрасываются при выборе уровня).
@@ -74,8 +81,14 @@ func _load_index() -> void:
 		var list: Array[Dictionary] = []
 		for e in parsed["styles"][sid]:
 			if typeof(e) == TYPE_DICTIONARY and e.has("file"):
-				list.append({"id": str(e.get("id", e["file"])), "file": str(e["file"]), "title": str(e.get("title", ""))})
+				list.append({"id": str(e.get("id", e["file"])), "file": str(e["file"])})
 		levels[str(sid)] = list
+
+
+## Название уровня на языке игры: LEVEL_<id> в locale/content.csv.
+static func level_title(info: Dictionary) -> String:
+	var key := "LEVEL_" + str(info.get("id", ""))
+	return Loc.t(key) if Loc.has(key) else ""
 
 
 func levels_of(style: String) -> Array:
@@ -144,7 +157,6 @@ func _select(style: String, idx: int) -> void:
 	level_index = idx
 	current_level_id = info["id"]
 	current_level_path = "res://data/levels/" + str(info["file"])
-	current_level_title = info["title"]
 
 
 func select_style(id: String) -> void:
@@ -211,7 +223,6 @@ func play_endless(style: String) -> void:
 	select_style(style)
 	run_data = {"seed": randi()}
 	current_level_id = "endless_" + style
-	current_level_title = "Бесконечный забег"
 	current_level_path = ""
 	attempts = 0
 	Engine.time_scale = 1.0
@@ -233,7 +244,6 @@ func play_daily() -> void:
 	select_style(str(info["style"]))
 	run_data = {"info": info, "level": RunModes.daily_level(info)}
 	current_level_id = "daily_" + str(info["date"])
-	current_level_title = "Задание дня"
 	current_level_path = ""
 	attempts = 0
 	Engine.time_scale = 1.0
@@ -274,11 +284,11 @@ func _cover(quick: bool) -> void:
 	match mode:
 		"endless":
 			var best := SaveManager.endless_best(st.id)
-			line = "Бесконечный забег" + (" · рекорд %d м" % best if best > 0 else "")
+			line = Loc.t("ENDLESS_LINE_BEST", {"n": best}) if best > 0 else Loc.t("ENDLESS_NAME")
 		"daily":
-			line = "Задание дня · " + RunModes.goal_text(run_data.get("info", {}))
+			line = Loc.t("DAILY_NAME") + " · " + RunModes.goal_text(run_data.get("info", {}))
 		_:
-			line = ("Уровень %d · %s" % [level_index + 1, current_level_title]) if current_level_title != "" else ("Уровень %d" % (level_index + 1))
+			line = Loc.t("LVL_LINE", {"n": level_index + 1, "title": current_level_title}) if current_level_title != "" else Loc.t("LVL_LINE_SHORT", {"n": level_index + 1})
 	await Loading.cover(st, st.title, line, quick)
 
 
@@ -287,7 +297,6 @@ func play_path(path: String) -> void:
 	mode = "level"
 	current_level_path = path
 	current_level_id = path.get_file().get_basename()
-	current_level_title = ""
 	level_index = 0
 	for sid in levels:
 		var l: Array = levels[sid]

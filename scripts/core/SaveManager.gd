@@ -28,6 +28,7 @@ func _ready() -> void:
 	if "--autoplay" in args or "--test" in args or "--qa-save" in args or "--qa-journey" in args:
 		use_files("qa_save")
 	load_game()
+	Loc.start(Loc.setting())
 
 
 ## Сменить набор файлов сохранения (имя без расширения).
@@ -53,7 +54,7 @@ static func defaults() -> Dictionary:
 		"skins_owned": ["default"],
 		"skin": "default",
 		"style": "classic",
-		"settings": {"music_volume": 0.8, "sfx_volume": 1.0, "vibration": true, "quality": default_quality(), "quality_v": 4, "fps_overlay": false},
+		"settings": {"music_volume": 0.8, "sfx_volume": 1.0, "vibration": true, "quality": default_quality(), "quality_v": 4, "fps_overlay": false, "language": "auto"},
 		"committed_runs": [],
 		"stats": {"runs": 0, "wins": 0, "deaths": 0, "perfect_runs": 0, "best_combo": 0, "near_total": 0, "precise_total": 0},
 		"achievements": {},
@@ -63,6 +64,10 @@ static func defaults() -> Dictionary:
 		# v8: рекорды бесконечного забега по мирам {мир: {"best_m", "best_score"}} и задание дня
 		"endless": {},
 		"daily": {},
+		# Первый запуск показан; принятые документы {"terms": {"version", "date", "lang"}}; необязательные согласия
+		"welcome_done": false,
+		"legal": {},
+		"consents": {},
 	}
 
 
@@ -191,6 +196,39 @@ func save_game() -> bool:
 		push_error("[Save] не удалось заменить файл сохранения: %d" % err)
 		return false
 	return true
+
+
+## Игрок запускает игру впервые (прогресса ещё нет, приветствие не показано).
+func is_new_player() -> bool:
+	return not bool(data.get("welcome_done", false)) and int(data["stats"].get("runs", 0)) == 0 and (data["levels"] as Dictionary).is_empty() \
+			and not bool(data.get("tutorial_done", false))
+
+
+## «Удалить все данные игры»: сохранение с копиями, старые файлы настроек и картинки «Поделиться».
+## После этого игра как после установки.
+func wipe() -> void:
+	var files: Array[String] = [DIR + FILE, DIR + TMP, DIR + BAK]
+	var real := FILE == "save.json"   # проверки работают со своим файлом и чужого не трогают
+	if real:
+		files.append("user://settings.cfg")
+		for f in DirAccess.get_files_at("user://shares") if DirAccess.dir_exists_absolute("user://shares") else PackedStringArray():
+			files.append("user://shares/" + f)
+	if real and not (OS.has_feature("web") or OS.has_feature("mobile")):
+		var old_dir := OS.get_user_data_dir().get_base_dir().path_join(OLD_USER_DIR_NAME)
+		if old_dir != OS.get_user_data_dir():
+			files.append_array([old_dir.path_join(FILE), old_dir.path_join(BAK)])
+	for f in files:
+		if FileAccess.file_exists(f):
+			DirAccess.remove_absolute(f)
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("try{localStorage.removeItem('mr_dpr_cap');localStorage.removeItem('mx_lang')}catch(e){}", true)
+	data = defaults()
+	loaded_from = "new"
+	new_achievements.clear()
+	Loc.start(Loc.AUTO)
+	coins_changed.emit(0)
+	skin_changed.emit("default")
+	settings_changed.emit()
 
 
 # --- Настройки -----------------------------------------------------------------

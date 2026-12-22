@@ -5,7 +5,7 @@ extends Area2D
 ## (HealthSystem сам даёт 1.2 с неуязвимости, поэтому урон не «тикает» каждый кадр).
 ## lethal = true — мгновенное поражение. Также считает «Near Miss» — опасный пролёт рядом.
 
-@export var reason: String = "Ловушка"
+@export var reason: String = "trap"
 @export var lethal: bool = false
 
 var near := NearMiss.new()

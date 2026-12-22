@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0a0d17">
-<meta name="description" content="Magnetix: аркада в одно касание. Меняй полярность шара, притягивайся к стенам своего цвета и обходи ловушки.">
+<meta name="description" content="Magnetix is a one-tap arcade game. Flip the ball’s polarity, stick to walls of your color and dodge the traps.">
 <title>Magnetix</title>
 <style>
 @font-face {
@@ -395,6 +395,26 @@ body.desk.narrow #phone-pill { display: flex; }
 }
 </style>
 $GODOT_HEAD_INCLUDE
+<script src="i18n.js"></script>
+<script>
+// Язык страницы: выбранный в игре (mx_lang) или язык браузера; нет перевода — английский.
+// Тексты — web/i18n/web.csv, в i18n.js их кладёт tools/i18n/build.py. В самой странице — английский.
+window.MX_LANG = (function () {
+	const all = (window.MX_I18N || { text: {} }).text;
+	let own = null;
+	try { own = localStorage.getItem('mx_lang'); } catch (e) {}
+	if (own && all[own]) return own;
+	const l = (navigator.language || 'en').replace(/_/g, '-').split('-');
+	const base = l[0].toLowerCase();
+	if (base === 'zh') return /hant|tw|hk|mo/i.test(l.slice(1).join('-')) && !/hans/i.test(l.join('-')) ? 'en' : 'zh_CN';
+	return all[base] ? base : 'en';
+})();
+window.mxT = function (key, fallback) {
+	const all = (window.MX_I18N || { text: {} }).text;
+	return (all[MX_LANG] || {})[key] || (all.en || {})[key] || fallback || '';
+};
+document.documentElement.lang = MX_LANG.replace('_', '-');
+</script>
 </head>
 <body>
 <div id="bg" aria-hidden="true">
@@ -405,26 +425,26 @@ $GODOT_HEAD_INCLUDE
 </div>
 
 <aside class="side" id="side-l">
-	<h2>Лучше играть<br>с телефона</h2>
-	<p>Наведи камеру телефона на код, и игра откроется прямо в браузере. Управление в одно касание.</p>
-	<div class="qr" id="qr" aria-label="QR-код ссылки на игру"></div>
+	<h2 data-t="WEB_PHONE_TITLE">Better on a phone</h2>
+	<p data-t="WEB_PHONE_TEXT">Point your phone’s camera at the code and the game opens right in the browser. One-tap controls.</p>
+	<div class="qr" id="qr" data-t-label="WEB_QR_ALT" aria-label="QR code with the link to the game"></div>
 </aside>
 <aside class="side" id="side-r">
-	<h2>Как играть</h2>
+	<h2 data-t="WEB_HOW">How to play</h2>
 	<div class="keys">
-		<div class="key"><kbd>КЛИК</kbd><span>или <b>Пробел</b>: сменить полярность шара</span></div>
-		<div class="key"><kbd>N <span class="dot b"></span> S <span class="dot r"></span></kbd><span>Шар тянется к стене своего цвета, а от другой отталкивается</span></div>
-		<div class="key"><kbd>ESC</kbd><span>Пауза</span></div>
+		<div class="key"><kbd data-t="WEB_CLICK">CLICK</kbd><span data-t="WEB_CLICK_TEXT">or <b>Space</b>: flip the ball’s polarity</span></div>
+		<div class="key"><kbd>N <span class="dot b"></span> S <span class="dot r"></span></kbd><span data-t="WEB_NS_TEXT">The ball is drawn to walls of its own color and pushed away by the other</span></div>
+		<div class="key"><kbd>ESC</kbd><span data-t="WEB_ESC_TEXT">Pause</span></div>
 	</div>
-	<p>Собирай монеты цепочкой и пролетай рядом с опасностью: за риск дают больше очков.</p>
+	<p data-t="WEB_SIDE_NOTE">Collect coins in chains and fly close to danger: risk earns more points.</p>
 </aside>
 <div id="phone-pill" aria-hidden="true">
 	<svg width="14" height="20" viewBox="0 0 14 20" fill="none"><rect x="1" y="1" width="12" height="18" rx="3" stroke="#9fc2ff" stroke-width="2"/><circle cx="7" cy="15.5" r="1.3" fill="#9fc2ff"/></svg>
-	Лучше играть с телефона
+	<span data-t="WEB_PHONE_TITLE">Better on a phone</span>
 </div>
 
 <div id="stage">
-	<canvas id="canvas" tabindex="0">Браузер не поддерживает canvas.</canvas>
+	<canvas id="canvas" tabindex="0" data-t="WEB_NO_CANVAS">Your browser does not support canvas.</canvas>
 	<div id="loader" role="status" aria-live="polite">
 		<div class="emblem" aria-hidden="true">
 			<div class="trail"></div>
@@ -433,18 +453,32 @@ $GODOT_HEAD_INCLUDE
 			<div class="ball"></div>
 		</div>
 		<h1 class="logo">MAGNETI<span class="x">X</span></h1>
-		<p class="tagline">аркада в одно касание</p>
+		<p class="tagline" data-t="WEB_TAGLINE">one-tap arcade</p>
 		<div class="bar"><div class="fill" id="fill"></div></div>
-		<div class="meter"><span class="pct" id="pct">0%</span><span class="what"><span id="what">Загружаем игру</span> <span id="mb"></span></span></div>
+		<div class="meter"><span class="pct" id="pct">0%</span><span class="what"><span id="what" data-t="WEB_LOADING">Loading the game</span> <span id="mb"></span></span></div>
 		<div class="tip" id="tip"></div>
 		<div class="notice" id="notice">
-			<div id="notice-text">Не удалось загрузить игру.</div>
-			<button type="button" id="reload">Обновить страницу</button>
+			<div id="notice-text" data-t="WEB_FAILED">The game could not be loaded.</div>
+			<button type="button" id="reload" data-t="WEB_RELOAD">Reload the page</button>
 			<small id="notice-detail"></small>
 		</div>
 	</div>
 </div>
-<noscript>Для игры нужен JavaScript.</noscript>
+<noscript>The game needs JavaScript.</noscript>
+<script>
+(function () {
+	const rtl = ((window.MX_I18N || {}).rtl || []).indexOf(MX_LANG) >= 0;
+	document.querySelectorAll('[data-t]').forEach(function (n) {
+		n.innerHTML = mxT(n.getAttribute('data-t'), n.innerHTML);
+		if (rtl) n.dir = 'rtl';
+	});
+	document.querySelectorAll('[data-t-label]').forEach(function (n) {
+		n.setAttribute('aria-label', mxT(n.getAttribute('data-t-label'), n.getAttribute('aria-label')));
+	});
+	document.querySelector('meta[name=description]').content = mxT('WEB_DESC', 'Magnetix');
+	if (rtl) document.getElementById('tip').dir = 'rtl';
+})();
+</script>
 
 <script>
 const GODOT_CONFIG = $GODOT_CONFIG;
@@ -659,13 +693,7 @@ GODOT_CONFIG.canvasResizePolicy = 0;
 
 	/* ---------- Подсказки ---------- */
 	const TIPS = [
-		'<b>Тапни</b> в любом месте экрана, и шар сменит полярность',
-		'Шар тянется к стене <b>своего цвета</b>: <span class="r">красный</span> к красной, <span class="bl">синий</span> к синей',
-		'Пролети рядом с шипами и не коснись: это <b>риск-бонус</b>',
-		'Собери монеты <b>цепочкой</b> без пропусков, и награда вырастет',
-		'<b>Щит</b> спасает от одного удара, <b>магнит</b> сам собирает монеты',
-		'Каждый день новое <b>задание дня</b> с наградой',
-		'В <b>бесконечном забеге</b> трасса не кончается: сколько продержишься?',
+		mxT('WEB_NS_TEXT'), mxT('WEB_SIDE_NOTE'), mxT('WEB_TIP_DAILY'), mxT('WEB_TIP_ENDLESS'),
 	];
 	let tipIdx = Math.floor(Math.random() * TIPS.length);
 	function nextTip() {
@@ -699,7 +727,7 @@ GODOT_CONFIG.canvasResizePolicy = 0;
 		});
 		if (total > 0) {
 			setTarget(Math.min(1, loaded / total));
-			mb.textContent = (loaded / 1048576).toFixed(1) + ' / ' + (total / 1048576).toFixed(1) + ' МБ';
+			mb.textContent = (loaded / 1048576).toFixed(1) + ' / ' + (total / 1048576).toFixed(1) + ' ' + mxT('WEB_MB', 'MB');
 		}
 	}
 	window.__mx.listeners.push(onBytes);
@@ -718,7 +746,7 @@ GODOT_CONFIG.canvasResizePolicy = 0;
 			phase = 'boot';
 			pct.textContent = '100%';
 			loader.classList.add('busy');
-			what.textContent = 'Запускаем игру';
+			what.textContent = mxT('WEB_STARTING', 'Starting the game'); mb.textContent = '';
 			return;
 		}
 		setTimeout(watchDownload, 120);
@@ -732,7 +760,6 @@ GODOT_CONFIG.canvasResizePolicy = 0;
 		clearInterval(tipTimer);
 		loader.classList.remove('busy');
 		fill.style.transform = 'scaleX(1)';
-		what.textContent = 'Поехали!';
 		setTimeout(function () {
 			loader.classList.add('gone');
 			canvas.focus({ preventScroll: true });
@@ -753,13 +780,13 @@ GODOT_CONFIG.canvasResizePolicy = 0;
 	document.getElementById('reload').addEventListener('click', function () { location.reload(); });
 
 	if (typeof Engine === 'undefined') {
-		fail(new Error('Не загрузился index.js'));
+		fail(new Error('index.js'));
 		return;
 	}
 	const missing = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
 	if (missing.length !== 0) {
 		document.getElementById('notice-text').textContent =
-			'Этот браузер не умеет запускать игру (нужен WebGL 2). Открой её в свежем Chrome, Safari, Firefox или Edge.';
+			mxT('WEB_NO_WEBGL', 'This browser cannot run the game: it needs WebGL 2.');
 		fail(new Error(missing.join(', ')));
 		return;
 	}
@@ -787,7 +814,7 @@ GODOT_CONFIG.canvasResizePolicy = 0;
 	}).then(function () {
 		bootLog('engine_started');
 		phase = 'menu';
-		what.textContent = 'Готовим меню';
+		what.textContent = mxT('WEB_MENU', 'Preparing the menu'); mb.textContent = '';
 		// Если игра почему-то не позвала mxReady, всё равно убираем экран
 		hideTimer = setTimeout(finish, 12000);
 	}, fail);

@@ -33,7 +33,7 @@ func _ready() -> void:
 		GameManager._select(GameManager.style_id, 1)
 		get_tree().root.add_child.call_deferred(preload("res://scripts/core/QaShots.gd").new())
 		GameManager._cover(false)
-		Loading.set_progress(0.62, "Включаем свет")
+		Loading.set_progress(0.62, Loc.t("LOAD_LIGHTS"))
 		return
 	if "--qa-journey" in args:   # QA: сквозной путь игрока по экранам (scripts/tools/QaJourney.gd)
 		get_tree().root.add_child.call_deferred(load("res://scripts/tools/QaJourney.gd").new())

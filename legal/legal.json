@@ -1,0 +1,23 @@
+{
+  "_comment": "Юридические документы. Тексты: legal/<язык>/<id>.md. Пустые поля в fields показываются в текстах как «не заполнено». status: draft — черновик (согласие не запрашивается и не записывается), final — действует. final включится, только если заполнены все поля и effective_date. При существенном изменении условий увеличьте первую цифру version документа (1.0 → 2.0): игра снова спросит согласие. Подробнее: LEGAL.md",
+  "status": "draft",
+  "effective_date": "",
+  "fields": {
+    "OWNER_NAME": "",
+    "OWNER_ADDRESS": "",
+    "CONTACT_EMAIL": "",
+    "CONTACT_PHONE": "",
+    "GOVERNING_LAW": ""
+  },
+  "website": "",
+  "source_language": "en",
+  "reviewed_languages": [],
+  "documents": [
+    {"id": "privacy", "version": "1.0", "role": "notice"},
+    {"id": "terms", "version": "1.0", "role": "accept"},
+    {"id": "eula", "version": "1.0", "role": "accept"},
+    {"id": "deletion", "version": "1.0", "role": "info"},
+    {"id": "credits", "version": "1.0", "role": "info"}
+  ],
+  "optional_consents": []
+}

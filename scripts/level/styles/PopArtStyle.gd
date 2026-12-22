@@ -9,8 +9,6 @@ const OUTLINE := Color(0.06, 0.04, 0.1)
 
 func _init() -> void:
 	id = "popart"
-	title = "Поп-арт + Аниме"
-	subtitle = "Комикс, точки, линии скорости"
 	font_path = "res://assets/fonts/Pangolin-Regular.ttf"
 	font_variable = false
 	font_size_scale = 1.1
@@ -172,7 +170,7 @@ func draw_finish(ci, size: Vector2, t: float) -> void:
 	UIKit.fill_poly(ci, pts, Color("ffe14d"))
 	pts.append(pts[0])
 	ci.draw_polyline(pts, OUTLINE, 4.0, true)
-	text_center(ci, "ФИНИШ!", c, 34, Color("ff2e4d"), 400, 6, OUTLINE)
+	text_center(ci, Loc.t("SIGN_FINISH"), c, 34, Color("ff2e4d"), 400, 6, OUTLINE)
 
 
 func draw_finish_fx(ci, size: Vector2, t: float) -> void:

@@ -9,10 +9,7 @@ signal ended(kind: String)
 signal message(text: String, color: Color)
 
 const DURATIONS := {"magnet": 5.0, "speed": 4.0, "slowmo": 4.0, "double": 10.0, "phase": 6.0}
-const NAMES := {
-	"health": "+1 HP", "shield": "ЩИТ", "magnet": "МАГНИТ", "speed": "УСКОРЕНИЕ",
-	"slowmo": "ЗАМЕДЛЕНИЕ", "double": "x2 МОНЕТЫ", "phase": "ФАЗОВЫЙ СДВИГ", "pulse": "ЭНЕРГОИМПУЛЬС",
-}
+const KINDS: Array[String] = ["health", "shield", "magnet", "speed", "slowmo", "double", "phase", "pulse"]
 const PULSE_RADIUS := 560.0
 
 var player: MagnetBall
@@ -40,9 +37,9 @@ func activate(kind: String) -> void:
 				AudioManager.play("health", -2.0)
 				if player.view:
 					player.view.on_heal()
-				message.emit("+1 HP", col)
+				message.emit(Loc.t("PU_health"), col)
 			else:
-				message.emit("HP ПОЛНОЕ", col)
+				message.emit(Loc.t("PU_FULL"), col)
 			activated.emit(kind, 0.0)
 			return
 		"shield":
@@ -52,12 +49,12 @@ func activate(kind: String) -> void:
 				player.view.set_shield(true)
 			if st:
 				st.zoom_punch(5.0)
-			message.emit(NAMES[kind], col)
+			message.emit(Loc.t("PU_" + kind), col)
 			activated.emit(kind, 0.0)
 			return
 		"pulse":
 			_pulse(col)
-			message.emit(NAMES[kind], col)
+			message.emit(Loc.t("PU_" + kind), col)
 			activated.emit(kind, 0.0)
 			return
 	if not DURATIONS.has(kind):
@@ -67,7 +64,7 @@ func activate(kind: String) -> void:
 	active[kind] = DURATIONS[kind]
 	if fresh:
 		_start(kind)
-	message.emit(NAMES[kind], col)
+	message.emit(Loc.t("PU_" + kind), col)
 	activated.emit(kind, DURATIONS[kind])
 
 
@@ -149,7 +146,7 @@ func _pulse(col: Color) -> void:
 	if cam and cam.has_method("shake"):
 		cam.shake(0.5)
 	if n > 0:
-		message.emit("ОТБРОШЕНО: %d" % n, col)
+		message.emit(Loc.t("POP_PUSHED", {"n": n}), col)
 
 
 func stop_all() -> void:

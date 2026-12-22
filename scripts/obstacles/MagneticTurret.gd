@@ -21,7 +21,7 @@ var _head: Node3D
 
 
 func _init() -> void:
-	reason = "Магнитная турель"
+	reason = "turret"
 	hint_kind = "turret"
 
 

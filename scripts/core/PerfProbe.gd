@@ -168,11 +168,11 @@ func overlay_text() -> String:
 	var q := ""
 	if Stage3D.current:
 		var st := Stage3D.current
-		q = "  %s %d/%d" % [quality_name(st.quality), st.auto_level + 1, Stage3D.LEVELS.size()]
+		q = "  %s %d/%d" % [st.quality, st.auto_level + 1, Stage3D.LEVELS.size()]
 	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
-	return "%d FPS  кадр %.1f мс, худший %.0f\n%sвызовов %d%s" % [
+	return "%d FPS  %.1f ms, max %.0f\n%sdraw %d%s" % [
 		roundi(1000.0 / maxf(avg, 0.01)), avg, worst / 1000.0,
-		("GPU %.1f мс  " % gpu) if gpu > 0.0 else "",
+		("GPU %.1f ms  " % gpu) if gpu > 0.0 else "",
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), q]
 
 

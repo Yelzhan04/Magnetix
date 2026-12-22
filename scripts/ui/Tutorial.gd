@@ -84,32 +84,32 @@ func _go(step: String) -> void:
 			_slow(0.35)      # экран загрузки ещё гаснет: шар уже едет, но медленно
 		"intro":
 			_slow(0.35)
-			_ov.say("Шар тянется к стене своего цвета", "а от стены другого цвета отталкивается")
+			_ov.say(Loc.t("TUT_1"), Loc.t("TUT_1S"))
 			_ov.arrows = true
 		"tap":
 			_slow(0.12)
-			_ov.say("Тапни в любом месте экрана", "шар сменит полярность и полетит к другой стене")
+			_ov.say(Loc.t("TUT_2"), Loc.t("TUT_2S"))
 			_ov.tap_hint = true
 		"nice":
 			_slow(1.0)
 			_ov.tap_hint = false
 			var red := player.pole == Magnetism.Pole.RED
-			_ov.say("Отлично!", "теперь шар тянет к %s стене" % ("красной" if red else "синей"))
+			_ov.say(Loc.t("TUT_GREAT"), Loc.t("TUT_3S_RED" if red else "TUT_3S_BLUE"))
 		"run":
 			_ov.arrows = false
 			_ov.say("", "")
 		"danger":
 			_slow(0.28)
-			_ov.say("Впереди опасность!", "тапни, чтобы уйти к другой стене")
+			_ov.say(Loc.t("TUT_4"), Loc.t("TUT_4S"))
 			_ov.tap_hint = true
 		"saved":
 			_slow(1.0)
 			_ov.tap_hint = false
-			_ov.say("Вот так!", "пролетел рядом и не задел: за это дают очки")
+			_ov.say(Loc.t("TUT_5"), Loc.t("TUT_5S"))
 		"coin":
-			_ov.say("Монеты копятся", "за них в магазине открываются скины")
+			_ov.say(Loc.t("TUT_6"), Loc.t("TUT_6S"))
 		"outro":
-			_ov.say("Обучение пройдено!", "дальше сам: удачи")
+			_ov.say(Loc.t("TUT_7"), Loc.t("TUT_7S"))
 		"arrows":
 			_ov.arrows = true
 			_ov.compact = true
@@ -291,13 +291,13 @@ class _Overlay extends Control:
 			var w: Vector2 = stage.screen_pos(pts[0], 0.0)
 			var c := st.pole_color(p.pole)
 			_chevrons(ci, b, w, c, a, 1.0)
-			_label(ci, f, "ТЯНЕТ", w + (b - w).normalized() * 70.0 + Vector2(0, -46), lbl_fs, c, a)
+			_label(ci, f, Loc.t("TUT_PULLS"), w + (b - w).normalized() * 70.0 + Vector2(0, -46), lbl_fs, c, a)
 		# Отталкивает: шевроны бегут от стены другого цвета к шару и дальше
 		if pts[1] != null:
 			var w2: Vector2 = stage.screen_pos(pts[1], 0.0)
 			var c2 := st.pole_color(Magnetism.opposite(p.pole))
 			_chevrons(ci, w2, b, c2, a * 0.85, 1.0)
-			_label(ci, f, "ОТТАЛКИВАЕТ", w2 + (b - w2).normalized() * 110.0 + Vector2(0, 52), lbl_fs - 2, c2, a * 0.9)
+			_label(ci, f, Loc.t("TUT_PUSHES"), w2 + (b - w2).normalized() * 110.0 + Vector2(0, 52), lbl_fs - 2, c2, a * 0.9)
 
 	func _chevrons(ci, from: Vector2, to: Vector2, c: Color, a: float, _dir: float) -> void:
 		var v := to - from
@@ -374,6 +374,6 @@ class _Overlay extends Control:
 		ci.draw_circle(c, 30.0 - 6.0 * press, Color(1, 1, 1, a * 0.9), true, -1.0, true)
 		ci.draw_circle(c, 20.0 - 4.0 * press, Color(st.ui_accent, a), true, -1.0, true)
 		var f := st.font(900)
-		var s := "ТАП"
+		var s := Loc.t("TUT_TAP")
 		var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
 		ci.draw_string(f, c + Vector2(-w * 0.5, 96), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(1, 1, 1, a))

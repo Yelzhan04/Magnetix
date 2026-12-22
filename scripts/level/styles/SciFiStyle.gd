@@ -7,10 +7,9 @@ extends TrackStyle
 
 func _init() -> void:
 	id = "scifi"
-	title = "Sci-Fi Фэнтези"
-	subtitle = "Кристаллы, руны и космос"
 	font_path = "res://assets/fonts/RussoOne-Regular.ttf"
 	font_variable = false
+	kk_font_path = "res://assets/fonts/Exo2.ttf"
 	color_blue = Color("3dd5ff")
 	color_red = Color("ff4fb8")
 	color_neutral = Color("6c5a9c")
@@ -163,7 +162,7 @@ func draw_finish(ci, size: Vector2, t: float) -> void:
 		var s := 10.0 + 4.0 * sin(t * 4.0 + i)
 		UIKit.fill_poly(ci, PackedVector2Array([Vector2(x, -s), Vector2(x + s, 0), Vector2(x, s), Vector2(x - s, 0)]), Color(c, 0.85))
 	ci.draw_rect(Rect2(-size * 0.5, size), c, false, 2.0)
-	text_center(ci, "ПОРТАЛ", Vector2(0, -size.y * 0.5 - 34), 36, c.lightened(0.3), 400)
+	text_center(ci, Loc.t("SIGN_PORTAL"), Vector2(0, -size.y * 0.5 - 34), 36, c.lightened(0.3), 400)
 
 
 func draw_finish_fx(ci, size: Vector2, t: float) -> void:

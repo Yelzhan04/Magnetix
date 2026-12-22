@@ -45,7 +45,7 @@ func _ready() -> void:
 		arch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_arches.append(arch)
 		_mats.append(m)
-	var sign := th.sign("ИНВЕРСИЯ ПОЛЯ", 90, c.lightened(0.4), root, Vector3(0, -0.3, Theme3D.FLOOR_Z + 0.02), Color(0, 0, 0, 0.6))
+	var sign := th.sign(Loc.t("SIGN_FIELD_INVERSION"), 90, c.lightened(0.4), root, Vector3(0, -0.3, Theme3D.FLOOR_Z + 0.02), Color(0, 0, 0, 0.6))
 	sign.rotation.z = 0.0
 	var floor_glow := th.mi(th.quad_mesh(Vector2(6.4, length * Theme3D.U)), th.new_glow(c, 1, 0.25), Vector3(0, length * Theme3D.U * 0.5, Theme3D.FLOOR_Z + 0.01), root)
 	floor_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

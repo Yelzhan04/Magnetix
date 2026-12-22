@@ -1,7 +1,6 @@
 {
  "version": 2,
  "level_id": "brick_08",
- "title": "Крановщик",
  "style": "brick",
  "player": {
   "start": [

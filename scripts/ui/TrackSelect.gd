@@ -56,6 +56,7 @@ class TrackCard extends Button:
 		_bottom_fade(ci, st.sky_bottom, 26.0)
 		# Превью слева
 		var pv := Rect2(16, 10, 230, size.y - 20)
+		pv.position.x = Loc.mx(size.x, pv.position.x, pv.size.x)
 		st.draw_preview(ci, pv, _t)
 		# Текст
 		var x := 272.0
@@ -74,31 +75,25 @@ class TrackCard extends Button:
 		if locked:
 			_draw_locked(ci, st, r, x, tf)
 			return
-		if outline > 0:
-			ci.draw_string_outline(tf, Vector2(x, 78), st.title, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 20, tfs, outline, oc)
-		ci.draw_string(tf, Vector2(x, 78), st.title, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 20, tfs, title_col)
+		Loc.card(ci, size.x, tf, Vector2(x, 78), st.title, size.x - x - 66, tfs, title_col, outline, oc)
 		# Прогресс мира: 5 делений (пройденные уровни) и звёзды — вместо длинного описания
 		# 2.0: деления делят одну и ту же ширину полосы — влезает и 5, и 12 уровней
 		var bar_w := 5.0 * 48.0 - 6.0
 		var gap := 6.0 if total <= 8 else 4.0
 		var seg_w := (bar_w - gap * (total - 1)) / maxf(1.0, total)
 		for i in total:
-			var rr := Rect2(x + i * (seg_w + gap), 102, seg_w, 12)
+			var rr := Rect2(Loc.mx(size.x, x + i * (seg_w + gap), seg_w), 102, seg_w, 12)
 			st.box(ci, rr, Color(st.ui_accent, 0.95) if i < done else Color(0, 0, 0, 0.35), minf(6.0, seg_w * 0.5))
-		ci.draw_string(st.font(800), Vector2(x + bar_w + 14, 116), "%d/%d" % [done, total],
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(info_col, 0.9))
+		Loc.card(ci, size.x, st.font(800), Vector2(x + bar_w + 14, 116), "%d/%d" % [done, total], 90, 22, Color(info_col, 0.9))
 		if stars.y > 0:
-			UIKit.draw_icon(ci, "star", Rect2(x, 126, 30, 30), Color("ffd34d"))
-			if st.id == "popart":
-				ci.draw_string_outline(st.font(800), Vector2(x + 36, 150), "%d/%d" % [stars.x, stars.y],
-						HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 4, Color(1, 1, 1, 0.7))
-			ci.draw_string(st.font(800), Vector2(x + 36, 150), "%d/%d" % [stars.x, stars.y],
-					HORIZONTAL_ALIGNMENT_LEFT, -1, 22, info_col)
+			UIKit.draw_icon(ci, "star", Rect2(Loc.mx(size.x, x, 30), 126, 30, 30), Color("ffd34d"))
+			Loc.card(ci, size.x, st.font(800), Vector2(x + 36, 150), "%d/%d" % [stars.x, stars.y], 90, 22, info_col,
+					4 if st.id == "popart" else 0, Color(1, 1, 1, 0.7))
 		if last_played and not locked:
-			st.box(ci, Rect2(x + 130, 128, 150, 28), Color(st.ui_accent, 0.9), 14)
-			ci.draw_string(Magnetism.font(700), Vector2(x + 144, 149), "ПОСЛЕДНИЙ", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(0.05, 0.05, 0.1))
+			st.box(ci, Rect2(Loc.mx(size.x, x + 130, 150), 128, 150, 28), Color(st.ui_accent, 0.9), 14)
+			Loc.card(ci, size.x, Magnetism.font(700), Vector2(x + 144, 149), Loc.t("MENU_LAST"), 122, 17, Color(0.05, 0.05, 0.1))
 		# Номер мира
-		ci.draw_string(st.font(900), Vector2(size.x - 52, 50), "%d" % (index + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(info_col, 0.45))
+		Loc.card(ci, size.x, st.font(900), Vector2(size.x - 52, 50), "%d" % (index + 1), 40, 34, Color(info_col, 0.45))
 		_frame(ci)
 
 	## Закрытый мир: тёмная вуаль, большой замок, название и условие открытия в две строки.
@@ -108,22 +103,16 @@ class TrackCard extends Button:
 		veil.set_corner_radius_all(26)
 		veil.anti_aliasing = true
 		ci.draw_style_box(veil, r)
-		var lc := Vector2(size.x - 80, size.y * 0.5)
+		var lc := Vector2(Loc.mx(size.x, size.x - 80), size.y * 0.5)
 		ci.draw_circle(lc, 40, Color(1, 1, 1, 0.12), true, -1.0, true)
 		UIKit.draw_icon(ci, "lock", Rect2(lc - Vector2(28, 28), Vector2(56, 56)), Color(1, 1, 1, 0.9))
 		var w := size.x - x - 140
-		var fs := int(34 * st.font_size_scale)
-		while fs > 22 and tf.get_string_size(st.title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w:
-			fs -= 2
-		ci.draw_string(tf, Vector2(x, 72), st.title, HORIZONTAL_ALIGNMENT_LEFT, w, fs, Color(1, 1, 1, 0.6))
+		Loc.card(ci, size.x, tf, Vector2(x, 72), st.title, w, int(34 * st.font_size_scale), Color(1, 1, 1, 0.6))
 		var lines := lock_hint.split("\n")
 		var hf := Magnetism.font(600)
 		for i in lines.size():
-			var hs := 21
-			while hs > 15 and hf.get_string_size(lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, hs).x > w + 30:
-				hs -= 1
-			ci.draw_string(hf, Vector2(x, 114 + i * 28), lines[i], HORIZONTAL_ALIGNMENT_LEFT, w + 30, hs, Color(1, 1, 1, 0.82))
-		ci.draw_string(st.font(900), Vector2(size.x - 52, 50), "%d" % (index + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(1, 1, 1, 0.3))
+			Loc.card(ci, size.x, hf, Vector2(x, 114 + i * 28), lines[i], w + 30, 21, Color(1, 1, 1, 0.82))
+		Loc.card(ci, size.x, st.font(900), Vector2(size.x - 52, 50), "%d" % (index + 1), 40, 34, Color(1, 1, 1, 0.3))
 		_frame(ci)
 
 	## Нижнее затемнение карточки по форме скруглённого прямоугольника (без торчащих углов).
@@ -194,33 +183,33 @@ class DailyCard extends Button:
 		ci.draw_style_box(bg, r)
 		# Мир дня — полоска его неба слева
 		if st and not locked:
-			st.box(ci, Rect2(0, 0, 150, size.y), st.sky_top.lerp(st.sky_bottom, 0.4), 26)
-			var c := Vector2(75, size.y * 0.5)
+			st.box(ci, Rect2(Loc.mx(size.x, 0, 150), 0, 150, size.y), st.sky_top.lerp(st.sky_bottom, 0.4), 26)
+			var c := Vector2(Loc.mx(size.x, 75), size.y * 0.5)
 			var pulse := 1.0 + 0.06 * sin(_t * 3.0)
 			ci.draw_circle(c, 46 * pulse, Color(gold, 0.18), true, -1.0, true)
 			UIKit.draw_icon(ci, "check" if done else "flag", Rect2(c - Vector2(30, 30), Vector2(60, 60)),
 					Color("29ffd1") if done else gold, 1.0, 0.3)
 		var x := 172.0 if not locked else 32.0
 		var f := Magnetism.font(900)
-		ci.draw_string(f, Vector2(x, 48), "ЗАДАНИЕ ДНЯ", HORIZONTAL_ALIGNMENT_LEFT, -1, 32, gold if not locked else Color(1, 1, 1, 0.6))
+		Loc.card(ci, size.x, f, Vector2(x, 48), Loc.t("DAILY_TITLE"), size.x - x - 116, 32, gold if not locked else Color(1, 1, 1, 0.6))
 		if locked:
-			UIKit.draw_icon(ci, "lock", Rect2(size.x - 92, size.y * 0.5 - 28, 56, 56), Color(1, 1, 1, 0.8))
-			ci.draw_string(Magnetism.font(600), Vector2(x, 92), "Откроется после первого уровня", HORIZONTAL_ALIGNMENT_LEFT,
-					size.x - x - 110, 22, Color(1, 1, 1, 0.75))
+			UIKit.draw_icon(ci, "lock", Rect2(Loc.mx(size.x, size.x - 92, 56), size.y * 0.5 - 28, 56, 56), Color(1, 1, 1, 0.8))
+			Loc.card(ci, size.x, Magnetism.font(600), Vector2(x, 92), Loc.t("DAILY_LOCKED"), size.x - x - 110, 22, Color(1, 1, 1, 0.75))
 		else:
 			var world: String = st.title if st else ""
-			ci.draw_string(Magnetism.font(700), Vector2(x, 84), world + " · " + RunModes.goal_text(info),
-					HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 24, 22, Color(1, 1, 1, 0.9))
-			var line := "Выполнено! Завтра новое задание" if done else "Награда +%d" % RunModes.daily_reward(info)
-			ci.draw_string(Magnetism.font(800), Vector2(x, 122), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 24,
-					Color("29ffd1") if done else gold)
+			Loc.card(ci, size.x, Magnetism.font(700), Vector2(x, 84), world + " · " + RunModes.goal_text(info),
+					size.x - x - 24, 22, Color(1, 1, 1, 0.9))
+			var line := Loc.t("DAILY_DONE") if done else Loc.t("DAILY_REWARD", {"n": RunModes.daily_reward(info)})
+			var lf := Magnetism.font(800)
+			var lfs := Loc.fit(lf, line, 24, size.x - x - 60)
+			Loc.card(ci, size.x, lf, Vector2(x, 122), line, size.x - x - 60, lfs, Color("29ffd1") if done else gold)
 			if not done:
-				var lw := Magnetism.font(800).get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
-				UIKit.draw_icon(ci, "coin", Rect2(x + lw + 8, 100, 28, 28), Color("ffc535"))
+				var lw := Loc.text_width(lf, line, lfs)
+				UIKit.draw_icon(ci, "coin", Rect2(Loc.mx(size.x, x + lw + 8, 28), 100, 28, 28), Color("ffc535"))
 			var streak := int(info.get("streak", 0))
 			if streak > 0:
-				UIKit.draw_icon(ci, "fire", Rect2(size.x - 104, 20, 30, 30), Color("ff8a3d"))
-				ci.draw_string(Magnetism.font(900), Vector2(size.x - 70, 45), str(streak), HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color("ff8a3d"))
+				UIKit.draw_icon(ci, "fire", Rect2(Loc.mx(size.x, size.x - 104, 30), 20, 30, 30), Color("ff8a3d"))
+				Loc.card(ci, size.x, Magnetism.font(900), Vector2(size.x - 70, 45), str(streak), 60, 26, Color("ff8a3d"))
 		var fr := StyleBoxFlat.new()
 		fr.draw_center = false
 		fr.set_corner_radius_all(26)
@@ -302,7 +291,7 @@ func _ready() -> void:
 		_title.add_child(lr)
 
 	var sub := Label.new()
-	sub.text = "Выбери трассу"
+	sub.text = Loc.t("MENU_PICK_WORLD")
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.add_theme_font_override("font", Magnetism.font(600))
 	sub.add_theme_font_size_override("font_size", 30)
@@ -339,7 +328,7 @@ func _ready() -> void:
 		card.total = GameManager.level_count(sid)
 		card.locked = not GameManager.is_world_unlocked(sid)
 		if card.locked and i > 0:
-			card.lock_hint = "Пройди %d уровня\nмира «%s»" % [GameManager.WORLD_UNLOCK_LEVELS, styles[i - 1].title]
+			card.lock_hint = Loc.t("WORLD_LOCK_HINT", {"n": GameManager.WORLD_UNLOCK_LEVELS, "world": styles[i - 1].title})
 		card.pressed.connect(_on_card_pressed.bind(sid, card))
 		list.add_child(card)
 		_cards.append(card)
@@ -355,6 +344,9 @@ func _ready() -> void:
 	_fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_fade.modulate.a = 0.0
 	add_child(_fade)
+	SettingsPanel.follow_language(self)
+	if WelcomePanel.needed():
+		add_child(WelcomePanel.new())
 
 
 func _process(delta: float) -> void:

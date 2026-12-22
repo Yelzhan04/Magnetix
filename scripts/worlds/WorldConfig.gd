@@ -7,22 +7,20 @@ extends RefCounted
 ##   combo_tiers  — пороги комбо [[счёт, множитель], ...] по убыванию;
 ##   comic_words  — комикс-слова (BOOM!, WOW!...) и панель CRASH! при уроне;
 ##   hud_plate    — затемнение под верхним HUD (контраст на светлых трассах), 0..1;
-##   hints        — подсказка при первой встрече с механикой: {"тип": "текст"}.
+##   hints        — механики, которые мир объясняет при первой встрече (тексты — HINT_<вид>).
 
 const DIR := "res://data/worlds/"
 const DEFAULT_TIERS := [[25, 5], [12, 3], [5, 2]]
 
 var id := "classic"
-var name := ""
 var theme_name := ""
-var tagline := ""
 var accent := Color.WHITE
 var mechanics: Array[String] = []
 var world_event := ""
 var combo_tiers: Array = DEFAULT_TIERS
 var comic_words := false
 var hud_plate := 0.35
-var hints: Dictionary = {}
+var hints: Array[String] = []
 
 static var _cache := {}
 
@@ -46,9 +44,7 @@ static func load_world(world_id: String) -> WorldConfig:
 
 
 func _read(d: Dictionary) -> void:
-	name = str(d.get("name", id))
 	theme_name = str(d.get("theme", ""))
-	tagline = str(d.get("tagline", ""))
 	accent = Color(str(d.get("accent", "ffffff")))
 	for m in d.get("mechanics", []):
 		mechanics.append(str(m))
@@ -62,9 +58,8 @@ func _read(d: Dictionary) -> void:
 		combo_tiers = out
 	comic_words = bool(d.get("comic_words", false))
 	hud_plate = clampf(float(d.get("hud_plate", 0.35)), 0.0, 1.0)
-	var h: Variant = d.get("hints", {})
-	if typeof(h) == TYPE_DICTIONARY:
-		hints = h
+	for h in d.get("hints", []):
+		hints.append(str(h))
 
 
 ## Мир по стилю трассы (у каждого из 5 стилей свой мир).

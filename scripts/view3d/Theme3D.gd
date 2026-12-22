@@ -602,11 +602,8 @@ func letters_mesh(text: String, size_px: int, spots: Array[Vector3], rot_z: floa
 	return st.commit()
 
 
-static var _lfont: Font
 static func _letter_font() -> Font:
-	if _lfont == null:
-		_lfont = load("res://assets/fonts/RussoOne-Regular.ttf")
-	return _lfont
+	return Loc.sign_font()
 
 
 func mat_letters(c: Color) -> StandardMaterial3D:
@@ -628,6 +625,7 @@ func sign(text: String, size_px: int, col: Color, parent: Node3D, pos: Vector3, 
 	return m
 
 
+const SIGN_MAX_W := 5.4   # между стенами трассы (6.4) с запасом
 static var _sign_cache := {}
 func sign_mesh(text: String, size_px: int, col: Color, outline: Color) -> ArrayMesh:
 	var key := "%s|%d|%s|%s" % [text, size_px, col.to_html(), outline.to_html()]
@@ -636,7 +634,7 @@ func sign_mesh(text: String, size_px: int, col: Color, outline: Color) -> ArrayM
 	var tm := TextMesh.new()
 	tm.text = text
 	tm.font = _letter_font()
-	tm.font_size = size_px
+	tm.font_size = Loc.fit(tm.font, text, size_px, SIGN_MAX_W / 0.004, 24)   # длинный перевод не шире трассы
 	tm.pixel_size = 0.004
 	tm.depth = 0.0
 	var arr := tm.get_mesh_arrays()
@@ -691,7 +689,7 @@ func label(text: String, size_px: int, col: Color, parent: Node3D, pos: Vector3,
 	var l := Label3D.new()
 	l.text = text
 	l.font = style.font(900)
-	l.font_size = size_px
+	l.font_size = Loc.fit(l.font, text, size_px, SIGN_MAX_W / 0.004, 24)
 	l.pixel_size = 0.004
 	l.modulate = col
 	l.outline_size = 10 if outline.a > 0.0 else 0
@@ -935,7 +933,7 @@ func make_finish(size2: Vector2) -> Node3D:
 	for sx in [-1.0, 1.0]:
 		mi(box_mesh(Vector3(0.16, 0.16, 2.2)), arch_mat, Vector3(sx * (W * 0.5 - 0.1), 0, FLOOR_Z + 1.1), root)
 	mi(box_mesh(Vector3(W, 0.16, 0.16)), arch_mat, Vector3(0, 0, FLOOR_Z + 2.2), root)
-	var t := label("ФИНИШ", 120, c_gold.lightened(0.3), root, Vector3(0, 0, FLOOR_Z + 2.55), Color(0, 0, 0, 0.6))
+	var t := label(Loc.t("SIGN_FINISH"), 120, c_gold.lightened(0.3), root, Vector3(0, 0, FLOOR_Z + 2.55), Color(0, 0, 0, 0.6))
 	t.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	var glow := mi(quad_mesh(Vector2(W, 1.8)), new_glow(c_gold, 1, 0.35), Vector3(0, 0, FLOOR_Z + 1.0), root)
 	glow.rotation.x = PI * 0.5

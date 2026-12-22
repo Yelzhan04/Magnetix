@@ -33,7 +33,7 @@ var view: Node3D
 
 
 func _init() -> void:
-	reason = "Шипы"
+	reason = "spikes"
 
 
 func _exit_tree() -> void:

@@ -11,8 +11,6 @@ const BLACK := Color(0.04, 0.04, 0.05)
 
 func _init() -> void:
 	id = "artdeco"
-	title = "Ар-деко"
-	subtitle = "Золото, чёрный лак, лучи"
 	# Figma-макет «Magnetix»: заголовки и текст — Exo 2 (Poiret One только в логотипе)
 	font_path = "res://assets/fonts/Exo2.ttf"
 	font_variable = true
@@ -184,7 +182,7 @@ func draw_finish(ci, size: Vector2, t: float) -> void:
 		var a := PI + PI * (i + 0.5) / 9.0
 		ci.draw_line(c + Vector2(cos(a), sin(a)) * 30.0, c + Vector2(cos(a), sin(a)) * 110.0, Color(GOLD, 0.5), 2.0, true)
 	ci.draw_arc(c, 30.0, PI, TAU, 24, GOLD, 2.0, true)
-	text_center(ci, "ФИНИШ", Vector2(0, origin.y - 140), 42, GOLD, 800)
+	text_center(ci, Loc.t("SIGN_FINISH"), Vector2(0, origin.y - 140), 42, GOLD, 800)
 
 
 func draw_finish_fx(ci, size: Vector2, t: float) -> void:

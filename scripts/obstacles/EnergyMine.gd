@@ -20,7 +20,7 @@ var _body: Node3D
 
 
 func _init() -> void:
-	reason = "Энергомина"
+	reason = "mine"
 	hint_kind = "mine"
 
 

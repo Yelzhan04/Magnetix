@@ -15,9 +15,10 @@ signal first_seen(kind: String, text: String, color: Color, node: Node2D)
 ## Очки за механики (ComboManager.POINTS дополняются этим).
 const POINTS := {"smash": 40, "chain": 30, "gate_pass": 50, "bounce": 15, "portal": 25, "wall_break": 60}
 ## Комикс-слова поп-арта.
-const TIER_WORDS := {2: "COMBO!", 3: "WOW!", 5: "AMAZING!", 7: "BOOM!", 10: "PERFECT COMBO!"}
-const MECHANIC_WORDS := {"smash": "POW!", "chain": "BOOM!", "gate_pass": "PERFECT!", "bounce": "BOING!",
-	"wall_break": "CRASH!", "portal": "ZAP!"}
+## (тексты — WORD_<слово> в locale/content.csv)
+const TIER_WORDS := {2: "combo", 3: "wow", 5: "amazing", 7: "boom", 10: "perfect_combo"}
+const MECHANIC_WORDS := {"smash": "smash", "chain": "boom", "gate_pass": "gate_pass", "bounce": "bounce",
+	"wall_break": "crash", "portal": "portal"}
 
 static var current: WorldManager
 
@@ -44,8 +45,8 @@ static func notice(kind: String, node: Node2D = null) -> void:
 	if w == null or w.config == null or w._hinted.has(kind):
 		return
 	w._hinted[kind] = true
-	var text := str(w.config.hints.get(kind, ""))
-	if text != "":
+	if kind in w.config.hints:
+		var text := Loc.t("HINT_" + kind)
 		w.hint.emit(text, w.config.accent)
 		w.first_seen.emit(kind, text, w.config.accent, node)
 
@@ -61,8 +62,8 @@ func comic_words() -> bool:
 
 
 func word_for_tier(mult: int) -> String:
-	return str(TIER_WORDS.get(mult, ""))
+	return Loc.t("WORD_" + TIER_WORDS[mult]) if TIER_WORDS.has(mult) else ""
 
 
 func word_for(kind: String) -> String:
-	return str(MECHANIC_WORDS.get(kind, ""))
+	return Loc.t("WORD_" + MECHANIC_WORDS[kind]) if MECHANIC_WORDS.has(kind) else ""

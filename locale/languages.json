@@ -1,0 +1,18 @@
+{
+  "_comment": "Языки игры. code — столбец в locale/*.csv; name — название на самом языке; rtl — письмо справа налево; font — дополнительный шрифт (пусто — хватает шрифта мира); match — какие системные языки сюда относятся (по умолчанию первые буквы кода). Как добавить язык: tools/i18n/README.md",
+  "fallback": "en",
+  "languages": [
+    {"code": "en", "name": "English"},
+    {"code": "ru", "name": "Русский"},
+    {"code": "es", "name": "Español"},
+    {"code": "kk", "name": "Қазақша"},
+    {"code": "de", "name": "Deutsch"},
+    {"code": "fr", "name": "Français"},
+    {"code": "pt", "name": "Português (Brasil)"},
+    {"code": "tr", "name": "Türkçe"},
+    {"code": "ja", "name": "日本語", "font": "res://assets/fonts/NotoSansJP.ttf"},
+    {"code": "ko", "name": "한국어", "font": "res://assets/fonts/NotoSansKR.ttf"},
+    {"code": "zh_CN", "name": "简体中文", "font": "res://assets/fonts/NotoSansSC.ttf"},
+    {"code": "ar", "name": "العربية", "rtl": true, "font": "res://assets/fonts/Cairo.ttf"}
+  ]
+}
