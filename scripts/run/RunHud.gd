@@ -13,7 +13,18 @@ const SLOTS := {"shield": Color("5ad7ff"), "magnet": Color("ffc535"), "speed": C
 
 var root := Control.new()
 var _play := Control.new()
-var _dist: Label
+var _dist: RunHudFx.Odometer
+var _fly := RunHudFx.CoinFly.new()
+var _banner := RunHudFx.Banner.new()
+var _wipe := RunHudFx.Wipe.new()
+var _defeat := RunHudFx.Defeat.new()
+var _gold := ColorRect.new()
+var _bar_v := RunHudFx.SpeedBar.new()
+var _coin_icon: UIKit.Icon
+var _coin_pop := 0.0
+var _caps: Array[Label] = []
+var _intro := 9.0
+var _record_k := 0.0
 var _record: Label
 var _bar: ProgressBar
 var _coins: Label
@@ -28,6 +39,7 @@ var _tip_label: Label
 var _signs: Array[PanelContainer] = []
 var _vignette: ColorRect
 var _vig_k := 0.0
+var _streak := 0.0
 var _overlay: Control
 var _shown := {}
 var _count: Label
@@ -80,6 +92,15 @@ func _ready() -> void:
 	_play.visible = false
 	root.add_child(_play)
 	_build()
+	root.add_child(_defeat)
+	_gold.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_gold.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_gold.color = Color(1.0, 0.82, 0.3)
+	_gold.modulate.a = 0.0
+	_gold.visible = false
+	root.add_child(_gold)
+	_wipe.z_index = 5
+	root.add_child(_wipe)
 
 
 func _build() -> void:
@@ -89,8 +110,15 @@ func _build() -> void:
 	_play.add_child(pause)
 	pause.position = Vector2(20, y)
 
-	_dist = _label("0", 66, Vector2(0.5, 0), Vector2(-190, y - 12), Vector2(380, 78))
-	_dist.add_theme_font_override("font", preload("res://assets/fonts/RussoOne-Regular.ttf"))
+	_dist = RunHudFx.Odometer.new(66)
+	_dist.unit(Loc.t("HUD_METERS"))
+	_play.add_child(_dist)
+	_dist.anchor_left = 0.5
+	_dist.anchor_right = 0.5
+	_dist.offset_left = -190
+	_dist.offset_right = 190
+	_dist.offset_top = y - 14
+	_dist.offset_bottom = y + 68
 	_bar = ProgressBar.new()
 	_bar.show_percentage = false
 	for part in ["background", "fill"]:
@@ -111,6 +139,7 @@ func _build() -> void:
 	_record.add_theme_color_override("font_color", Color("ffe195"))
 
 	var icon := UIKit.Icon.new("coin", Color("ffc535"), 40)
+	_coin_icon = icon
 	_play.add_child(icon)
 	icon.anchor_left = 1.0
 	icon.anchor_right = 1.0
@@ -121,6 +150,23 @@ func _build() -> void:
 	_coins = _label("0", 36, Vector2(1, 0), Vector2(-200, y), Vector2(132, 46), HORIZONTAL_ALIGNMENT_RIGHT)
 	_coins.add_theme_color_override("font_color", Color("ffd34d"))
 	_speed = _label("", 22, Vector2(1, 0), Vector2(-200, y + 48), Vector2(180, 30), HORIZONTAL_ALIGNMENT_RIGHT)
+	_play.add_child(_bar_v)
+	_bar_v.anchor_left = 1.0
+	_bar_v.anchor_right = 1.0
+	_bar_v.offset_left = -152
+	_bar_v.offset_right = -20
+	_bar_v.offset_top = y + 80
+	_bar_v.offset_bottom = y + 98
+	# подписи к цифрам появляются на старте и уступают место рекорду
+	_caps = [_label(Loc.t("RUN_CAP_DISTANCE"), 24, Vector2(0.5, 0), Vector2(-190, y + 66), Vector2(380, 32)),
+			_label(Loc.t("RUN_CAP_SPEED"), 20, Vector2(1, 0), Vector2(-240, y + 100), Vector2(220, 28), HORIZONTAL_ALIGNMENT_RIGHT)]
+	for c in _caps:
+		c.add_theme_color_override("font_color", Color("7fe6ff"))
+		c.modulate.a = 0.0
+		UIKit.fit_text(c)
+	_play.add_child(_banner)
+	_play.add_child(_fly)
+	_fly.landed.connect(func() -> void: _coin_pop = 1.0)
 	_charge = Gauge.new("orb", Color("29ffd1"), 76)
 	_play.add_child(_charge)
 	_charge.position = Vector2(20, y + 92)
@@ -219,6 +265,74 @@ func show_play(on: bool) -> void:
 			p.modulate.a = 0.0
 		_toast.modulate.a = 0.0
 		_toast_sub.modulate.a = 0.0
+		_banner.close()
+		_fly.clear()
+		_defeat.visible = false
+		_intro = 0.0
+		_record_k = 0.0
+		_dist.punch = 0.0
+
+
+## Имя события или мира крупной плашкой.
+func banner(text: String, sub: String, col: Color, hold: float = 1.7) -> void:
+	_toast.modulate.a = 0.0
+	_toast_sub.modulate.a = 0.0
+	if _toast_tw and _toast_tw.is_valid():
+		_toast_tw.kill()
+	_banner.open(text, sub, col, hold)
+
+
+## Монета полетела к счётчику из точки экрана.
+func fly_coin(from: Vector2) -> void:
+	_fly.throw(from, _coin_icon.global_position + _coin_icon.size * 0.5)
+
+
+## Шторка из двух полюсов открывает новый забег.
+func wipe() -> void:
+	_wipe.open()
+
+
+func defeat(world: int, at: Vector2) -> void:
+	_banner.close()
+	_defeat.open(world, at)
+
+
+## Новый рекорд: золотая вспышка, счётчик вздрагивает и остаётся золотым.
+func record() -> void:
+	_record_k = 1.0
+	_dist.punch = 1.0
+
+
+func punch() -> void:
+	_dist.punch = 1.0
+
+
+## Анимации, которым всё равно, замедлено ли время: real — настоящие секунды.
+func animate(real: float) -> void:
+	_wipe.step(real)
+	_defeat.step(real)
+	_banner.step(real)
+	_fly.step(real)
+	_coin_pop = move_toward(_coin_pop, 0.0, real * 5.0)
+	var pop := 1.0 + 0.3 * sin(_coin_pop * PI)
+	_coin_icon.pivot_offset = _coin_icon.size * 0.5
+	_coin_icon.scale = Vector2(pop * (1.0 if _coin_pop <= 0.0 else maxf(0.2, absf(cos(_coin_pop * PI)))), pop)
+	_coins.pivot_offset = Vector2(_coins.size.x, _coins.size.y * 0.5)
+	_coins.scale = Vector2.ONE * (1.0 + 0.12 * sin(_coin_pop * PI))
+	_record_k = move_toward(_record_k, 0.0, real * 1.1)
+	_gold.visible = _record_k > 0.0
+	_gold.modulate.a = 0.55 * _record_k * _record_k
+	if _intro < 3.6:   # цифры съезжают сверху, подписи печатаются по букве
+		_intro += real
+		var drop := 1.0 - pow(1.0 - clampf(_intro / 0.45, 0.0, 1.0), 3.0)
+		var y := maxf(18.0, UIKit.inset() + 6.0)
+		_dist.offset_top = y - 14 - 120.0 * (1.0 - drop)
+		_dist.offset_bottom = _dist.offset_top + 82
+		for c in _caps:
+			c.visible_ratio = clampf((_intro - 0.3) / 0.6, 0.0, 1.0)
+			c.modulate.a = smoothstep(0.25, 0.5, _intro) * (1.0 - smoothstep(2.9, 3.5, _intro))
+		_record.modulate.a = 1.0 - _caps[0].modulate.a
+		_bar.modulate.a = _record.modulate.a
 
 
 ## Надпись меняется, только когда изменилось число: пересборка текста каждый кадр не нужна.
@@ -230,7 +344,9 @@ func _put(l: Label, key: String, value: int, text: Callable) -> void:
 
 func refresh(sim: RunSim, best: int, delta: float) -> void:
 	var m := int(sim.distance())
-	_put(_dist, "m", m, func() -> String: return Loc.t("HUD_METERS", {"n": m}))
+	_dist.col = Color("ffd34d") if best > 0 and m > best else Color.WHITE
+	_dist.put(sim.distance(), delta)
+	_bar_v.put(clampf((sim.speed - 6.0) / 32.0, 0.03, 1.0), sim.smashing(), delta)
 	_put(_coins, "c", sim.coins, func() -> String: return str(sim.coins))
 	var kmh := int(sim.speed * 3.6)
 	_put(_speed, "v", kmh, func() -> String: return Loc.t("RUN_KMH", {"n": kmh}))
@@ -240,12 +356,19 @@ func refresh(sim: RunSim, best: int, delta: float) -> void:
 	_bar.visible = best > 0
 	_bar.value = clampf(float(m) / maxf(1.0, best), 0.0, 1.0)
 	_charge.k = 1.0 if sim.fx["over"] > 0.0 else float(sim.charge) / RunSim.CHARGE_MAX
-	var y := maxf(18.0, UIKit.inset() + 6.0) + 92.0
+	var y := maxf(18.0, UIKit.inset() + 6.0) + 112.0
 	for kind in _slots:
 		var g: Gauge = _slots[kind]
 		var left: float = (1.0 if sim.shield else 0.0) if kind == "shield" else float(sim.fx[kind]) / float(RunSim.DURATION[kind])
+		if left > 0.0 and not g.visible:   # новый бонус выскакивает на своё место
+			g.set_meta("pop", 0.0)
 		g.visible = left > 0.0
 		if left > 0.0:
+			var pp := minf(1.0, float(g.get_meta("pop", 1.0)) + delta * 3.0)
+			g.set_meta("pop", pp)
+			g.pivot_offset = g.size * 0.5
+			g.scale = Vector2.ONE * (1.0 if pp >= 1.0 else 1.0 + 0.7 * sin(pp * PI * 1.5) * (1.0 - pp) - (1.0 - pp) * (1.0 - pp))
+			g.modulate.a = 1.0 if left > 0.25 or kind == "shield" else 0.55 + 0.45 * sin(sim.time * 14.0)
 			g.k = left
 			g.offset_left = -96
 			g.offset_right = -20
@@ -258,18 +381,25 @@ func refresh(sim: RunSim, best: int, delta: float) -> void:
 	if sim.alive and sim.stumble > 0.0:
 		want = 0.55 + 0.25 * sin(sim.time * 12.0)
 	elif sim.fx["over"] > 0.0:
-		want = 0.55
+		want = 0.34
 		col = SLOTS["over"]
 	elif sim.fx["speed"] > 0.0:
-		want = 0.5
+		want = 0.32
 		col = SLOTS["speed"]
 	elif sim.fx["phase"] > 0.0:
-		want = 0.4
+		want = 0.3
 		col = SLOTS["phase"]
 	_vig_k = lerpf(_vig_k, want, 1.0 - exp(-delta * 8.0))
-	_vignette.visible = _vig_k > 0.02
+	var fast := clampf((sim.speed - 19.0) / 17.0, 0.0, 1.0) if sim.alive else 0.0
+	if sim.smashing():
+		fast = 1.0
+	_streak = lerpf(_streak, fast, 1.0 - exp(-delta * 4.0))
+	_vignette.visible = _vig_k > 0.02 or _streak > 0.03
 	if _vignette.visible:
 		var vm := _vignette.material as ShaderMaterial
+		vm.set_shader_parameter("speed", _streak)
+		vm.set_shader_parameter("clock", sim.time)
+		vm.set_shader_parameter("streak_c", SLOTS["speed"].lightened(0.3) if sim.fx["speed"] > 0.0 else Color(0.8, 0.93, 1.0))
 		vm.set_shader_parameter("strength", _vig_k)
 		if want > 0.0:
 			vm.set_shader_parameter("color", col)
@@ -350,7 +480,55 @@ func _open(dim: float) -> VBoxContainer:
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_overlay.add_child(bg)
-	return UIKit.center_panel(_overlay, 600)
+	bg.modulate.a = 0.0
+	_real(bg).tween_property(bg, "modulate:a", 1.0, 0.22)
+	var poles := _Poles.new()
+	_overlay.add_child(poles)
+	var v := UIKit.center_panel(_overlay, 600)
+	var pc := v.get_parent() as Control
+	pc.scale = Vector2(0.86, 0.86)
+	pc.resized.connect(func() -> void: pc.pivot_offset = pc.size * 0.5)
+	_real(pc).tween_property(pc, "scale", Vector2.ONE, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	return v
+
+
+## Анимация в настоящем времени: окна открываются и на паузе, и при замедлении.
+static func _real(n: Node) -> Tween:
+	return n.create_tween().set_ignore_time_scale(true).set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+
+
+## За окном паузы и итогов дышат два полюса и бегут силовые линии.
+class _Poles extends Control:
+	var _t := 0.0
+
+	func _init() -> void:
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _process(delta: float) -> void:
+		_t += delta / maxf(Engine.time_scale, 0.05)
+		queue_redraw()
+
+	func _draw() -> void:
+		var k := 1.0 - pow(1.0 - minf(1.0, _t / 0.45), 3.0)
+		var cy := size.y * 0.5
+		for i in 7:
+			var h := (i - 3) * size.y * 0.13
+			var q := PackedVector2Array()
+			for j in 25:
+				var u := j / 24.0
+				q.append(Vector2(size.x * u, cy + h * sin(u * PI) * (1.0 + 0.05 * sin(_t * 1.6 + i)) + h * 0.22))
+			draw_polyline(q, Color(0.45, 0.75, 1.0, 0.13 * k), 3.0)
+			var run := fposmod(_t * 0.22 + i * 0.37, 1.0)
+			var y := cy + h * sin(run * PI) * (1.0 + 0.05 * sin(_t * 1.6 + i)) + h * 0.22
+			draw_circle(Vector2(size.x * run, y), 6.0, Color(Color("3aa8ff").lerp(Color("ff4256"), run), 0.75 * k))
+		for s in 2:
+			var c := Color("1487ff") if s == 0 else Color("f0283c")
+			var x := lerpf(-70.0, 10.0, k) if s == 0 else size.x - lerpf(-70.0, 10.0, k)
+			var g := 0.5 + 0.5 * sin(_t * 2.4 + s * PI)
+			for j in 4:
+				draw_circle(Vector2(x, cy), 120.0 + j * 34.0 + 12.0 * g, Color(c, 0.10 - j * 0.02))
+			draw_circle(Vector2(x, cy), 96.0, c)
 
 
 func close() -> void:
@@ -407,7 +585,11 @@ func show_over(res: Dictionary) -> void:
 	var m := _title(v, Loc.t("HUD_METERS", {"n": int(res["meters"])}), UIKit.st().ui_title, 92)
 	m.pivot_offset = Vector2(270, 56)
 	m.scale = Vector2(0.6, 0.6)
-	m.create_tween().tween_property(m, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_real(m).tween_property(m, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var full := int(res["meters"])   # метры набегают от нуля до результата
+	_real(m).tween_method(func(q: float) -> void: m.text = Loc.t("HUD_METERS", {"n": int(q)}), 0.0, float(full), 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if rec:
+		_record_k = 1.0
 	_title(v, Loc.t("ENDLESS_BEST", {"n": int(SaveManager.infinite()["best_m"])}), Color("ffe195"), 28)
 	var c := HBoxContainer.new()
 	c.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -440,5 +622,8 @@ func show_over(res: Dictionary) -> void:
 
 ## Язык сменили на паузе: подписи собираются заново.
 func relabel() -> void:
+	_dist.unit(Loc.t("HUD_METERS"))
+	_caps[0].text = Loc.t("RUN_CAP_DISTANCE")
+	_caps[1].text = Loc.t("RUN_CAP_SPEED")
 	UIKit.refont(root)
 	_shown.clear()

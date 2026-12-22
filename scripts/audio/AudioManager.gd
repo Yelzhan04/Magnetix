@@ -33,7 +33,9 @@ const SFX_NAMES := [
 	"switch_n_artdeco", "switch_s_artdeco", "switch_n_brick", "switch_s_brick",
 	# INFINITE RUN (assets/audio/gen_run_sfx.py)
 	"run_lane", "run_turn", "run_jump", "run_stage", "run_world", "run_gate", "run_over",
-	"run_record", "run_crash", "run_fall", "run_bump", "run_wind",
+	"run_record", "run_crash", "run_fall", "run_bump", "run_wind", "run_check", "run_stamp",
+	"run_break_neon", "run_break_space", "run_break_toon", "run_break_deco", "run_break_plastic",
+	"run_event_neon", "run_event_space", "run_event_toon", "run_event_deco", "run_event_plastic",
 ]
 ## Эти звуки идут в шину UI (своя громкость «Интерфейс»).
 const UI_SOUNDS := ["ui_tap", "ui_open", "pause", "resume", "star"]

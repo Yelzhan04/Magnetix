@@ -20,6 +20,13 @@ uniform vec4 flash_glow : source_color = vec4(0.0);
 uniform float flash_range = 3.0;
 uniform vec4 tint : source_color = vec4(0.0);
 uniform float speed_k = 0.0;
+uniform float energy = 0.0;                          // 0..1 — идёт редкое событие
+uniform int event_kind = 0;                          // какого мира событие
+uniform vec4 event_c : source_color = vec4(1.0);
+uniform float pulse_s = -100.0;                      // где сейчас волна света от отметки 500 м
+uniform vec4 pulse_c : source_color = vec4(1.0);
+uniform vec4 sheen : source_color = vec4(0.4, 0.6, 1.0, 1.0);
+uniform float gloss = 1.0;                           // 0 на низком качестве: без отражений
 
 varying vec3 wp;
 varying vec2 road;        // x от оси без просвета, путь s
@@ -218,7 +225,43 @@ void fragment() {
 		col = base * 0.45;
 		em = pole * 0.05 + line * 0.03;
 	}
-	em += (mix(line, accent, 0.5) + vec3(0.25)) * seam * 1.4;
+	em += (mix(line, accent, 0.5) + vec3(0.25)) * seam * 0.95;
+
+	if (part == 0) {
+		float lane_k = ax / max(0.5, half_w);
+		if (gloss > 0.5 && mode != 2) {
+			// отражения: огни кварталов тянутся по полотну к камере, у горизонта оно светлее
+			float graze = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 4.0);
+			float streak = smoothstep(0.52, 0.95, vn(vec2(p.x * 1.9 + 17.0 * arm, s * 0.055)));
+			vec3 near_c = mix(sheen.rgb, pole, 0.35);
+			em += near_c * streak * (0.05 + 0.24 * lane_k) * (1.0 + energy);
+			em += sheen.rgb * graze * 0.20;
+			// пятна света от фонарей по краям
+			float lamp = exp(-pow((fract(s / 12.0) - 0.5) * 4.2, 2.0)) * lane_k * lane_k;
+			em += sheen.rgb * lamp * 0.10;
+		}
+		if (energy > 0.01) {
+			float e = energy;
+			if (event_kind == 0) {          // неоновый поток: стрелы света вперёд
+				float arrow = fract((s - ax * 0.7) / 7.0 - TIME * 2.6);
+				em += event_c.rgb * smoothstep(0.86, 0.96, arrow) * smoothstep(1.0, 0.97, arrow) * 0.42 * e;
+			} else if (event_kind == 1) {   // квантовый сдвиг: кольца от шара
+				float ring = pow(0.5 + 0.5 * cos(length(vec2(p.x, s - ball_s)) * 1.4 - TIME * 7.0), 10.0);
+				em += event_c.rgb * ring * 0.40 * e * detail;
+			} else if (event_kind == 2) {   // комикс: вспышки лучей из-под шара
+				float ray = step(0.5, fract(atan(p.x, s - ball_s + 6.0) * 5.0 + TIME * 0.25));
+				col = mix(col, event_c.rgb, ray * 0.20 * e);
+			} else if (event_kind == 3) {   // золотая спираль: витые полосы
+				float band = fract((s + p.x * 1.8) / 5.0 - TIME * 0.7);
+				em += event_c.rgb * smoothstep(0.09, 0.0, abs(band - 0.5)) * 0.22 * e;
+			} else {                        // перегрузка цеха: раскалённые швы
+				float hot = pow(vn(vec2(p.x * 1.1, s * 0.5 - TIME * 0.8)), 3.0);
+				em += event_c.rgb * hot * (0.55 + 0.25 * sin(TIME * 9.0)) * e;
+			}
+		}
+	}
+	float wave = s - pulse_s;
+	em += pulse_c.rgb * (exp(-wave * wave * 0.35) * 0.8 + exp(-abs(wave) * 0.16) * step(wave, 0.0) * 0.25);
 
 	em += ball_glow.rgb * ball_glow.a * exp(-bd2 * 3.0 / (ball_range * ball_range));
 	col *= 1.0 - blob * exp(-bd2 * 3.4);

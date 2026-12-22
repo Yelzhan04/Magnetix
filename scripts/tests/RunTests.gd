@@ -18,6 +18,7 @@ func all() -> void:
 	await host._run("INFINITE RUN: автопилот проходит трассу без бонусов", _bot)
 	await host._run("INFINITE RUN: удары, щит, ворота, дыры, развилка", _rules)
 	await host._run("INFINITE RUN: бонусы и монеты", _bonuses)
+	await host._run("INFINITE RUN: редкие события, спираль и хрупкие предметы", _events)
 	await host._run("INFINITE RUN: рекорды отдельно от остальных режимов", _save)
 	await host._run("INFINITE RUN: сцена, рестарт, узлы переиспользуются", _scene)
 
@@ -228,6 +229,71 @@ func _rules(e: Array[String]) -> void:
 	_ok(e, off_road < -0.3, "шар вышел за край дороги на %.2f" % off_road)
 
 
+## События идут 10–20 секунд и не чаще раза в минуту; виток спирали не задевает сам себя;
+## хрупкий предмет не ранит и не мешает ехать дальше.
+func _events(e: Array[String]) -> void:
+	var kinds := {}
+	var spirals := 0
+	for sd in 5:
+		var p := RunPath.new()
+		var d := RunDirector.new(p, 300 + sd, sd)
+		d.keep_log = true
+		var s := 0.0
+		var last_b := 0.0
+		var seen := {}
+		var loops := {}
+		while s < 9000.0:
+			s += 6.0
+			d.advance(s)
+			for f in d.forks:
+				if int(f["chosen"]) < 0 and s > float(f["split"]):
+					f["chosen"] = sd % 2
+			for ev in d.events:
+				var a: float = ev["a"]
+				if not is_finite(float(ev["b"])) or seen.has(a):
+					continue
+				seen[a] = true
+				kinds[ev["kind"]] = true
+				var secs := (float(ev["b"]) - a) / RunDirector.speed(a)
+				_ok(e, secs > 9.0 and secs < 20.5, "событие %d длится %.1f с" % [ev["kind"], secs])
+				_ok(e, last_b == 0.0 or (a - last_b) / RunDirector.speed(a) > 60.0, "события слишком часто: %d и %d м" % [last_b, a])
+				last_b = ev["b"]
+			for b in d.bare_sides:
+				if loops.has(b["a"]) or p.length() < float(b["b"]) + 60.0 or p.tail() > float(b["a"]) - 40.0:
+					continue
+				loops[b["a"]] = true
+				spirals += 1
+				var gap := _clearance(p, float(b["a"]) - 40.0, float(b["b"]) + 40.0)
+				_ok(e, gap > 6.0, "виток спирали на %d м проходит в %.1f м от самого себя" % [b["a"], gap])
+		while not d.events.is_empty() and float(d.events[0]["b"]) < s:
+			d.events.pop_front()
+	_ok(e, kinds.size() == 5, "встретились не все события: %s" % [kinds.keys()])
+	_ok(e, spirals > 2, "спиралей мало: %d" % spirals)
+	var sim := _field()
+	var got := []
+	sim.event.connect(func(kind: String, _i: Dictionary) -> void: got.append(kind))
+	sim.director.items.append({"kind": "crate", "s": sim.s + 12.0, "x": sim.x, "z": 0.0, "on": {}})
+	var was := sim.score
+	var v := sim.speed
+	_go(sim, 1.5)
+	_ok(e, sim.alive and "crate" in got and sim.score > was and sim.speed >= v and sim.stumble == 0.0, "хрупкий предмет помешал забегу: %s" % [got])
+
+
+## Наименьший просвет по высоте между витками: точки рядом в плане, но далеко по пути.
+func _clearance(p: RunPath, a: float, b: float) -> float:
+	var out := INF
+	var at := PackedVector3Array()
+	var s := a
+	while s < b:
+		at.append(p.frame(s).origin)
+		s += 2.0
+	for i in at.size():
+		for j in range(i + 15, at.size()):
+			if Vector2(at[i].x - at[j].x, at[i].y - at[j].y).length() < 7.5:
+				out = minf(out, absf(at[i].z - at[j].z))
+	return out
+
+
 func _bonuses(e: Array[String]) -> void:
 	var sim := _field()
 	for i in 3:
@@ -321,6 +387,9 @@ static func _ride(g: RunGame, to: float, e: Array[String]) -> void:
 			g.sim.step(1.0 / 60.0)
 		g.stage.update(1.0 / 30.0)
 		n += 1
+		var hit := in_camera(g)
+		if hit != "" and e.size() < 5:
+			e.append("камера прошла сквозь %s" % hit)
 		if n % 10 != 0:
 			continue
 		for bad in inspect(g):
@@ -337,7 +406,7 @@ static func inspect(g: RunGame) -> Array[String]:
 	var sim := g.sim
 	var shown := {}
 	for q in st._live:
-		if q["type"] in ["item", "arch", "portal", "giant"]:
+		if q["type"] in ["item", "arch", "portal", "giant", "crate"]:
 			continue
 		var o: Dictionary = q["o"]
 		shown[int(float(o["s"]) * 100.0) * 64 + int(float(o["x"]) * 4.0 + 24.0)] = q["node"]
@@ -348,8 +417,15 @@ static func inspect(g: RunGame) -> Array[String]:
 		var node: Node3D = shown.get(int(float(o["s"]) * 100.0) * 64 + int(float(o["x"]) * 4.0 + 24.0))
 		if node == null or not node.is_visible_in_tree():
 			out.append("невидимое препятствие %s в %.1f м" % [o["kind"], ds])
-		elif node.position.distance_to(sim.path.place(float(o["s"]), sim.ob_x(o)).origin) > 0.3 and o["kind"] != "rail":
-			out.append("%s нарисовано не там, где удар: %s, а должно быть %s, до него %.1f м, %s" % [o["kind"], node.position, sim.path.place(float(o["s"]), sim.ob_x(o)).origin, ds, o])
+			continue
+		var drawn := node.position
+		if node.has_node("Swing"):   # маятник: рама стоит, бьёт груз на конце плеча
+			var arm := node.get_node("Swing") as Node3D
+			drawn = arm.global_transform * Vector3(0, 0, -RunProps.SWING_L) - node.global_basis.z.normalized() * (RunProps.SWING_Z - RunProps.SWING_L)
+		if drawn.distance_to(sim.path.place(float(o["s"]), sim.ob_x(o)).origin) > 0.3 and o["kind"] != "rail":
+			out.append("%s нарисовано не там, где удар: %s, а должно быть %s, до него %.1f м, %s" % [o["kind"], drawn, sim.path.place(float(o["s"]), sim.ob_x(o)).origin, ds, o])
+	if st.debris.multimesh.instance_count != RunDebris.MAX or st.life.get_child_count() != RunStage.KINDS.size() + 1:
+		out.append("обломки или транспорт создают новые узлы")
 	var covered := 0
 	for r in st._road:
 		if r.visible:
@@ -357,6 +433,9 @@ static func inspect(g: RunGame) -> Array[String]:
 	if covered < int(RunStage.FRONT / RunStage.CHUNK):
 		out.append("дорога видна только на %d кусков" % covered)
 	var cam := st.camera
+	var wall := in_camera(g)
+	if wall != "":
+		out.append("камера внутри препятствия: %s" % wall)
 	var ball := cam.global_transform.affine_inverse() * st.holder.global_position
 	if not cam.global_position.is_finite() or ball.z > -3.0 or ball.z < -14.0 or absf(ball.x) > 4.5:
 		out.append("камера потеряла шар: %s" % ball)
@@ -405,3 +484,24 @@ static func soak(root: Node, meters: float, seed_v: int, bare: bool) -> void:
 			spent[int(spent.size() * 0.99)] / 1000.0, spent[-1] / 1000.0])
 	print("SOAK: seed=%d ИТОГ %s %d м, ошибок картинки %d" % [seed_v, "жив" if g.sim.alive else "погиб (%s)" % g.sim.death, int(g.sim.distance()), bad])
 	GameManager.quit(0 if g.sim.alive and bad == 0 else 1)
+
+
+## Высокие предметы, которые камера проходит насквозь: всё, что выше трёх метров, но ниже пяти.
+static func in_camera(g: RunGame) -> String:
+	var st := g.stage
+	var road := g.sim.path
+	for q in st._live:
+		if not q["type"] in ["gate", "press", "mover", "block", "wide", "laser", "riser", "spinner"]:
+			continue
+		var node: Node3D = q["node"]
+		for c in node.find_children("*", "MeshInstance3D", true, false):
+			var m := c as MeshInstance3D
+			if not m.is_visible_in_tree() or m.mesh == null:
+				continue
+			var p := m.global_transform.affine_inverse() * st.camera.global_position
+			if m.mesh.get_aabb().grow(0.12).has_point(p) and m.mesh is ArrayMesh:
+				for box in [m.mesh.get_aabb()]:
+					# рамка пустая внутри: опасна только её верхняя балка
+					if p.z > box.end.z - 0.5 or not q["type"] in ["gate", "press", "mover"]:
+						return "%s на %d м" % [q["type"], int(road.length())]
+	return ""

@@ -72,3 +72,31 @@ sec = 2.0; over = .4                          # ветер скорости: п�
 x = band(noise(sec+over), 220, 1500); k = int(SR*over); m = int(SR*sec)
 fade = np.sqrt(np.linspace(0, 1, k)); y = x[:m].copy(); y[:k] = y[:k]*fade + x[m:m+k]*np.sqrt(1-fade**2)
 save('run_wind', y, .7, 22050, True)
+
+# --- Хрупкие предметы: у каждого мира свой материал --------------------------------------------
+def pings(freqs, d, curve=6.0, spread=.02):
+    return mix(*[(rng.uniform(0, spread), chirp(f, f*.997, d)*env(int(SR*d), .001, curve*rng.uniform(.8, 1.4))) for f in freqs])
+d = .42                                       # неон: энергетический барьер гаснет с треском
+save('run_break_neon', mix((0, chirp(2400, 180, .3, 'saw')*env(int(SR*.3), .001, 5)*.5), (0, band(noise(d), 1800, 7000)*env(int(SR*d), .001, 9)*1.6),
+     (.03, chirp(900, 90, .3)*env(int(SR*.3), .002, 5))), .6)
+save('run_break_space', mix((0, pings([1760, 2637, 3520, 4699, 5274], .6)*.4), (0, band(noise(.2), 3000, 9000)*env(int(SR*.2), .001, 10)*1.2),
+     (.07, pings([2093, 3136, 4186], .5)*.3)), .55)                       # кристаллы
+save('run_break_toon', mix((0, chirp(520, 130, .16, 'tri')*env(int(SR*.16), .001, 4)*1.2), (0, band(noise(.14), 500, 3200)*env(int(SR*.14), .001, 7)*1.6),
+     (.09, chirp(700, 1300, .12)*env(int(SR*.12), .004, 4)*.6)), .6)       # картонный «бум»
+save('run_break_deco', mix((0, band(noise(.3), 2400, 9500)*env(int(SR*.3), .001, 9)*1.7), *[(rng.uniform(.01, .2), pings([rng.uniform(2500, 6500)], .28, 7)*.35) for _ in range(9)]), .55)   # витраж
+save('run_break_plastic', mix((0, pings([233, 391, 587, 913, 1420], .55, 5)*.5), (0, band(noise(.12), 700, 5000)*env(int(SR*.12), .001, 7)*1.3)), .62)   # лист металла
+
+# --- Редкие события: короткий вступительный знак каждого -------------------------------------------
+d = 1.3; n = int(SR*d); u = np.linspace(0, 1, n)
+save('run_event_neon', mix((0, band(noise(d), 300, 600+7000*u**2)*bell(n, .8)), *[(.1*i, chord([57+m], .5, curve=4, shape='saw')*.35) for i, m in enumerate([0, 7, 12, 19, 24, 31])],
+     (.62, chord([69, 76, 81], .66, curve=3.5)*.7)), .68)
+save('run_event_space', mix((0, np.sin(2*np.pi*(220*(1+.6*u)+30*np.sin(2*np.pi*5*u*d))*t_(d))*bell(n, .6)*.7), (0, chirp(1400, 90, d)*bell(n, .3)*.35),
+     (.5, chord([74, 81, 88], .8, .12, 2.5, 'sine')*.4)), .66)
+save('run_event_toon', mix((0, chirp(90, 40, .45)*env(int(SR*.45), .001, 4)*1.8), (0, lp(noise(.6), 1500)*env(int(SR*.6), .001, 5)*3.0),
+     *[(.28+.1*i, chord([67+m], .22, curve=5, shape='tri')*.55) for i, m in enumerate([0, 4, 7, 12])]), .72)
+save('run_event_deco', mix(*[(.085*i, chord([62+m, 74+m], .6, curve=4)*.4) for i, m in enumerate([0, 4, 7, 9, 12, 16, 19])], (.6, pings([1174, 1760, 2349, 3520], .7, 4)*.25)), .64)
+k = chirp(110, 45, .4)*env(int(SR*.4), .001, 4)*1.8
+save('run_event_plastic', mix((0, k), (.02, band(noise(.4), 200, 2600)*env(int(SR*.4), .001, 5)*1.4), (.45, k*.9), (.47, pings([311, 466, 830], .6, 4)*.4),
+     (.1, np.sign(np.sin(2*np.pi*(440+110*np.sin(2*np.pi*2.2*t_(1.0)))*t_(1.0)))*bell(int(SR*1.0), .5)*.18)), .72)
+save('run_check', mix((0, chord([76], .2, curve=5)), (.09, chord([83, 88], .5, curve=4)*.8), (0, band(noise(.5), 1200, 6000)*bell(int(SR*.5), .3)*.3)), .5)   # отметка 500 м
+save('run_stamp', mix((0, chirp(150, 45, .25)*env(int(SR*.25), .001, 5)*1.6), (0, band(noise(.2), 300, 3000)*env(int(SR*.2), .001, 8)*1.2), (.02, pings([420, 690], .3, 7)*.3)), .55)  # удар пресса вдали

@@ -4,6 +4,7 @@ extends Node
 ## рестарт — без смены сцены. Правила считает RunSim, картинку показывает RunStage.
 ##
 ## QA: `-- --infinite [--seed=N] [--infinite-bot] [--goal=м] [--stay] [--perf]` — забег автопилота.
+## `--run-world=0..4` — с какого мира начать, `--event-at=м` — где начнётся первое редкое событие.
 
 enum Mode { MENU, PLAY, HOLD, OVER }
 
@@ -35,6 +36,10 @@ var _auto := false              # забег ведёт автопилот (QA)
 var _goal := INF
 var _keep: Array[Resource] = [] # музыка и звуки пяти миров: на смене мира ничего не грузится с диска
 var _ready_done := false
+var _first_world := -1          # QA: мир первого забега
+var _event_i := -1              # какое событие уже объявлено
+var _mark := 0                  # сколько отметок по 500 м пройдено
+var _stamp_t := 0.0
 
 
 func _ready() -> void:
@@ -45,6 +50,10 @@ func _ready() -> void:
 	for a in args:
 		if a.begins_with("--goal="):
 			_goal = float(a.trim_prefix("--goal="))
+		elif a.begins_with("--event-at="):
+			RunDirector.event_first = Vector2.ONE * float(a.trim_prefix("--event-at="))
+		elif a.begins_with("--run-world="):
+			_first_world = int(a.trim_prefix("--run-world="))
 	Loading.set_progress(0.15, Loc.t("LOAD_TRACK"))
 	add_child(stage)
 	add_child(hud)
@@ -143,7 +152,7 @@ func start() -> void:
 	var runs := int(SaveManager.infinite()["runs"])
 	_best = int(SaveManager.infinite()["best_m"])
 	_record_shown = false
-	_new_sim(_seed(), runs % RunStage.KINDS.size())   # каждый забег начинается в новом мире
+	_new_sim(_seed(), runs % RunStage.KINDS.size() if _first_world < 0 else _first_world)   # каждый забег начинается в новом мире
 	bot = RunBot.new(sim) if _auto else null
 	stage.reset(sim)
 	_result = {}
@@ -153,7 +162,10 @@ func start() -> void:
 	AudioManager.duck_music(false)
 	AudioManager.play("run_jump", -8.0)
 	hud.show_play(true)
+	hud.wipe()
 	stage.ball.appear()
+	_event_i = -1
+	_mark = 0
 	_tip = "swipe" if runs < 3 else ""
 	if _tip != "":
 		hud.tip(Loc.t("RUN_TIP_SWIPE"))
@@ -230,11 +242,14 @@ func _process(delta: float) -> void:
 		_sound(delta, 0.0)
 		return
 	hud.refresh(sim, _best, delta)
+	hud.animate(delta / maxf(Engine.time_scale, 0.05))
 	_sound(delta, 1.0)
+	_rare()
 	_tips()
 	if mode == Mode.PLAY and not _record_shown and _best > 0 and sim.distance() > _best:
 		_record_shown = true
-		hud.toast(Loc.t("HUD_NEW_RECORD"), "", Color("ffd34d"), 1.6)
+		hud.banner(Loc.t("HUD_NEW_RECORD"), Loc.t("HUD_METERS", {"n": _best}), Color("ffd34d"))
+		hud.record()
 		AudioManager.play("run_record", -3.0)
 		AudioManager.vibrate(30)
 		Vfx.confetti(stage.holder.global_position + stage.holder.global_basis.y * 9.0 + Vector3(0, 0, 1.5), 60)
@@ -242,6 +257,34 @@ func _process(delta: float) -> void:
 		_dying(delta)
 	elif sim.distance() >= _goal:
 		_qa_done()
+
+
+const EVENT_NAMES := ["NEON RUSH", "QUANTUM SHIFT", "COMIC EXPLOSION", "GOLDEN SPIRAL", "FACTORY OVERLOAD"]
+
+
+## Редкие события и отметки каждых 500 метров: плашка, звук, волна света.
+func _rare() -> void:
+	if not sim.alive:
+		return
+	var ev := sim.event_now()
+	if ev.is_empty():
+		_event_i = -1
+	elif _event_i < 0:
+		_event_i = int(ev["kind"])
+		hud.banner(EVENT_NAMES[_event_i], "", Color(RunStage.EVENT_LIGHT[_event_i]["c"]), 1.9)
+		AudioManager.play("run_event_" + RunStage.KINDS[_event_i], -2.0)
+		AudioManager.vibrate(30)
+		stage.pulse()
+		stage.zoom_punch(7.0)
+	elif _event_i == 4 and sim.time > _stamp_t:   # в цехе слышно, как бьют прессы
+		_stamp_t = sim.time + 0.66
+		AudioManager.play("run_stamp", -11.0, randf_range(0.9, 1.1))
+	var mark := int(sim.distance() / RunStage.PULSE_STEP)
+	if mark > _mark:
+		_mark = mark
+		hud.punch()
+		stage.pulse()
+		AudioManager.play("run_check", -7.0)
 
 
 func _dying(delta: float) -> void:
@@ -286,7 +329,7 @@ func _sound(delta: float, k: float) -> void:
 		AudioManager.play_music(st.music_path, 0.8 if first else 2.6)
 		if not first and k > 0.0:
 			AudioManager.play("run_world", -4.0)
-			hud.toast(st.title, "", st.ui_accent, 1.6)
+			hud.banner(st.title, "", st.ui_accent)
 	if k > 0.0 and sim.alive:
 		var a := sim.path.ang[sim.path._i(sim.s) % RunPath.N]
 		var b := sim.path.ang[sim.path._i(sim.s + 8.0) % RunPath.N]
@@ -323,11 +366,16 @@ func _on_event(kind: String, info: Dictionary) -> void:
 			_coin_run = _coin_run + 1 if sim.time - _coin_t < 0.7 else 0
 			_coin_t = sim.time
 			AudioManager.play("coin", -9.0, 1.0 + 0.035 * mini(_coin_run, 12), 0.0)
+			stage.orb.gain(th.c_gold, 0.7)
+			hud.fly_coin(_on_screen(at))
 			Vfx.burst(at, th.c_gold, 5, 3.0, 0.3, 0.09)
 		"orb":
 			AudioManager.play("orb", -5.0, 1.0 + 0.05 * sim.charge)
 			Vfx.burst(at, th.c_special, 14, 4.0, 0.4, 0.1)
 			Vfx.shock(at, th.c_special, 1.6, 0.35)
+			stage.orb.gain(th.c_special)
+		"crate":
+			_break(info["it"], th.kind)
 		"bonus":
 			_on_bonus(info["kind"], at)
 		"over":
@@ -352,11 +400,15 @@ func _on_event(kind: String, info: Dictionary) -> void:
 			AudioManager.play("run_jump", -4.0)
 			AudioManager.vibrate(20)
 			stage.zoom_punch(5.0)
+			stage.kick(Vector3(0, -2.6, -1.6))
 			Vfx.shock(at, Color("5dffb0"), 3.0, 0.5, 1.8)
 			Vfx.burst(at, Color("5dffb0"), 24, 7.0, 0.5, 0.1)
 		"land":
 			AudioManager.play("land", -4.0)
 			stage.shake = maxf(stage.shake, 0.35)
+			stage.kick(Vector3(0, 0, -5.0))
+			stage.orb.impact(Vector3(0, 0, -1), 0.6)
+			Vfx.shock(at - stage.holder.global_basis.z * 0.4, Color.WHITE, 2.6, 0.4)
 			Vfx.burst(at, Color.WHITE, 16, 4.0, 0.35, 0.08)
 		"stage":
 			var n := int(info["stage"]) + 1
@@ -367,10 +419,16 @@ func _on_event(kind: String, info: Dictionary) -> void:
 			AudioManager.play("explosion", -6.0, 1.15)
 			AudioManager.vibrate(12)
 			stage.shake = maxf(stage.shake, 0.4)
-			Vfx.shards(at + stage.holder.global_basis.y, Color(RunProps.HAZARD[th.kind][1]), 18, 9.0, 0.16)
+			stage.kick(Vector3(0, -2.0, 0.8))
+			_wreck(info["o"], 26)
 			Vfx.burst(at, Color(RunProps.HAZARD[th.kind][2]), 18, 8.0, 0.4, 0.12)
 		"shield_break":
 			stage.ball.shield_break()
+			stage.orb.impact(Vector3(0, 1, 0), 1.0)
+			stage.kick(Vector3(0, -4.0, 1.0))
+			if not (info["o"] as Dictionary).is_empty():
+				_wreck(info["o"], 20)
+			stage.debris.burst("neon", stage.holder.global_transform, Vector3(0.7, 0.5, 0.8), sim.speed * 0.7, [RunBall.SHIELD, Color.WHITE], 16, 5.0, 0.16)
 			AudioManager.play("shield_break", -2.0)
 			AudioManager.vibrate(40)
 			stage.shake = maxf(stage.shake, 0.6)
@@ -379,6 +437,8 @@ func _on_event(kind: String, info: Dictionary) -> void:
 			AudioManager.vibrate(45)
 			stage.shake = maxf(stage.shake, 0.7)
 			stage.ball.on_hit()
+			stage.orb.impact(Vector3(-float(info["dir"]), 0, 0), 1.0)
+			stage.kick(Vector3(float(info["dir"]) * 4.5, 0, 0))
 			hud.toast(Loc.t("RUN_TIP_BUMP"), "", Color("ff5a6e"), 1.0)
 		"ferry":
 			AudioManager.play("magnet", -8.0)
@@ -388,6 +448,29 @@ func _on_event(kind: String, info: Dictionary) -> void:
 			_on_death(info, at)
 
 
+## Краски осколков хрупких предметов — по мирам.
+const PANES := {"neon": ["7be9ff", "d8fbff", "2be07f"], "space": ["bff4ff", "cf9dff", "2be07f"], "toon": ["35c4ff", "fff066", "7dff9a"],
+	"deco": ["ffd98a", "8fe8c8", "ffb46a"], "plastic": ["aeb8c6", "8d97a8", "2be07f"]}
+
+
+## Разбить хрупкую панель: стекло, кристаллы, картон или металл — что стоит в этом мире.
+func _break(it: Dictionary, kind: String) -> void:
+	stage.shatter(float(it["s"]), sim.item_x(it), 0.1, Vector3(0.8, 0.15, 1.35), PANES[kind], 22, 5.5, 0.26)
+	stage.orb.impact(Vector3(0, 1, 0), 0.45)
+	stage.kick(Vector3(0, -1.2, 0))
+	AudioManager.play("run_break_" + kind, -5.0)
+	AudioManager.vibrate(10)
+	Vfx.burst(stage.holder.global_position, Color(PANES[kind][0]), 10, 5.0, 0.35, 0.09)
+
+
+## Препятствие разлетается на куски своих цветов.
+func _wreck(o: Dictionary, count: int) -> void:
+	if o.is_empty() or o["kind"] == "gate":
+		return
+	var c: Array = RunProps.HAZARD[RunStage.KINDS[int(o["world"])]]
+	stage.shatter(float(o["s"]), sim.ob_x(o), 0.2, Vector3(float(o.get("w", 0.8)), 0.4, 1.2), [c[0], c[1], c[2], c[1]], count, 7.5, 0.42)
+
+
 func _on_bonus(kind: String, at: Vector3) -> void:
 	var col: Color = RunHud.SLOTS.get(kind, Color("7af0ff"))
 	var text := Loc.t("RUN_GIFT", {"n": RunSim.GIFT}) if kind == "gift" else Loc.t("PU_" + kind)
@@ -395,12 +478,18 @@ func _on_bonus(kind: String, at: Vector3) -> void:
 	AudioManager.play({"gift": "crystal", "double": "powerup"}.get(kind, kind), -3.0)
 	AudioManager.vibrate(18)
 	stage.zoom_punch(3.0)
+	stage.orb.gain(col)
 	Vfx.shock(at, col, 2.4, 0.45)
 	Vfx.burst(at, col.lightened(0.2), 26, 6.0, 0.5, 0.11)
 
 
+func _on_screen(at: Vector3) -> Vector2:
+	return stage.camera.unproject_position(at)
+
+
 func _on_death(info: Dictionary, at: Vector3) -> void:
 	_commit()
+	hud.defeat(stage._world_at_ball(), _on_screen(at))
 	Engine.time_scale = 0.35
 	AudioManager.set_intensity(0.0)
 	AudioManager.duck_music(true, 7.0)
@@ -412,7 +501,32 @@ func _on_death(info: Dictionary, at: Vector3) -> void:
 		AudioManager.play("run_crash", 0.0)
 		stage.shake = 1.0
 		stage.ball.explode()
-		Vfx.burst(at, Color(1.0, 0.6, 0.2), 36, 9.0, 0.7, 0.16)
+		stage.kick(Vector3(0, -6.0, 2.0))
+		_defeat_fx(at, stage.theme)
+		if not (info["o"] as Dictionary).is_empty():
+			_wreck(info["o"], 18)
+
+
+## Как разлетается шар, зависит от мира: разряды, кристаллы, картон, монеты или искры.
+func _defeat_fx(at: Vector3, th: Theme3D) -> void:
+	var c: Array = PANES[th.kind]
+	stage.debris.burst(th.kind, stage.holder.global_transform, Vector3(0.5, 0.5, 0.6), 2.0, c, 30, 8.0, 0.34)
+	match th.kind:
+		"neon":
+			Vfx.burst(at, Color("7be9ff"), 40, 11.0, 0.5, 0.1)
+			Vfx.shock(at, Color("ff3d92"), 5.0, 0.7, 2.0)
+		"space":
+			Vfx.shock(at, Color("cf9dff"), 6.0, 0.6, 2.2, true)
+			Vfx.burst(at, Color("bff4ff"), 34, 5.0, 0.9, 0.12)
+		"toon":
+			Vfx.confetti(at, 40)
+			Vfx.shock(at, Color("fff066"), 4.0, 0.5, 2.0)
+		"deco":
+			Vfx.burst(at, Color("ffcf68"), 46, 7.0, 1.0, 0.1)
+			Vfx.shock(at, Color("ffc04a"), 5.0, 0.8, 1.6)
+		_:
+			Vfx.burst(at, Color(1.0, 0.6, 0.2), 46, 12.0, 0.7, 0.12)
+			Vfx.burst(at, Color("8d97a8"), 20, 3.0, 1.1, 0.3)
 
 
 ## Подсказки первых забегов: свайп, касание перед воротами, развилка.

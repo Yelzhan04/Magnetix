@@ -12,11 +12,26 @@ const FRONT := 104.0
 const BALL_SCALE := RunSim.R / BallView3D.R
 const COINS := 160
 const GIANT := 24.0
+const LOD := 52.0              # дальше стоят облегчённые кварталы
 const KINDS := RunProps.KINDS
+## Сколько узлов каждого вида стоит в запасе с самого начала: столько бывает видно сразу.
+const STOCK := {"rail": 5, "arch": 7, "giant": 4, "block": 2, "press": 4, "riser": 2, "spinner": 2, "laser": 2,
+		"item_orb": 3, "item_crate": 2, "board": 3, "set": 7, "sign": 2}
+const VARIANTS := {"block": 3, "wide": 3, "mover": 2, "giant": 2}   # сколько у вида моделей в каждом мире
+## Событие каждого мира: цвет света, во сколько раз ярче сияние, оттенок неба.
+const EVENT_LIGHT := [
+	{"c": "38e8ff", "glow": 1.75, "sky": Color(0.75, 0.7, 1.35)},   # Neon Rush
+	{"c": "b26bff", "glow": 1.15, "sky": Color(1.25, 0.8, 1.3)},     # Quantum Shift
+	{"c": "ffe14d", "glow": 1.2, "sky": Color(1.0, 0.72, 0.72)},    # Comic Explosion
+	{"c": "ffc04a", "glow": 1.55, "sky": Color(1.5, 1.2, 0.8)},     # Golden Spiral
+	{"c": "ff5a1e", "glow": 1.45, "sky": Color(1.7, 0.8, 0.6)},     # Factory Overload
+]
+const PULSE_STEP := 500.0      # через сколько метров волна света по трассе
 const HAZE := ["0a1a44", "2a1160", "ffd9a0", "20130c", "3a2620"]
 
 var sim: RunSim
 var themes: Array[Theme3D] = []
+var orb: RunBall
 var holder := Node3D.new()
 var road_mat := ShaderMaterial.new()
 var sky: RunSky
@@ -40,6 +55,17 @@ var _light_base := Basis.IDENTITY
 var _roll := 0.0
 var _giant_s := 12.0
 var _fall := 0.0                      # сколько шар уже падает с трассы, с
+var energy := 0.0                     # 0..1 — насколько разгорелось редкое событие
+var beams_on := true
+var life := RunLife.new()
+var debris: RunDebris
+var _event_kind := 0
+var _pulse_s := -100.0
+var _kick := Vector3.ZERO              # толчок камеры: пружина в осях дороги
+var _kick_v := Vector3.ZERO
+var _lean := 0.0
+var _near := 0.0
+var _links: Array[Vector3] = []
 var created := 0                      # сколько узлов создано за забег (для проверок)
 
 
@@ -65,6 +91,11 @@ func _ready() -> void:
 	views.add_child(holder)
 	sky = RunSky.new()
 	add_child(sky)
+	add_child(life)
+	life.setup(self)
+	debris = RunDebris.new()
+	add_child(debris)
+	_apply_extras()
 
 
 func _exit_tree() -> void:
@@ -75,8 +106,17 @@ func _exit_tree() -> void:
 func _apply_quality() -> void:
 	super()
 	light.directional_shadow_max_distance = 30.0
+	_apply_extras()
 	for i in _decor.size():
 		_decor[i].set_meta("idx", -1)   # перестроить декор под новую ступень
+
+
+## Прожекторы и число обломков — по ступени качества.
+func _apply_extras() -> void:
+	beams_on = env.glow_enabled
+	road_mat.set_shader_parameter("gloss", 1.0 if beams_on else 0.0)
+	if debris:
+		debris.limit = RunDebris.MAX if high_quality else (64 if beams_on else 40)
 
 
 # --- Подготовка ----------------------------------------------------------------------------------
@@ -112,7 +152,8 @@ func setup(s: RunSim, skin: Dictionary) -> void:
 		_road.append(_chunk(_road_mesh(), road_mat, "Road"))
 		_decor.append(_chunk(null, null, "Decor"))
 	_make_coins()
-	ball = BallView3D.new()
+	orb = RunBall.new()
+	ball = orb
 	holder.add_child(ball)
 	ball.scale = Vector3.ONE * BALL_SCALE
 	ball.setup(theme, skin)
@@ -120,6 +161,7 @@ func setup(s: RunSim, skin: Dictionary) -> void:
 	ball.light.visible = real_lights
 	_speed_lines()
 	_light_base = light.basis
+	life.reset()
 	update(0.0)
 
 
@@ -136,6 +178,9 @@ func reset(s: RunSim) -> void:
 		m.set_meta("idx", -1)
 		m.visible = false
 	_giant_s = 12.0
+	life.reset()
+	debris.clear()
+	energy = 0.0
 	_world_now = -1
 	_cam_x = 0.0
 	_cam_z = 0.0
@@ -143,11 +188,12 @@ func reset(s: RunSim) -> void:
 	shake = 0.0
 	_fov_speed = 0.0
 	theme = themes[_world_at_ball()]
-	ball._alive = true
-	ball.ring.visible = true
-	ball.sparks.emitting = true
-	ball._trail_pts.clear()
-	ball._trail_ts.clear()
+	orb.restart()
+	_kick = Vector3.ZERO
+	_kick_v = Vector3.ZERO
+	_lean = 0.0
+	_near = 0.0
+	_pulse_s = -100.0
 	ball.set_pole(_pole(), true)
 	update(0.0)
 
@@ -158,22 +204,34 @@ func prepare(part: int) -> void:
 	var kind: String = KINDS[part]
 	for v in 3:
 		_district(part, v)
+		_district(part, v, true)
 	for ob in ["block", "wide", "mover", "spinner", "press", "riser", "laser", "ferry", "pad", "gate", "rail", "arch", "portal", "giant"]:
-		for v in 2:
-			var key := _key({"kind": ob, "world": part, "var": v, "pole": v})
-			if not _pool.has(key):
-				_give(key, _build(key, kind, ob, v))
-	for it in ["orb", "shield", "magnet", "speed", "phase", "double", "gift"]:
+		for v in 3:
+			var key := _key({"kind": ob, "world": part, "var": v, "pole": v % 2})
+			while _stock(key) < int(STOCK.get(ob, 1)):
+				_give(key, _build(key, kind, ob, v if VARIANTS.has(ob) else v % 2))
+	for lf in ["board", "sign", "bridge", "set"]:
+		var lk := "%s_%d" % [lf, part]
+		while _stock(lk) < int(STOCK.get(lf, 1)):
+			_give(lk, life.make(lf, part))
+	RunProps.mesh(kind, "shard")
+	for it in ["orb", "shield", "magnet", "speed", "phase", "double", "gift", "crate"]:
 		var key2 := "item_%s_%d" % [it, part]
-		if not _pool.has(key2):
+		while _stock(key2) < int(STOCK.get("item_" + it, 1)):
 			_give(key2, _item_node(it, th))
 
 
-func _district(world: int, variant: int) -> Mesh:
+func _stock(key: String) -> int:
+	return (_pool.get(key, []) as Array).size()
+
+
+## Квартал мира. far — облегчённый вид для дальних кусков: мелкие детали там всё равно тонут в дымке.
+func _district(world: int, variant: int, far: bool = false) -> Mesh:
 	var th := themes[world]
-	var key := variant + (0 if high_quality else 3)
+	var full := high_quality and not far
+	var key := variant + (0 if full else 3)   # темы режима свои, с уровнями не общие
 	if not th.districts.has(key):
-		th.districts[key] = WorldDecor.Builder.new().district(th.kind, variant, high_quality)
+		th.districts[key] = RunDistrict.build(th.kind, variant, full)
 	return th.districts[key]
 
 
@@ -294,7 +352,7 @@ func _key(o: Dictionary) -> String:
 	var kind: String = o["kind"]
 	if kind in ["gate", "rail"]:
 		return "%s_%d_%d" % [kind, o["world"], o["pole"]]
-	return "%s_%d_%d" % [kind, o["world"], int(o.get("var", 0)) if kind in ["block", "wide", "giant"] else 0]
+	return "%s_%d_%d" % [kind, o["world"], int(o.get("var", 0)) % int(VARIANTS.get(kind, 1))]
 
 
 func _build(_key_name: String, kind: String, ob: String, v: int) -> Node3D:
@@ -348,6 +406,8 @@ func _gate_node(th: Theme3D, kind: String, pole_i: int) -> Node3D:
 
 
 func _item_node(kind: String, th: Theme3D) -> Node3D:
+	if kind == "crate":
+		return RunProps.make(th.kind, "crate", 0)
 	if kind == "gift":
 		var g := Node3D.new()
 		var b := RunProps._part(g, th.kind, "gift", "Icon")
@@ -421,6 +481,12 @@ func update(delta: float) -> void:
 	_place_chunks()
 	_spawn()
 	_move(delta)
+	var ev := sim.event_now()
+	if not ev.is_empty():
+		_event_kind = int(ev["kind"])
+	energy = move_toward(energy, 0.0 if ev.is_empty() else 1.0, delta * 1.1)
+	life.update(delta)
+	debris.update(delta)
 	_place_ball(delta)
 	_place_camera(delta)
 	_light_world(delta)
@@ -430,6 +496,7 @@ func update(delta: float) -> void:
 
 func _rebase(by: Vector3) -> void:
 	sim.path.shift(by)
+	debris.shift(by)
 	for c in fx.get_children():
 		if c is Node3D:
 			(c as Node3D).position -= by
@@ -463,11 +530,19 @@ func _place_chunks() -> void:
 			box.position.z -= 15.0
 			box.size.z += 15.0
 			road.custom_aabb = AABB(box.position - road.position, box.size)
-		if int(dec.get_meta("idx")) != idx or not dec.visible:
+		if bare_at(s0 + CHUNK * 0.5, CHUNK * 1.6):
+			dec.visible = false
+			dec.set_meta("idx", -1)
+		elif int(dec.get_meta("idx")) != idx or not dec.visible or (dec.has_meta("far") and s0 - sim.s < LOD):
 			dec.set_meta("idx", idx)
+			var far := s0 - sim.s >= LOD
+			if far:
+				dec.set_meta("far", true)
+			else:
+				dec.remove_meta("far")
 			var w := sim.path.world(s0 + CHUNK * 0.5)
 			var world: int = w[1] if float(w[2]) > 0.5 else w[0]
-			dec.mesh = _district(world, idx % 3)
+			dec.mesh = _district(world, idx % 3, far)
 			dec.material_override = _decor_mats[world]
 			dec.position = Vector3(0, s0, 0)
 			dec.scale = Vector3(1.0, 1.0, 1.55)
@@ -489,9 +564,11 @@ func _spawn() -> void:
 			o["seen"] = true
 			if o.has("big"):
 				o["kind"] = "portal" if o["big"] else "arch"
+				if int(o.get("event", -1)) >= 0 and not o["big"]:
+					continue   # у события свои декорации (RunLife), обычные арки их бы закрывали
 			var kind: String = o["kind"]
 			var key := _key(o)
-			var make := _build.bind(key, KINDS[o["world"]], kind, int(o["pole"]) if o.has("pole") else int(o.get("var", 0)))
+			var make := _build.bind(key, KINDS[o["world"]], kind, int(o["pole"]) if o.has("pole") else int(o.get("var", 0)) % int(VARIANTS.get(kind, 1)))
 			if kind == "rail":   # длинная полоса — кусками, чтобы лежала по повороту
 				var ln := float(o["half"]) * 2.0
 				var parts := maxi(1, int(ln / 2.0))
@@ -499,11 +576,15 @@ func _spawn() -> void:
 					_live.append({"o": o, "node": _take(key, make), "key": key, "type": "rail",
 							"at": float(o["s"]) - float(o["half"]) + (j + 0.5) * ln / parts, "len": ln / parts})
 				continue
-			_live.append({"o": o, "node": _take(key, make), "key": key, "type": kind})
+			var node := _take(key, make)
+			_live.append({"o": o, "node": node, "key": key, "type": kind, "an": node.get_meta("anims", [])})
 	while _giant_s < edge:   # дальний план: сооружения через каждые 24 м
 		var gw := sim.path.world(_giant_s)
 		var g := {"kind": "giant", "s": _giant_s, "x": 0.0, "world": gw[1] if float(gw[2]) > 0.5 else gw[0], "var": int(_giant_s / GIANT) % 2}
 		var gk := _key(g)
+		if bare_at(_giant_s, 40.0):   # у спирали над дорогой проходит её же следующий виток
+			_giant_s += GIANT
+			continue
 		_live.append({"o": g, "node": _take(gk, _build.bind(gk, KINDS[g["world"]], "giant", g["var"])), "key": gk, "type": "giant"})
 		_giant_s += GIANT
 	for it in sim.director.items:
@@ -521,7 +602,7 @@ func _spawn() -> void:
 				_put_coin(world, _coins[world].size() - 1, 0.01)
 		else:
 			var key := "item_%s_%d" % [it["kind"], world]
-			_live.append({"o": it, "node": _take(key, _item_node.bind(it["kind"], themes[world])), "key": key, "type": "item", "born": _t})
+			_live.append({"o": it, "node": _take(key, _item_node.bind(it["kind"], themes[world])), "key": key, "type": "crate" if it["kind"] == "crate" else "item", "born": _t})
 
 
 func _put_coin(world: int, slot: int, k: float) -> void:
@@ -578,11 +659,23 @@ func _pose(e: Dictionary, o: Dictionary, node: Node3D) -> void:
 	var x := float(o["x"])
 	if type in ["mover", "ferry"]:
 		x = sim.ob_x(o)
-	elif type == "item":
+	elif type in ["item", "crate"]:
 		x = sim.item_x(o)
 	var f := sim.path.place(s, x)
 	f.origin.z += rise(ds)
+	var an: Array = e.get("an", [])
+	if not an.is_empty():
+		if type == "mover":   # рама стоит на месте, ходит только молот
+			f = sim.path.place(s, float(o["x"]))
+			f.origin.z += rise(ds)
+			var frame := node.get_node("Frame") as Node3D
+			frame.position.x = -float(o["x"])
+			frame.scale.x = sim.path.half_width(s) + sim.path.gap_at(s) + 0.45
+		animate(an, s, ds, x - float(o["x"]))
 	match type:
+		"crate":
+			var kc := ease(clampf((_t - float(e["born"])) / 0.4, 0.01, 1.0), 0.4)
+			f.basis = f.basis.scaled_local(Vector3(kc, kc, kc))
 		"item":
 			var k := ease(clampf((_t - float(e["born"])) / 0.4, 0.01, 1.0), 0.4)
 			f.origin += f.basis.z * (0.95 + float(o["z"]) + 0.1 * sin(_t * 3.0 + s))
@@ -626,7 +719,79 @@ func _pose(e: Dictionary, o: Dictionary, node: Node3D) -> void:
 			(node.get_node("Rise") as Node3D).visible = sim.riser_up(o) > 0.02
 		"spinner":
 			(node.get_node("Spin") as Node3D).rotation.y = _t * (7.0 if int(o["var"]) == 0 else -7.0)
+	if ds < -0.6 and type in ["gate", "press", "mover"]:   # пройденное складывается, чтобы не загородить камеру
+		f.basis = f.basis.scaled_local(Vector3(1, 1, maxf(0.05, 1.0 - smoothstep(0.6, 3.4, -ds))))
 	node.transform = f
+
+
+## Подвижные детали моделей (см. RunProps._moving). off — где сейчас молот маятника.
+func animate(list: Array, s: float, ds: float, off: float = 0.0) -> void:
+	for a in list:
+		var m: Node3D = a[0]
+		var v: float = a[2]
+		var at: Vector3 = a[4]
+		var t := _t * v + s * 0.7
+		match a[1]:
+			"rx":
+				m.rotation.x = t
+			"ry":
+				m.rotation.y = t
+			"rz":
+				m.rotation.z = t
+			"bob":
+				m.position.z = at.z + float(a[3]) * sin(t)
+			"pend":
+				m.rotation.y = -asin(clampf(off / RunProps.SWING_L, -0.9, 0.9))
+			"pulse":
+				m.scale = Vector3.ONE * (1.0 + float(a[3]) * sin(t))
+			"tumble":
+				m.rotation = Vector3(t * 0.6, t, t * 0.35)
+				m.position.z = at.z + float(a[3]) * sin(_t * 1.3 + s)
+			"pop":   # выпрыгнуть, подрожать, схлопнуться
+				var u := fposmod(_t * v + s * 0.13 + float(a[3]), 1.0)
+				var k := smoothstep(0.0, 0.1, u) * (1.0 + 0.3 * sin(u * 34.0) * exp(-u * 9.0)) * smoothstep(0.9, 0.78, u)
+				m.scale = Vector3.ONE * maxf(0.001, k)
+				m.rotation.y = 0.25 * sin(s) + u * 0.5
+			"stamp":   # медленно вверх, резко вниз
+				var u2 := fposmod(_t * v + s * 0.11 + float(a[3]), 1.0)
+				m.position.z = at.z + 2.6 * smoothstep(0.1, 0.7, u2) * (1.0 - smoothstep(0.88, 0.95, u2))
+			"open":   # мост раздвигается, когда подъезжаешь
+				m.position.x = v * 5.2 * smoothstep(52.0, 20.0, ds)
+			"run":   # состав успевает пройти до разводки
+				var q := clampf((100.0 - ds) / 46.0, 0.0, 1.0)
+				m.position.x = lerpf(-28.0, 28.0, q)
+				m.visible = q > 0.0 and q < 1.0
+
+
+## Свободны ли бока дороги (спираль проходит сама над собой, и там ничего не ставится).
+func bare_at(s: float, pad: float = 0.0) -> bool:
+	for b in sim.director.bare_sides:
+		if s > float(b["a"]) - pad and s < float(b["b"]) + pad:
+			return true
+	return false
+
+
+func event_at(s: float) -> bool:
+	for e in sim.director.events:
+		if s > float(e["a"]) - 6.0 and s < float(e["b"]) + 6.0:
+			return true
+	return false
+
+
+## Толкнуть камеру (в осях дороги: вбок, вперёд, вверх). Возвращается сама.
+func kick(v: Vector3) -> void:
+	_kick_v = (_kick_v + v).limit_length(9.0)
+
+
+## Разбить предмет в обломки цвета мира. force — разлёт, count — сколько.
+func shatter(at_s: float, x: float, z: float, box: Vector3, colors: Array, count: int, force: float, size: float) -> void:
+	var f := sim.path.place(at_s, x, z)
+	debris.burst(KINDS[_world_at_ball()], f, box, sim.speed * 0.75, colors, count, force, size)
+
+
+## Волна света по дороге и домам: отметка каждых 500 м и вход в новый мир.
+func pulse() -> void:
+	_pulse_s = sim.s - 4.0
 
 
 # --- Шар, камера, свет ----------------------------------------------------------------------------------------
@@ -641,7 +806,21 @@ func _place_ball(delta: float) -> void:
 	ball.phase_on = sim.fx["phase"] > 0.0
 	ball.invulnerable = sim.safe > 0.0 and not sim.smashing()
 	ball.combo_level = mini(3, sim.stage)
+	_links.clear()
+	if ball.magnet_on or sim.fx["over"] > 0.0:   # дуги бьют в монеты, которые уже летят к шару
+		for w in _coins.size():
+			for c in _coins[w]:
+				if (c["it"] as Dictionary).has("pull") and _links.size() < 5:
+					var it: Dictionary = c["it"]
+					var u := clampf(float(it["pull"]), 0.0, 1.0)
+					var p := sim.path.place(float(it["s"]), sim.item_x(it), 0.78 + float(it["z"])).origin
+					_links.append(ball.to_local(p.lerp(holder.global_position, u * u)))
 	ball.set_shield(sim.shield)
+	orb.double_on = sim.fx["double"] > 0.0
+	orb.over_on = sim.fx["over"] > 0.0
+	orb.rich = beams_on
+	orb.fire = move_toward(orb.fire, 1.0 if sim.smashing() else 0.0, delta * 3.0)
+	orb.links = _links
 	ball.sync(Vector2(360, 0), Vector2(sim.side_v * 70.0, 0), delta)
 	ball.magnet_ring.rotation = Vector3(0.3, 0.0, 0.0)   # лицом к камере, а не к небу
 	ball.core.rotate_x(-sim.speed * delta / RunSim.R * 0.35)
@@ -657,19 +836,32 @@ func _place_camera(delta: float) -> void:
 	_cam_z = lerpf(_cam_z, sim.z + sim.path.surface(sim.s, sim.x), 1.0 - exp(-delta * 6.0) if delta > 0.0 else 1.0)
 	var p := sim.path
 	var fast := clampf((sim.speed - RunDirector.V0) / 30.0, 0.0, 1.0)
-	var back := p.frame(maxf(p.tail(), sim.s - 6.2), 0.45)
+	# на скорости камера ближе и ниже, в событиях-тоннелях ещё ближе: стены проносятся рядом
+	var tunnel := energy if _event_kind in [0, 3, 4] else energy * 0.4
+	_near = lerpf(_near, 0.75 * fast + (0.7 if sim.smashing() else 0.0) + 0.35 * tunnel, 1.0 - exp(-delta * 2.6))
+	var back := p.frame(maxf(p.tail(), sim.s - 6.2 + _near), 0.45)
 	var ahead := p.frame(sim.s + 9.5, 0.45)
 	var near_f := p.frame(sim.s, 0.45)
-	var eye := back.origin + back.basis.x * _cam_x * 0.72 + near_f.basis.z * (3.75 + _cam_z * 0.8)
+	var eye := back.origin + back.basis.x * _cam_x * 0.72 + near_f.basis.z * (3.85 + _cam_z * 0.8)
 	var look := ahead.origin + ahead.basis.x * _cam_x * 0.62 + ahead.basis.z * (_cam_z * 0.5 - 1.2)
 	shake = move_toward(shake, 0.0, delta * 2.2)
 	if shake > 0.0:
 		var a := shake * shake * 0.35
 		eye += near_f.basis.x * a * sin(_t * 71.0) + near_f.basis.z * a * sin(_t * 57.0 + 1.0)
+	# пружина толчков: приземление, удар, разгон
+	var dt := minf(delta, 0.033)
+	_kick_v += (-_kick * 150.0 - _kick_v * 13.0) * dt
+	_kick += _kick_v * dt
+	eye += near_f.basis * _kick
+	look += near_f.basis * _kick * 0.35
+	# наклон в повороте — по кривизне дороги впереди
+	var a0 := p.ang[p._i(sim.s - 3.0) % RunPath.N].x
+	var a1 := p.ang[p._i(sim.s + 11.0) % RunPath.N].x
+	_lean = lerpf(_lean, clampf(wrapf(a1 - a0, -PI, PI) * 0.16, -0.09, 0.09), 1.0 - exp(-delta * 3.5))
 	_roll = lerpf(_roll, clampf(sim.side_v * 0.004, -0.05, 0.05), 1.0 - exp(-delta * 8.0))
-	camera.transform = Transform3D(Basis.IDENTITY, eye).looking_at(look, near_f.basis.z.rotated(near_f.basis.y, _roll))
+	camera.transform = Transform3D(Basis.IDENTITY, eye).looking_at(look, near_f.basis.z.rotated(near_f.basis.y, _roll + _lean + 0.02 * tunnel * sin(_t * 1.1)))
 	_fov_kick = move_toward(_fov_kick, 0.0, delta * 14.0)
-	_fov_speed = lerpf(_fov_speed, 8.0 * fast + (7.0 if sim.smashing() else 0.0), 1.0 - exp(-delta * 3.0))
+	_fov_speed = lerpf(_fov_speed, 8.0 * fast + (7.0 if sim.smashing() else 0.0) + 4.0 * tunnel, 1.0 - exp(-delta * 3.0))
 	camera.fov = base_fov + 3.0 - _fov_kick + _fov_speed
 	var fade := clampf((sim.speed - 22.0) / 16.0, 0.0, 1.0) if sim.alive else 0.0
 	_lines.color = Color(1, 1, 1, 0.34 * fade)
@@ -689,6 +881,24 @@ func _light_world(delta: float) -> void:
 	light.light_color = (a["light"] as Color).lerp(b["light"], t)
 	light.light_energy = lerpf(a["light_e"], b["light_e"], t)
 	var haze: Color = (a["haze"] as Color).lerp(b["haze"], t)
+	# редкое событие зажигает весь мир своим светом; у завода он ещё и мерцает
+	var ev: Dictionary = EVENT_LIGHT[_event_kind]
+	var evc := Color(ev["c"])
+	var ek := energy * (0.85 + 0.15 * sin(_t * (13.0 if _event_kind == 4 else 4.0)))
+	env.ambient_light_color = env.ambient_light_color.lerp(evc, 0.35 * ek)
+	env.glow_intensity *= lerpf(1.0, float(ev["glow"]), ek)
+	haze = haze.lerp(Color(evc.r, evc.g, evc.b) * (0.35 if _event_kind != 2 else 0.9), 0.55 * ek)
+	var beam: Color = Color(RunLife.BEAM_C[w[0]]).lerp(Color(RunLife.BEAM_C[w[1]]), t).lerp(evc, 0.6 * ek)
+	_pulse_s += delta * (sim.speed + 70.0)
+	for q: ShaderMaterial in [road_mat, RunProps.material()]:
+		q.set_shader_parameter("sheen", beam)
+		q.set_shader_parameter("energy", ek)
+	RunProps.material().set_shader_parameter("run", fmod(sim.s, 1000.0 * TAU))
+	road_mat.set_shader_parameter("event_kind", _event_kind)
+	road_mat.set_shader_parameter("event_c", evc)
+	road_mat.set_shader_parameter("pulse_s", _pulse_s)
+	road_mat.set_shader_parameter("pulse_c", beam.lerp(Color.WHITE, 0.25))
+	RunProps.glass().set_shader_parameter("clock", _t)
 	RunProps.material().set_shader_parameter("haze", Color(haze, 0.7))
 	var e := sim.path.ang[sim.path._i(sim.s) % RunPath.N]
 	light.basis = Basis(Vector3(0, 0, 1), -e.x) * _light_base
@@ -697,9 +907,17 @@ func _light_world(delta: float) -> void:
 		m.set_shader_parameter("ball_s", sim.s)
 		m.set_shader_parameter("clock", _t)
 		m.set_shader_parameter("charge", ball.light.light_color)
-	sky.show_worlds(w[0], w[1], t, e.x, e.y, delta)
+		m.set_shader_parameter("haze", Color(haze, 0.85))
+		m.set_shader_parameter("energy", ek)
+		m.set_shader_parameter("glow_tint", Color.WHITE.lerp(evc, ek))
+		m.set_shader_parameter("warp", ek if _event_kind == 1 else 0.0)
+		m.set_shader_parameter("pulse_s", _pulse_s)
+	sky.show_worlds(w[0], w[1], t, wrapf(e.x, -PI, PI), e.y, delta, Color.WHITE.lerp(ev["sky"], ek))
 	var now := _world_at_ball()
 	if now != _world_now:
+		if _world_now >= 0:   # въезд в другой мир: волна света и мягкий рывок камеры
+			pulse()
+			zoom_punch(5.0)
 		_world_now = now
 		env.sky = _envs[now]["sky"]
 		theme = themes[now]

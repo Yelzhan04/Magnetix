@@ -211,4 +211,6 @@ RUN_TIP_TAP,Tap to match the gate: N or S,"Нажми, чтобы полюс с�
 RUN_TIP_BUMP,CAREFUL!,ОСТОРОЖНО!,¡CUIDADO!,АБАЙЛА!,VORSICHT!,ATTENTION !,CUIDADO!,DİKKAT!,注意！,조심!,小心！,احذر!
 RUN_FELL,Fell off the track,Падение с трассы,Caída de la pista,Трассадан құлау,Von der Strecke gefallen,Chute hors de la piste,Queda da pista,Pistten düşüş,コースから落下,트랙에서 추락,掉出赛道,سقوط عن المسار
 RUN_USED,Bonuses used,Использованные бонусы,Bonus usados,Қолданылған бонустар,Genutzte Boni,Bonus utilisés,Bônus usados,Kullanılan bonuslar,使ったボーナス,사용한 보너스,已用奖励,المكافآت المستخدمة
+RUN_CAP_DISTANCE,DISTANCE,ДИСТАНЦИЯ,DISTANCIA,ҚАШЫҚТЫҚ,DISTANZ,DISTANCE,DISTÂNCIA,MESAFE,距離,거리,距离,المسافة
+RUN_CAP_SPEED,SPEED,СКОРОСТЬ,VELOCIDAD,ЖЫЛДАМДЫҚ,TEMPO,VITESSE,VELOCIDADE,HIZ,スピード,속도,速度,السرعة
 RUN_GATES,Magnetic gates,Магнитные ворота,Puertas magnéticas,Магниттік қақпалар,Magnettore,Portes magnétiques,Portões magnéticos,Manyetik kapılar,磁力ゲート,자기 문,磁力门,البوابات المغناطيسية

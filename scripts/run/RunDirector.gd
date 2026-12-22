@@ -32,7 +32,17 @@ const SECTIONS := [
 	["straight", 0, 2.0], ["curve", 0, 3.0], ["up", 0, 1.2], ["down", 0, 1.2], ["wide", 0, 1.0],
 	["turn", 1, 2.6], ["wave", 1, 1.4], ["narrow", 1, 1.1], ["jump", 1, 1.3], ["fork", 1, 1.0],
 	["snake", 2, 1.8], ["sharp", 2, 1.8], ["bridge", 2, 0.7], ["twist", 2, 0.7],
+	["esses", 1, 1.6], ["banked", 1, 1.4], ["mixed", 1, 2.4], ["chicane", 2, 1.3], ["roller", 2, 1.3], ["spiral", 2, 0.7],
 ]
+## Редкие события, по одному на мир: из каких сегментов состоят. Длятся 10–20 секунд.
+const EVENTS := ["neon_rush", "quantum_shift", "comic_explosion", "golden_spiral", "factory_overload"]
+const EVENT_PLANS := [
+	["rush", "rush_bend", "rush"], ["hop", "isle", "hop", "isle", "hop", "isle"], ["boom", "boom_bend", "boom"],
+	["spiral", "coil"], ["press", "press_bend", "press"],
+]
+## Первое событие и пауза между событиями. Паузу считаем в секундах: на скорости метры летят быстрее.
+static var event_first := Vector2(650.0, 950.0)
+const EVENT_PAUSE := Vector2(75.0, 125.0)
 ## Одиночные препятствия (1 полоса) и парные (2 соседние): [вид, с какого этапа, вес].
 const SINGLES := [["block", 0, 4.0], ["riser", 1, 1.6], ["spinner", 1, 1.5], ["press", 2, 1.4], ["hole", 1, 1.2]]
 const PAIRS := [["wide", 0, 2.0], ["mover", 1, 2.6], ["laser", 2, 2.0], ["ferry", 2, 1.0], ["gap2", 2, 0.8]]
@@ -52,6 +62,9 @@ var forks: Array[Dictionary] = []
 var mixes: Array[Dictionary] = []
 ## Арки: туннели, порталы миров, въезды на рукава развилки.
 var arches: Array[Dictionary] = []
+## События {kind, a, b} и участки без кварталов по сторонам {a, b} (внутри витков спирали).
+var events: Array[Dictionary] = []
+var bare_sides: Array[Dictionary] = []
 ## Журнал для тестов: ряды {s, end, n, blocked, dt, free} и сегменты.
 var keep_log := false
 var log_rows: Array[Dictionary] = []
@@ -71,6 +84,13 @@ var _row_end := 0.0             # где кончился прошлый ряд
 var _alive: Array[int] = []     # полосы, на которых можно было уцелеть
 var _guide := 1                 # по этой полосе ведут монеты
 var _coin_s := 0.0
+var _plan: Array = []           # оставшиеся сегменты идущего события
+var _event := -1                # номер идущего события
+var _event_s := 0.0
+var _crate_s := 0.0
+var _figure := ""               # рисунок из нескольких рядов: слалом, лесенка, коридор
+var _figure_left := 0
+var _figure_dir := 1
 
 
 func _init(p: RunPath, seed_value: int, start_world: int = 0) -> void:
@@ -82,6 +102,8 @@ func _init(p: RunPath, seed_value: int, start_world: int = 0) -> void:
 	_bonus_s = 90.0
 	_orb_s = 60.0
 	_gate_s = 160.0
+	_crate_s = 75.0
+	_event_s = rng.randf_range(event_first.x, event_first.y)
 	_add({"kind": "start", "len": 46.0, "n": 3})
 	_alive = [0, 1, 2]
 	_row_end = 34.0
@@ -139,22 +161,24 @@ func _add(sec: Dictionary) -> Dictionary:
 	_last = str(sec["kind"])
 	if keep_log:
 		log_sections.append(sec)
-	if _last in ["straight", "curve", "turn", "narrow", "bridge", "twist"] and stage(float(sec["s0"])) >= 1:
+	if _last in ["rush", "rush_bend", "spiral", "coil", "press", "press_bend"]:
+		_tunnel(sec, {"rush": 8.0, "rush_bend": 8.0, "spiral": 12.0}.get(_last, 14.0))
+	elif _last in ["straight", "curve", "turn", "narrow", "bridge", "twist"] and stage(float(sec["s0"])) >= 1:
 		if _last in ["bridge", "twist"] or rng.randf() < 0.34:
 			_tunnel(sec)
 	return sec
 
 
 ## Туннель: ряд арок над дорогой.
-func _tunnel(sec: Dictionary) -> void:
+func _tunnel(sec: Dictionary, step: float = 9.0) -> void:
 	var s := float(sec["s0"]) + 16.0
 	while s < float(sec["s0"]) + float(sec["len"]) - 2.0:
 		_arch(s, 0.0, path.half_width(s), world)
-		s += 9.0
+		s += step
 
 
 func _arch(s: float, x: float, w: float, of: int, big: bool = false) -> void:
-	arches.append({"s": s, "x": x, "w": w, "world": of, "big": big})
+	arches.append({"s": s, "x": x, "w": w, "world": of, "big": big, "event": _event})
 
 
 func _pick(table: Array, k: int, skip: Array = []) -> String:
@@ -187,12 +211,24 @@ func _next_section(ball_s: float) -> void:
 	if not _open_fork.is_empty():
 		_change_world(ball_s)
 		return
+	if not _plan.is_empty():
+		_event_section(str(_plan.pop_front()), v)
+		if _plan.is_empty():
+			_end_event()
+		return
+	if s > _event_s and s - _world_from > 50.0 and not _last in ["jump", "twist", "bridge", "fork"]:
+		_event = world
+		_plan = (EVENT_PLANS[world] as Array).duplicate()
+		_world_len += v * 15.0      # событие не отнимает время у самого мира
+		_figure = ""
+		events.append({"kind": world, "a": s, "b": INF})
+		return
 	if s - _world_from > _world_len:
 		_world_fork(v)
 		return
 	var skip: Array = [_last]
-	if _last in ["jump", "twist", "bridge", "fork"]:
-		skip = ["jump", "twist", "bridge", "fork"]
+	if _last in ["jump", "twist", "bridge", "fork", "spiral"]:
+		skip = ["jump", "twist", "bridge", "fork", "spiral"]
 	var kind := _pick(SECTIONS, k, skip)
 	var n := 3
 	match kind:
@@ -232,10 +268,83 @@ func _next_section(ball_s: float) -> void:
 			_calm(_add({"kind": kind, "len": v * 1.5 + 16.0, "n": 1, "turn": a * _side(a)}))
 		"twist":
 			_calm(_add({"kind": kind, "len": maxf(56.0, v * 2.6), "n": n, "twist": 1.0 if rng.randf() < 0.5 else -1.0}))
+		"esses":
+			var a := rng.randf_range(0.32, 0.46)
+			_fill(_add({"kind": kind, "len": maxf(88.0, v * 4.2), "n": n, "bend": a * (1.0 if rng.randf() < 0.5 else -1.0), "bends": 2.0}))
+		"banked":
+			var a := rng.randf_range(0.85, 1.15)
+			_fill(_add({"kind": kind, "len": maxf(56.0, v * 2.6), "n": n, "turn": a * _side(a), "bank": 2.1}))
+		"chicane":
+			var a := rng.randf_range(0.45, 0.6)
+			var side := _side(a)
+			_fill(_add({"kind": kind, "len": maxf(24.0, v * 1.1), "n": n, "turn": a * side}))
+			_fill(_add({"kind": "after", "len": maxf(26.0, v * 1.2), "n": n, "turn": -a * side}))
+			_fill(_add({"kind": "after", "len": v * 1.2, "n": n}))
+		"roller":
+			_fill(_add({"kind": kind, "len": maxf(66.0, v * 3.2), "n": n, "wave": rng.randf_range(0.7, 1.0), "waves": 2.0,
+					"bend": rng.randf_range(0.3, 0.45) * _side(0.45)}))
+		"mixed":      # случайная смесь поворота, высоты, волны, змейки, наклона и ширины
+			_fill(_add(_mixture(v, k)))
+		"spiral":
+			_spiral(v)
 		"jump":
 			_jump(v)
 		"fork":
 			_fork(v, 44.0, {"kind": "path"})
+
+
+func _mixture(v: float, k: int) -> Dictionary:
+	var sec := {"kind": "mixed", "len": maxf(60.0, v * rng.randf_range(2.6, 3.6)), "n": 3}
+	var a := rng.randf_range(0.2, 0.8)
+	sec["turn"] = a * _side(a)
+	sec["bank"] = rng.randf_range(0.8, 1.9)
+	if rng.randf() < 0.6:
+		var dh := rng.randf_range(-6.0, 6.0)
+		sec["dh"] = dh if absf(path.end_z() + dh) < 26.0 else -dh
+	if rng.randf() < 0.45:
+		sec["wave"] = rng.randf_range(0.3, 0.7)
+		sec["waves"] = float(rng.randi_range(1, 2))
+	if rng.randf() < 0.4:
+		sec["bend"] = rng.randf_range(-0.25, 0.25)
+	if rng.randf() < 0.3:
+		sec["n"] = 4 if k >= 2 or rng.randf() < 0.5 else 2
+		sec["len"] = float(sec["len"]) + 14.0
+	return sec
+
+
+## Виток: трасса делает полный круг и проходит под собой (или над собой) с запасом по высоте.
+func _spiral(v: float) -> void:
+	var dh := -15.0 if path.end_z() > -8.0 else 15.0
+	var side := 1.0 if rng.randf() < 0.5 else -1.0
+	var sec := _add({"kind": "spiral", "len": maxf(180.0, v * 7.2), "n": 3, "turn": TAU * side, "dh": dh, "bank": 1.6})
+	bare_sides.append({"a": float(sec["s0"]) + 8.0, "b": float(sec["s0"]) + float(sec["len"])})
+	_fill(sec)
+
+
+# --- События ------------------------------------------------------------------------------
+
+func _event_section(kind: String, v: float) -> void:
+	match kind:
+		"rush", "press", "boom":
+			var a := rng.randf_range(0.0, 0.3)
+			_fill(_add({"kind": kind, "len": v * 4.0, "n": 3, "turn": a * _side(a)}))
+		"rush_bend", "press_bend", "boom_bend":
+			var a := rng.randf_range(0.3, 0.42)
+			_fill(_add({"kind": kind, "len": maxf(80.0, v * 5.0), "n": 3, "bend": a * (1.0 if rng.randf() < 0.5 else -1.0), "bends": 2.0}))
+		"hop":        # парящие платформы: между ними шар летит сам
+			_jump(v)
+		"isle":
+			_fill(_add({"kind": kind, "len": v * 2.2, "n": 3}))
+		"spiral":
+			_spiral(v)
+		"coil":
+			_calm(_add({"kind": kind, "len": maxf(76.0, v * 3.4), "n": 3, "twist": 1.0 if rng.randf() < 0.5 else -1.0}))
+
+
+func _end_event() -> void:
+	events[-1]["b"] = path.length()
+	_event = -1
+	_event_s = path.length() + speed(path.length()) * rng.randf_range(EVENT_PAUSE.x, EVENT_PAUSE.y)
 
 
 ## Спокойный участок: только монеты и бонус.
@@ -439,6 +548,8 @@ func _row(s: float, n: int, dt: float) -> float:
 			order[i] = order[j]
 			order[j] = t
 		var free: Array = order.slice(0, free_n)
+		if attempt == 0 and k >= 1:
+			free = _figure_free(n, k, free)
 		free.sort()
 		if not _fair(_alive, free, moves):
 			continue
@@ -455,9 +566,47 @@ func _row(s: float, n: int, dt: float) -> float:
 		_coins_to(row_end + 1.0, _guide)
 		_alive.assign(free)
 		_row_end = row_end
+		_crates(row_end, n, free)
 		return row_end
 	_row_end = maxf(_row_end, s - speed(s) * 0.4)
 	return s
+
+
+## Рисунок на 3–5 рядов: слалом от края к краю, лесенка по одной полосе, коридор. Если очередной ряд
+## рисунка не проходит правило честности, ряд ставится как обычно.
+func _figure_free(n: int, k: int, free: Array) -> Array:
+	if _figure_left <= 0:
+		_figure = ""
+		if rng.randf() > 0.24:
+			return free
+		_figure = ["slalom", "stairs", "corridor"][rng.randi() % 3]
+		_figure_left = rng.randi_range(3, 5)
+		_figure_dir = 1 if rng.randf() < 0.5 else -1
+	_figure_left -= 1
+	var g := clampi(_guide, 0, n - 1)
+	match _figure:
+		"slalom":
+			_figure_dir = -_figure_dir
+			g = 0 if _figure_dir < 0 else n - 1
+		"stairs":
+			if g + _figure_dir < 0 or g + _figure_dir >= n:
+				_figure_dir = -_figure_dir
+			g += _figure_dir if n > 1 else 0
+	if k >= 2 or n < 3:
+		return [g]
+	return [g, g + 1 if g + 1 < n else g - 1]
+
+
+## Хрупкие предметы: разбиваются о шар и ничем не грозят. Стоят только на свободных полосах.
+func _crates(row_end: float, n: int, free: Array) -> void:
+	var s := row_end + speed(row_end) * 0.3
+	if s < _crate_s or s > path.length() - 2.0 or n < 2:
+		return
+	var party := _event == 2
+	_crate_s = s + (0.0 if party else rng.randf_range(55.0, 120.0))
+	for l: int in free:
+		if party or l == _guide:
+			_item("crate", s, path.lane_x(s, l), 0.0)
 
 
 ## Из каждой полосы, где можно было уцелеть, есть свободная не дальше moves перестроений.
@@ -486,7 +635,7 @@ func _put_row(s: float, bad: Array[int]) -> float:
 	var i := 0
 	while i < bad.size():
 		var pair := i + 1 < bad.size() and bad[i + 1] == bad[i] + 1
-		if pair and rng.randf() < 0.72:
+		if pair and rng.randf() < (0.72 if _event != 4 else 0.12):
 			end = maxf(end, _put_pair(s, bad[i]))
 			i += 2
 		else:
@@ -497,6 +646,8 @@ func _put_row(s: float, bad: Array[int]) -> float:
 
 func _put_single(s: float, lane: int, _arm: int = -1) -> float:
 	var kind := _pick(SINGLES, stage(s))
+	if _event == 4 and rng.randf() < 0.8:
+		kind = "press"
 	if kind == "hole":
 		var ln := clampf(speed(s) * 0.22, 3.0, 6.5)
 		path.cut(s, s + ln, 1 << lane)
@@ -522,7 +673,7 @@ func _put_pair(s: float, lane: int) -> float:
 
 
 func _ob(kind: String, s: float, lane: int, x: float) -> Dictionary:
-	var o := {"kind": kind, "s": s, "x": x, "lane": lane, "world": _world_at(s), "var": rng.randi() % 2,
+	var o := {"kind": kind, "s": s, "x": x, "lane": lane, "world": _world_at(s), "var": rng.randi() % 3,
 			"ph": rng.randf(), "half": SIZE[kind].y, "w": SIZE[kind].x}
 	obstacles.append(o)
 	return o

@@ -50,7 +50,7 @@ func _resize() -> void:
 		v.size = Vector2i(maxi(64, int(px.x * _scale)), maxi(64, int(px.y * _scale)))
 
 
-func show_worlds(a: int, b: int, t: float, yaw: float, pitch: float, delta: float) -> void:
+func show_worlds(a: int, b: int, t: float, yaw: float, pitch: float, delta: float, tint := Color.WHITE) -> void:
 	for i in 2:
 		var w: int = [a, b][i]
 		if _worlds[i] != w:
@@ -60,7 +60,8 @@ func show_worlds(a: int, b: int, t: float, yaw: float, pitch: float, delta: floa
 	_views[1].render_target_update_mode = SubViewport.UPDATE_ALWAYS if mixing else SubViewport.UPDATE_DISABLED
 	_views[0].render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_rects[1].visible = mixing
-	_rects[1].modulate.a = smoothstep(0.1, 0.9, t)
+	_rects[0].modulate = tint
+	_rects[1].modulate = Color(tint, smoothstep(0.1, 0.9, t))
 	_scroll += delta * 60.0
 	var vs := get_viewport().get_visible_rect().size
 	var wide := vs.x * WIDE

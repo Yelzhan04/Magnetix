@@ -82,6 +82,14 @@ func smashing() -> bool:
 	return fx["speed"] > 0.0 or fx["over"] > 0.0
 
 
+## Идущее событие {kind, a, b} или пустой словарь.
+func event_now() -> Dictionary:
+	for e in director.events:
+		if s >= float(e["a"]) and s < float(e["b"]):
+			return e
+	return {}
+
+
 func multiplier() -> float:
 	return (1.0 + 0.25 * stage) * (2.0 if fx["double"] > 0.0 else 1.0)
 
@@ -380,7 +388,7 @@ func _pickups(delta: float) -> void:
 func _take(it: Dictionary) -> void:
 	it["dead"] = true
 	var kind: String = it["kind"]
-	if bare and kind != "coin":
+	if bare and not kind in ["coin", "crate"]:
 		return
 	match kind:
 		"coin":
@@ -388,6 +396,10 @@ func _take(it: Dictionary) -> void:
 			coins += n
 			score += 5.0 * multiplier()
 			event.emit("coin", {"it": it, "n": n})
+			return
+		"crate":
+			score += 5.0 * multiplier()
+			event.emit("crate", {"it": it})
 			return
 		"orb":
 			score += 15.0 * multiplier()
@@ -432,5 +444,9 @@ func _prune() -> void:
 		director.forks.pop_front()
 	while not director.mixes.is_empty() and float(director.mixes[0]["b"]) < back:
 		director.mixes.pop_front()
+	while not director.events.is_empty() and float(director.events[0]["b"]) < back:
+		director.events.pop_front()
+	while not director.bare_sides.is_empty() and float(director.bare_sides[0]["b"]) < back:
+		director.bare_sides.pop_front()
 	while not director.arches.is_empty() and float(director.arches[0]["s"]) < back:
 		director.arches.pop_front()["gone"] = true

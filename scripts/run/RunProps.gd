@@ -15,6 +15,9 @@ const HAZARD := {
 	"plastic": ["566375", "ffc414", "ff7a1a"],
 }
 
+## Насколько металл мира блестит: комикс матовый, золото и сталь — нет.
+const METAL := {"neon": 0.7, "space": 0.85, "toon": 0.0, "deco": 1.0, "plastic": 0.8}
+
 static var _cache := {}
 static var _mat: ShaderMaterial
 
@@ -41,6 +44,7 @@ static func mesh(kind: String, part: String) -> ArrayMesh:
 		b.edge = HAZARD[kind][1]
 		b.hot = HAZARD[kind][2]
 		b.call("_" + part)
+		b._uv.fill(Vector2(METAL[kind], 0))
 		_cache[key] = b.finish()
 	return _cache[key]
 
@@ -50,11 +54,51 @@ static func make(kind: String, ob: String, variant: int) -> Node3D:
 	var root := Node3D.new()
 	match ob:
 		"block":
-			_part(root, kind, "block%d" % variant)
+			if variant < 2:
+				_part(root, kind, "block%d" % variant)
+			else:   # живой механизм: у каждого мира свой
+				_part(root, kind, "engine_base")
+				match kind:
+					"neon":
+						_moving(root, kind, "engine_a", Vector3(0, 0, 0.62), "rz", 3.4)
+						_moving(root, kind, "engine_a", Vector3(0, 0, 1.12), "rz", -4.6)
+					"space":
+						_moving(root, kind, "engine_a", Vector3(0, 0, 1.0), "rz", 1.7, 0.14)
+						_moving(root, kind, "engine_b", Vector3(0, 0, 1.0), "ry", 2.4)
+					"toon":
+						_moving(root, kind, "engine_a", Vector3(0, 0, 1.12), "bob", 6.5, 0.24)
+					"deco":
+						_moving(root, kind, "engine_a", Vector3(-0.2, -0.3, 1.02), "ry", 1.9)
+						_moving(root, kind, "engine_b", Vector3(0.38, -0.34, 0.5), "ry", -3.1)
+					_:
+						_moving(root, kind, "engine_a", Vector3(-0.36, 0, 0.95), "bob", 9.0, 0.26)
+						_moving(root, kind, "engine_a", Vector3(0.36, 0, 0.95), "bob", -9.0, 0.26)
 		"wide":
-			_part(root, kind, "wide%d" % variant)
+			if variant < 2:
+				_part(root, kind, "wide%d" % variant)
+			else:
+				_part(root, kind, "drum_frame")
+				_moving(root, kind, "drum", Vector3(0, 0, 0.72), "rx", 5.0)
 		"mover":
-			_part(root, kind, "mover")
+			if variant % 2 == 0:
+				_part(root, kind, "mover")
+			else:   # маятник-молот: качается ровно туда, где удар
+				_part(root, kind, "swing_frame", "Frame")   # стойки — за краями дороги, см. RunStage._pose
+				_part(root, kind, "swing_marks", "Marks")
+				_moving(root, kind, "swing", Vector3(0, 0, SWING_Z), "pend", 0.0)
+		"crate":
+			_part(root, kind, "crate_frame").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var pane := _part(root, kind, "crate_pane", "Pane")
+			pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if kind in ["neon", "space", "deco"]:
+				pane.material_override = glass()
+		"bridge":
+			_moving(root, kind, "bridge", Vector3.ZERO, "open", 1.0)
+			var r := _moving(root, kind, "bridge", Vector3.ZERO, "open", -1.0)
+			r.rotation.z = PI
+			_moving(root, kind, "bridge_car", Vector3(0, 0, 0.55), "run", 9.0, 13.0)
+		"set":
+			_event_set(root, kind)
 		"spinner":
 			_part(root, kind, "spin_base")
 			var w := _part(root, kind, "saw", "Spin")
@@ -72,6 +116,55 @@ static func make(kind: String, ob: String, variant: int) -> Node3D:
 		"pad":
 			_part(root, kind, "pad")
 	return root
+
+
+const SWING_Z := 5.0      # высота оси маятника
+const SWING_L := 4.2      # длина его плеча
+
+
+## Подвижная деталь. what: rx/ry/rz — вращение вокруг своей оси, bob — ход вверх-вниз, stamp — удар
+## сверху, pop — выпрыгивание, pend — маятник по правилам забега, open — половина моста, run — вагон.
+static func _moving(root: Node3D, kind: String, part: String, at: Vector3, what: String, speed: float, amp: float = 0.0) -> MeshInstance3D:
+	var m := _part(root, kind, part, part.to_pascal_case())
+	m.position = at
+	var list: Array = root.get_meta("anims", [])
+	list.append([m, what, speed, amp, at])
+	root.set_meta("anims", list)
+	return m
+
+
+## Декорация события: стоит вдоль всей дороги, пока оно идёт.
+static func _event_set(root: Node3D, kind: String) -> void:
+	match kind:
+		"neon":
+			_part(root, kind, "set_tube")
+			_moving(root, kind, "set_ring", Vector3(0, 0, 1.6), "pulse", 7.0, 0.05)
+		"space":
+			for s in [-1.0, 1.0]:
+				_moving(root, kind, "set_cube", Vector3(s * 7.6, 0, 3.4), "tumble", 0.9 * s, 0.5)
+			_moving(root, kind, "set_ring", Vector3(0, 0, 1.4), "ry", 0.5)
+		"toon":
+			for s in [-1.0, 1.0]:
+				_moving(root, kind, "set_burst", Vector3(s * 6.4, 0, 3.6), "pop", 0.55, 0.5 if s > 0.0 else 0.0)
+		"deco":
+			_moving(root, kind, "set_ring", Vector3(0, 0, 1.2), "ry", 0.9)
+			_moving(root, kind, "set_inner", Vector3(0, -0.4, 1.2), "ry", -1.5)
+		_:
+			_part(root, kind, "set_frame")
+			for s in [-1.0, 1.0]:
+				_moving(root, kind, "set_head", Vector3(s * 5.7, 0, 0.3), "stamp", 0.75, 0.45 if s > 0.0 else 0.0)
+	for c in root.get_children():
+		(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+static var _glass: ShaderMaterial
+
+
+static func glass() -> ShaderMaterial:
+	if _glass == null:
+		_glass = ShaderMaterial.new()
+		_glass.shader = preload("res://shaders/run_glass.gdshader")
+	return _glass
 
 
 static func _part(root: Node3D, kind: String, part: String, nm: String = "Body") -> MeshInstance3D:
@@ -456,6 +549,398 @@ func _gift() -> void:
 		box(Vector3(0, 0, 0.03), a, LEMON, 0.5)
 	for a in [-0.13, 0.13]:
 		face_ring(Vector3(a, 0, 0.43), 0.14, 0.06, 0.08, LEMON, 10, 0.5)
+
+
+# --- Живые механизмы ---------------------------------------------------------------------------
+
+func _engine_base() -> void:
+	match k:
+		"neon":   # реактор: вокруг колонны бегут кольца
+			box(Vector3(0, 0, 0.16), Vector3(1.4, 0.95, 0.32), body)
+			box(Vector3(0, 0, 0.34), Vector3(1.44, 0.99, 0.06), edge, 1.0)
+			box(Vector3(0, 0, 0.85), Vector3(0.36, 0.36, 1.1), "2a3a78", 0.1)
+			box(Vector3(0, -0.19, 0.85), Vector3(0.14, 0.04, 0.95), hot, 1.5)
+			box(Vector3(0, 0, 1.46), Vector3(0.7, 0.6, 0.16), body)
+			box(Vector3(0, 0, 1.56), Vector3(0.74, 0.64, 0.05), edge, 1.0)
+		"space":
+			for i in 5:
+				var a := TAU * i / 5.0
+				spike(Vector3(cos(a) * 0.45, sin(a) * 0.32, 0), 0.2, 0.62, body if i % 2 else edge, 0.4, 4, Vector3(cos(a) * 0.2, sin(a) * 0.12, 0))
+			box(Vector3(0, 0, 0.1), Vector3(1.0, 0.7, 0.2), body)
+		"toon":   # чёртик из табакерки
+			box(Vector3(0, 0, 0.42), Vector3(1.34, 0.9, 0.8), body, 0.12)
+			ink(Vector3(0, 0, 0.42), Vector3(1.34, 0.9, 0.8))
+			face_ring(Vector3(0, -0.5, 0.42), 0.3, 0.29, 0.05, hot, 10, 0.4, 0.5)
+		"deco":
+			box(Vector3(0, 0, 0.16), Vector3(1.4, 0.95, 0.32), body)
+			box(Vector3(0, 0, 0.34), Vector3(1.46, 1.0, 0.06), edge, 0.35)
+			box(Vector3(0, 0.12, 0.85), Vector3(1.1, 0.5, 1.1), "2a2320")
+			for x in [-0.55, 0.55]:
+				box(Vector3(x, 0.05, 0.85), Vector3(0.1, 0.62, 1.2), edge, 0.3)
+			for j in 3:
+				box(Vector3(0, 0.12, 1.42 + j * 0.1), Vector3(1.16 - j * 0.3, 0.56 - j * 0.12, 0.1), edge if j % 2 == 0 else BRASS, 0.3)
+		_:   # двигатель с двумя поршнями
+			box(Vector3(0, 0, 0.34), Vector3(1.4, 0.95, 0.68), body)
+			box(Vector3(0, 0, 0.7), Vector3(1.46, 1.0, 0.1), DARK)
+			for i in 5:
+				box(Vector3((i - 2) * 0.28, -0.49, 0.36), Vector3(0.14, 0.04, 0.44), edge if i % 2 == 0 else INK, 0.3 if i % 2 == 0 else 0.0)
+			for x in [-0.62, 0.62]:
+				box(Vector3(x, 0.3, 1.0), Vector3(0.12, 0.16, 1.1), STEEL)
+
+
+func _engine_a() -> void:
+	match k:
+		"neon":
+			ring(Vector3(0, 0, 0.05), 0.66, 0.1, 0.12, edge, 18, 0.9)
+			for i in 3:
+				var a := TAU * i / 3.0
+				box(Vector3(cos(a), sin(a), 0) * 0.62, Vector3(0.24, 0.24, 0.24), hot, 1.4, a)
+		"space":
+			spike(Vector3.ZERO, 0.4, 0.7, edge, 0.75, 6)
+			spike(Vector3.ZERO, 0.4, -0.55, hot, 0.5, 6)
+		"toon":
+			for j in 3:
+				ring(Vector3(0, 0, -0.12 - j * 0.14), 0.2, 0.06, 0.05, INK, 10)
+			face_ring(Vector3(0, 0.03, 0.28), 0.56, 0.55, 0.1, INK, 16, 0.0, 0.62)
+			face_ring(Vector3(0, -0.05, 0.28), 0.46, 0.45, 0.06, hot, 16, 0.45, 0.62)
+			for x in [-0.12, 0.12]:
+				box(Vector3(x, -0.12, 0.34), Vector3(0.08, 0.04, 0.16), INK)
+			box(Vector3(0, -0.12, 0.17), Vector3(0.28, 0.04, 0.06), INK)
+		"deco":
+			_toothed(0.46, 10, edge, BRASS)
+		_:
+			box(Vector3(0, 0, 0.12), Vector3(0.5, 0.56, 0.42), "9fa7b4", 0.05)
+			box(Vector3(0, 0, 0.34), Vector3(0.56, 0.62, 0.08), hot, 0.9)
+			box(Vector3(0, 0, -0.2), Vector3(0.16, 0.16, 0.4), STEEL)
+
+
+func _engine_b() -> void:
+	if k == "space":
+		face_ring(Vector3.ZERO, 0.68, 0.07, 0.07, hot, 12, 1.0)
+		for i in 2:
+			box(Vector3(0.65 * (1.0 if i else -1.0), 0, 0), Vector3(0.16, 0.16, 0.16), edge, 1.2)
+	else:
+		_toothed(0.28, 8, BRASS, edge)
+
+
+## Шестерня лицом к игроку, центр в нуле.
+func _toothed(r: float, teeth: int, rim: String, inner: String) -> void:
+	face_ring(Vector3.ZERO, r, r * 0.4, 0.14, rim, teeth * 2, 0.2)
+	for i in teeth:
+		var from := _v.size()
+		box(Vector3(0, 0, r * 1.1), Vector3(r * 0.34, 0.14, r * 0.3), rim, 0.2)
+		if i % 2 == 0:
+			box(Vector3(0, 0, r * 0.4), Vector3(r * 0.16, 0.1, r * 0.6), inner, 0.2)
+		turn(from, Transform3D(Basis(Vector3(0, 1, 0), TAU * i / teeth), Vector3.ZERO))
+	face_ring(Vector3(0, -0.08, 0), r * 0.26, r * 0.25, 0.1, hot, 8, 0.9)
+
+
+func _drum_frame() -> void:
+	for a in [-1.52, 1.52]:
+		box(Vector3(a, 0, 0.62), Vector3(0.3, 0.56, 1.24), body if k != "toon" else INK)
+		box(Vector3(a, 0, 1.28), Vector3(0.4, 0.66, 0.12), edge if k != "toon" else hot, 0.8)
+		face_ring(Vector3(a, -0.3, 0.72), 0.13, 0.12, 0.05, hot, 8, 1.0)
+
+
+## Барабан поперёк двух полос: крутится навстречу, зубья — цвета опасности мира.
+func _drum() -> void:
+	for i in 8:
+		var from := _v.size()
+		box(Vector3(0, 0, 0.34), Vector3(2.7, 0.3, 0.12), body if i % 2 else (edge if k == "toon" else "2b3350"), 0.05)
+		for j in 5:
+			if (i + j) % 2 == 0:
+				var x := (j - 2) * 0.56
+				if k in ["space", "deco"]:
+					spike(Vector3(x, 0, 0.36), 0.12, 0.24, edge, 0.8, 4)
+				else:
+					box(Vector3(x, 0, 0.45), Vector3(0.24, 0.14, 0.16), edge if k != "toon" else hot, 0.9)
+		turn(from, Transform3D(Basis(Vector3(1, 0, 0), TAU * i / 8.0), Vector3.ZERO))
+
+
+func _swing_frame() -> void:
+	var c := body if k != "toon" else "5b46a8"
+	for a in [-1.0, 1.0]:   # ширина единичная: рамку растягивает сцена
+		box(Vector3(a, 0.2, 2.6), Vector3(0.07, 0.4, 5.2), c)
+		for j in 4:
+			box(Vector3(a, -0.02, 0.6 + j * 1.2), Vector3(0.09, 0.06, 0.14), edge, 0.7 if k != "toon" else 0.0)
+	box(Vector3(0, 0.2, 5.2), Vector3(2.1, 0.5, 0.36), c)
+	box(Vector3(0, -0.06, 5.2), Vector3(1.98, 0.05, 0.1), edge, 0.9)
+
+
+func _swing_marks() -> void:
+	box(Vector3(0, -0.1, SWING_Z), Vector3(0.4, 0.3, 0.4), hot, 0.6)
+	# дорожка на полу показывает, докуда достаёт молот
+	motion = FLASH
+	for a in [-1.7, 1.7]:
+		box(Vector3(a, 0, 0.03), Vector3(0.1, 1.2, 0.05), hot, 1.1)
+	motion = STATIC
+
+
+func _swing() -> void:
+	var z := -SWING_L
+	box(Vector3(0, 0, z * 0.5), Vector3(0.13, 0.13, SWING_L - 0.6), STEEL if k != "deco" else edge, 0.1)
+	match k:
+		"space":
+			for i in 6:
+				var from := _v.size()
+				spike(Vector3.ZERO, 0.24, 0.74, edge if i % 2 else hot, 0.7, 4)
+				turn(from, Transform3D(Basis(Vector3(0, 1, 0), TAU * i / 6.0), Vector3(0, 0, z)))
+			spike(Vector3(0, 0, z), 0.4, 0.5, hot, 0.8, 6)
+		"toon":
+			face_ring(Vector3(0, 0.12, z), 0.76, 0.75, 0.5, INK, 18)
+			face_ring(Vector3(0, -0.16, z), 0.66, 0.65, 0.1, "ff3d5a", 18, 0.25)
+			face_ring(Vector3(0, -0.24, z), 0.42, 0.41, 0.06, hot, 12, 0.45, 0.6)
+		"deco":
+			face_ring(Vector3(0, 0.1, z), 0.72, 0.71, 0.36, body, 16)
+			face_ring(Vector3(0, -0.12, z), 0.74, 0.16, 0.2, edge, 16, 0.45)
+			face_ring(Vector3(0, -0.2, z), 0.3, 0.29, 0.1, hot, 8, 0.9)
+		_:
+			slab(Vector3(0, 0, z), Vector3(1.36, 0.9, 1.0))
+
+
+# --- Хрупкие предметы -----------------------------------------------------------------------------
+
+## Зелёная рамка везде значит «безопасно»: так же помечены платформы и разгонные плиты.
+func _crate_frame() -> void:
+	for a in [-0.8, 0.8]:
+		box(Vector3(a, 0, 0.72), Vector3(0.09, 0.12, 1.44), "2be07f", 0.12)
+	box(Vector3(0, 0, 1.46), Vector3(1.69, 0.12, 0.08), "2be07f", 0.25)
+	box(Vector3(0, 0, 0.04), Vector3(1.69, 0.16, 0.08), "1f8a58", 0.3)
+
+
+func _crate_pane() -> void:
+	match k:
+		"neon":   # энергетический барьер
+			for i in 3:
+				box(Vector3((i - 1) * 0.5, 0, 0.74), Vector3(0.46, 0.05, 1.3), "7be9ff", 0.4)
+		"space":   # хрупкие кристаллы
+			for i in 5:
+				spike(Vector3((i - 2) * 0.3, 0.05 * (i % 2), 0.04), 0.19, 1.3 - 0.16 * absf(i - 2.0), "bff4ff" if i % 2 else "cf9dff", 0.6, 5)
+		"toon":   # картонные блоки
+			for q in [Vector3(-0.37, 0, 0.42), Vector3(0.37, 0, 0.42), Vector3(0, 0, 1.08)]:
+				box(q, Vector3(0.64, 0.4, 0.6), "35c4ff" if q.x < 0.0 else ("fff066" if q.x > 0.0 else "7dff9a"), 0.25)
+				ink(q, Vector3(0.64, 0.4, 0.6), 0.06)
+		"deco":   # витраж
+			for i in 7:
+				var a := (i - 3) * 0.42
+				var from := _v.size()
+				box(Vector3(0, 0, 0.62), Vector3(0.22, 0.04, 1.1), ["ffd98a", "8fe8c8", "ffb46a"][i % 3], 0.45)
+				turn(from, Transform3D(Basis(Vector3(0, 1, 0), a * 0.55), Vector3(0, 0, 0.1)))
+		_:   # панель из тонкого листа
+			for i in 4:
+				box(Vector3((i - 1.5) * 0.38, 0, 0.74), Vector3(0.36, 0.05, 1.32), "aeb8c6" if i % 2 else "8d97a8", 0.08)
+				for j in 3:
+					box(Vector3((i - 1.5) * 0.38, -0.03, 0.36 + j * 0.38), Vector3(0.12, 0.02, 0.12), "3dff9a", 0.4)
+
+
+## Осколок для обломков: у каждого мира свой.
+func _shard() -> void:
+	match k:
+		"neon":
+			quad(Vector3(-0.5, 0, -0.4), Vector3(0.5, 0, -0.3), Vector3(0.1, 0.05, 0.55), Vector3(0.1, 0.05, 0.55), "ffffff", 0.9)
+			quad(Vector3(-0.3, 0.02, 0.1), Vector3(0.2, 0.02, -0.5), Vector3(0.45, 0.06, 0.3), Vector3(0.45, 0.06, 0.3), "ffffff", 0.5)
+		"space":
+			spike(Vector3(0, 0, -0.1), 0.24, 0.8, "ffffff", 0.7, 4)
+			spike(Vector3(0, 0, 0.1), 0.24, -0.5, "ffffff", 0.4, 4)
+		"toon":
+			box(Vector3.ZERO, Vector3(0.6, 0.6, 0.6), "ffffff", 0.3)
+			ink(Vector3.ZERO, Vector3(0.6, 0.6, 0.6), 0.14)
+		"deco":
+			face_ring(Vector3.ZERO, 0.5, 0.26, 0.16, "ffffff", 12, 0.5, 0.78)
+		_:
+			box(Vector3.ZERO, Vector3(0.9, 0.08, 0.5), "ffffff", 0.25)
+			box(Vector3(0.2, 0, 0.3), Vector3(0.12, 0.12, 0.5), "ffffff", 0.1)
+
+
+# --- Транспорт, мосты, вывески ----------------------------------------------------------------------
+
+func _car() -> void:
+	match k:
+		"neon":   # летающее такси, нос к −Y
+			box(Vector3.ZERO, Vector3(0.95, 2.2, 0.36), "26356e")
+			box(Vector3(0, 0.1, 0.3), Vector3(0.74, 1.05, 0.3), "0e1838")
+			box(Vector3(0, 0, -0.2), Vector3(1.05, 1.9, 0.07), CYAN, 1.2)
+			for a in [-0.33, 0.33]:
+				box(Vector3(a, -1.12, 0.0), Vector3(0.2, 0.06, 0.12), "fffbe0", 2.0)
+				box(Vector3(a, 1.12, 0.0), Vector3(0.22, 0.08, 0.12), PINK, 1.8)
+		"space":   # разведчик с крыльями-лезвиями
+			spike(Vector3(0, 0, -0.1), 0.36, 0.7, "8f7bff", 0.3, 6)
+			for a in [-1.0, 1.0]:
+				quad(Vector3(0, -1.3, 0), Vector3(a * 1.5, 0.9, 0.12), Vector3(a * 0.3, 0.8, 0), Vector3(a * 0.3, 0.8, 0), "dff8ff", 0.35)
+				box(Vector3(a * 0.4, 0.95, 0), Vector3(0.2, 0.5, 0.2), CYAN, 1.8)
+			ring(Vector3(0, 0.1, 0), 0.95, 0.08, 0.07, "ff62ee", 12, 1.1)
+		"toon":   # ракета
+			for j in 5:
+				var from := _v.size()
+				var r: float = [0.2, 0.42, 0.5, 0.48, 0.34][j]
+				ring(Vector3.ZERO, r + 0.05, r + 0.04, 0.5, INK if j == 4 else ["ff3d5a", "fff6c8", "fff6c8", "35b6ff"][mini(j, 3)], 10, 0.2)
+				turn(from, Transform3D(Basis(Vector3.RIGHT, Vector3(0, 0, 1), Vector3(0, -1, 0)), Vector3(0, -1.0 + j * 0.48, 0)))
+			for a in [-1.0, 1.0]:
+				box(Vector3(a * 0.62, 1.0, 0), Vector3(0.5, 0.6, 0.1), "ff3d5a", 0.2)
+			box(Vector3(0, 1.6, 0), Vector3(0.36, 0.7, 0.36), LEMON, 1.2)
+		"deco":   # дирижабль
+			for j in 6:
+				var from := _v.size()
+				var r := 0.75 * sin(PI * (j + 0.7) / 6.6)
+				ring(Vector3.ZERO, r, r - 0.01, 0.62, GOLD if j % 2 else BRASS, 10, 0.22)
+				turn(from, Transform3D(Basis(Vector3.RIGHT, Vector3(0, 0, 1), Vector3(0, -1, 0)), Vector3(0, -1.5 + j * 0.6, 0)))
+			box(Vector3(0, 0, -0.9), Vector3(0.4, 1.1, 0.34), "2a1c14")
+			box(Vector3(0, -0.56, -0.86), Vector3(0.3, 0.04, 0.16), IVORY, 1.6)
+			for a in [-1.0, 1.0]:
+				box(Vector3(a * 0.55, 1.7, 0), Vector3(0.7, 0.4, 0.06), GOLD, 0.3)
+		_:   # грузовой дрон с ящиком
+			box(Vector3.ZERO, Vector3(0.8, 0.8, 0.22), "3a3f4d")
+			for a in [-1.0, 1.0]:
+				for b in [-1.0, 1.0]:
+					beam(Vector3(0, 0, 0.05), Vector3(a * 0.85, b * 0.85, 0.05), 0.09, STEEL)
+					ring(Vector3(a * 0.85, b * 0.85, 0.12), 0.42, 0.06, 0.05, LEMON, 10, 0.5)
+			box(Vector3(0, 0, -0.75), Vector3(0.8, 0.8, 0.7), "d9541e", 0.1)
+			box(Vector3(0, -0.42, -0.75), Vector3(0.5, 0.04, 0.12), LEMON, 0.6)
+			box(Vector3(0, -0.42, 0.0), Vector3(0.5, 0.04, 0.1), "ff4a2a", 1.8)
+
+
+## Половина моста над трассой: от середины вправо. Вторая — такая же, повёрнутая.
+func _bridge() -> void:
+	var c: String = {"neon": "1a2658", "space": "2a1458", "toon": "ff3d5a", "deco": "17120f", "plastic": "3a3f4d"}[k]
+	var l: String = {"neon": CYAN, "space": "ff62ee", "toon": INK, "deco": GOLD, "plastic": "ffc414"}[k]
+	var li := 0.0 if k == "toon" else 0.9
+	box(Vector3(8.0, 0, 0), Vector3(16.0, 2.4, 0.5), c, 0.05)
+	for y in [-1.2, 1.2]:
+		box(Vector3(8.0, y, 0.3), Vector3(16.0, 0.1, 0.12), l, li)
+	box(Vector3(8.0, -1.24, -0.18), Vector3(16.0, 0.06, 0.08), l, li * 0.7)
+	for i in 7:
+		var x := 1.2 + i * 2.3
+		beam(Vector3(x - 0.9, 0, -0.35), Vector3(x + 0.9, 0, -0.35), 0.22, l, li * 0.3)
+		box(Vector3(x, -1.2, 0.55), Vector3(0.1, 0.1, 0.6), c, 0.1)
+	box(Vector3(0.12, 0, 0), Vector3(0.24, 2.6, 0.7), hot, 0.9)
+	box(Vector3(14.5, 0, -9.0), Vector3(1.4, 1.8, 18.0), c, 0.05)
+	motion = FLASH
+	box(Vector3(0.12, -1.35, 0.1), Vector3(0.3, 0.1, 0.3), "ff4a3a", 1.6)
+	motion = STATIC
+
+
+func _bridge_car() -> void:
+	var c: String = {"neon": "becfff", "space": "dff8ff", "toon": LEMON, "deco": GOLD, "plastic": "d9541e"}[k]
+	for i in 3:
+		box(Vector3((i - 1) * 1.9, 0, 0.25), Vector3(1.7, 1.0, 0.8), c, 0.1)
+		box(Vector3((i - 1) * 1.9, -0.52, 0.36), Vector3(1.3, 0.04, 0.3), "fff3c0" if k != "neon" else CYAN, 1.2)
+
+
+## Рамка рекламного щита 5.4×1.35 на мачте. Сам экран — отдельной поверхностью.
+func _board() -> void:
+	var w := 5.6
+	var c: String = {"neon": DARK, "space": "2a1458", "toon": INK, "deco": "17120f", "plastic": "20242e"}[k]
+	box(Vector3(0, 0.14, 0), Vector3(w + 0.3, 0.24, 1.75), c)
+	for z in [-0.88, 0.88]:
+		box(Vector3(0, 0, z), Vector3(w + 0.36, 0.2, 0.08), edge if k != "toon" else hot, 0.9)
+	for x in [-1.0, 1.0]:
+		box(Vector3(x * (w * 0.5 + 0.18), 0, 0), Vector3(0.08, 0.2, 1.84), edge if k != "toon" else hot, 0.9)
+		if k == "deco":
+			for j in 3:
+				box(Vector3(x * (1.5 - j * 0.4), 0.1, 1.05 + j * 0.16), Vector3(1.9 - j * 0.5, 0.2, 0.14), GOLD, 0.35)
+
+
+func _board_mast() -> void:
+	_board()
+	var c: String = {"neon": "1a2658", "space": "3a2478", "toon": INK, "deco": "2a2320", "plastic": STEEL}[k]
+	box(Vector3(0, 0.3, -6.0), Vector3(0.36, 0.36, 10.4), c)
+	motion = FLASH
+	box(Vector3(0, 0.1, 1.06), Vector3(0.2, 0.2, 0.2), "ff4a3a", 1.4)
+	motion = STATIC
+
+
+## Большой щит над дорогой.
+func _board_gate() -> void:
+	_board()
+	var c: String = {"neon": "1a2658", "space": "3a2478", "toon": INK, "deco": "2a2320", "plastic": STEEL}[k]
+	for x in [-1.0, 1.0]:
+		box(Vector3(x * 4.6, 0.3, -4.4), Vector3(0.4, 0.5, 11.0), c)
+		box(Vector3(x * 3.7, 0.3, 0.0), Vector3(1.9, 0.3, 0.3), c)
+		box(Vector3(x * 4.6, 0.02, -3.4), Vector3(0.12, 0.06, 6.0), edge, 0.9 if k != "toon" else 0.0)
+
+
+# --- Декорации событий --------------------------------------------------------------------------------
+
+func _set_ring() -> void:
+	match k:
+		"neon":
+			face_ring(Vector3.ZERO, 6.9, 0.22, 0.3, CYAN, 6, 1.4)
+			face_ring(Vector3(0, -0.1, 0), 6.5, 0.1, 0.2, PINK, 6, 1.6)
+		"space":
+			face_ring(Vector3.ZERO, 9.5, 0.16, 0.2, "aa80ff", 40, 1.0)
+			for i in 10:
+				var a := TAU * i / 10.0
+				spike(Vector3(cos(a) * 9.4, 0, sin(a) * 9.4), 0.3, 1.1, "dff8ff" if i % 2 else "ff62ee", 0.8, 4)
+		_:   # золотая шестерня вокруг всей дороги
+			face_ring(Vector3.ZERO, 7.2, 0.7, 0.5, BRASS, 40, 0.15)
+			face_ring(Vector3(0, -0.28, 0), 7.0, 0.12, 0.1, GOLD, 40, 0.9)
+			face_ring(Vector3(0, -0.28, 0), 6.6, 0.08, 0.1, IVORY, 40, 0.8)
+			for i in 20:
+				var from := _v.size()
+				box(Vector3(0, 0, 7.45), Vector3(0.9, 0.5, 0.7), GOLD, 0.3)
+				turn(from, Transform3D(Basis(Vector3(0, 1, 0), TAU * i / 20.0), Vector3.ZERO))
+
+
+func _set_inner() -> void:
+	face_ring(Vector3.ZERO, 6.15, 0.14, 0.2, GOLD, 32, 0.7)
+	for i in 8:
+		var a := TAU * i / 8.0
+		box(Vector3(cos(a) * 6.1, -0.1, sin(a) * 6.1), Vector3(0.42, 0.42, 0.42), hot if i % 2 == 0 else IVORY, 1.0)
+
+
+## Стенки неонового тоннеля: световые линии вдоль рёбер шестигранника.
+func _set_tube() -> void:
+	for i in 6:
+		var a := TAU * i / 6.0
+		var p := Vector3(cos(a) * 6.8, 4.0, 1.6 + sin(a) * 6.8)
+		box(p, Vector3(0.12, 8.0, 0.12), CYAN if i % 2 == 0 else PINK, 1.3)
+		var b := TAU * (i + 0.5) / 6.0
+		if sin(b) > -0.3:   # полупрозрачных стен нет: только частые бегущие штрихи
+			motion = FLASH
+			for j in 4:
+				box(Vector3(cos(b) * 6.0, j * 2.0 + 1.0, 1.6 + sin(b) * 6.0), Vector3(0.1, 0.9, 0.1), "a978ff", 1.2)
+			motion = STATIC
+
+
+func _set_cube() -> void:
+	var h := 1.3
+	for a in [-1.0, 1.0]:
+		for b in [-1.0, 1.0]:
+			box(Vector3(0, a * h, b * h), Vector3(h * 2.0, 0.12, 0.12), CYAN, 0.55)
+			box(Vector3(a * h, 0, b * h), Vector3(0.12, h * 2.0, 0.12), "ff62ee", 0.55)
+			box(Vector3(a * h, b * h, 0), Vector3(0.12, 0.12, h * 2.0), "aa80ff", 0.6)
+	spike(Vector3.ZERO, 0.5, 0.9, "b9a4ff", 0.35, 5)
+	spike(Vector3.ZERO, 0.5, -0.9, "7ad8ff", 0.3, 5)
+
+
+func _set_burst() -> void:
+	face_ring(Vector3(0, 0.12, 0), 2.7, 2.69, 0.1, INK, 26, 0.0, 0.62)
+	face_ring(Vector3(0, 0, 0), 2.4, 2.39, 0.1, "ff3d5a", 26, 0.4, 0.62)
+	face_ring(Vector3(0, -0.12, 0), 1.75, 1.74, 0.1, LEMON, 22, 0.55, 0.64)
+	face_ring(Vector3(0, -0.24, 0), 1.0, 0.99, 0.1, "fff6c8", 18, 0.7, 0.7)
+	for i in 6:
+		var a := TAU * (i + 0.5) / 6.0
+		box(Vector3(cos(a) * 3.0, -0.1, sin(a) * 3.0), Vector3(0.4, 0.4, 0.4), ["35b6ff", LEMON, "ff3d5a"][i % 3], 0.4)
+
+
+func _set_frame() -> void:
+	for s in [-1.0, 1.0]:
+		for x in [4.5, 6.9]:
+			box(Vector3(s * x, 0, 2.6), Vector3(0.36, 0.8, 8.4), "3a3f4d")
+		box(Vector3(s * 5.7, 0, 0.1), Vector3(2.2, 1.5, 0.5), "20242e")
+	box(Vector3(0, 0, 6.8), Vector3(14.6, 1.1, 0.8), "566375")
+	box(Vector3(0, -0.58, 6.8), Vector3(14.0, 0.06, 0.24), "ffc414", 0.5)
+	motion = FLASH
+	for i in 5:
+		box(Vector3((i - 2) * 2.9, -0.6, 6.3), Vector3(0.4, 0.2, 0.22), AMBER, 1.6)
+	motion = STATIC
+
+
+func _set_head() -> void:
+	box(Vector3(0, 0, 0.85), Vector3(1.9, 1.3, 1.3), "cc5a19", 0.08)
+	box(Vector3(0, -0.68, 0.85), Vector3(1.6, 0.06, 0.3), LEMON, 0.7)
+	box(Vector3(0, 0, 0.2), Vector3(2.0, 1.4, 0.16), "9fa7b4", 0.1)
+	box(Vector3(0, 0, 3.6), Vector3(0.44, 0.44, 4.4), "9fa7b4", 0.05)
 
 
 # --- Дальний план ------------------------------------------------------------------------------

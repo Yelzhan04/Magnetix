@@ -80,7 +80,7 @@ func tail() -> float:
 
 ## Курс и высота конца трассы: по ним генератор решает, куда повернуть.
 func end_yaw() -> float:
-	return _yaw
+	return wrapf(_yaw, -PI, PI)   # после спирали курс тот же, хотя угол вырос на полный оборот
 
 
 func end_z() -> float:
@@ -89,6 +89,7 @@ func end_z() -> float:
 
 ## Добавить сегмент. Поля (все необязательны, кроме len и n):
 ##   len — длина, n — полос, turn — поворот (рад), bend — «змейка» туда и обратно (рад),
+##   bends — сколько раз «змейка» качнётся, bank — во сколько раз сильнее обычного наклон в повороте,
 ##   dh — подъём, wave/waves — волны, twist — обороты «бочки», fork — длина съезда развилки,
 ##   lift — высота рукавов [лево, право], wa/wb/mix — мир и плавная смена на другой мир.
 func append(sec: Dictionary) -> void:
@@ -106,6 +107,8 @@ func append(sec: Dictionary) -> void:
 	var yaw0 := _yaw
 	var turn := float(sec.get("turn", 0.0))
 	var bend := float(sec.get("bend", 0.0))
+	var bends := float(sec.get("bends", 1.0))
+	var bank := float(sec.get("bank", 1.0))
 	var dh := float(sec.get("dh", 0.0))
 	var wave := float(sec.get("wave", 0.0))
 	var waves := float(sec.get("waves", 2.0))
@@ -118,7 +121,7 @@ func append(sec: Dictionary) -> void:
 	for k in count:
 		var u := float(k + 1) / count
 		var i := head % N
-		var yaw := yaw0 + turn * ease_in_out(u) + bend * (0.5 - 0.5 * cos(TAU * u))
+		var yaw := yaw0 + turn * ease_in_out(u) + bend * (0.5 - 0.5 * cos(TAU * u) if bends == 1.0 else sin(TAU * bends * u) * sin(PI * u))
 		var h := _shape(u, dh, wave, waves)
 		var pitch := atan((h - before) / STEP)
 		before = h
@@ -127,7 +130,7 @@ func append(sec: Dictionary) -> void:
 		yaw_was = yaw
 		pos[i] = _p
 		var tw := TAU * spins * ease_in_out(u)
-		ang[i] = Vector3(yaw, pitch, clampf(curve * 6.5, -0.42, 0.42) + tw)
+		ang[i] = Vector3(yaw, pitch, clampf(curve * 6.5 * bank, -0.42 * bank, 0.42 * bank) + tw)
 		twist[i] = tw
 		_p += Vector3(sin(mid) * cos(pitch), cos(mid) * cos(pitch), sin(pitch)) * STEP
 		_z += sin(pitch) * STEP
