@@ -43,7 +43,7 @@ func _tick(_dt: float) -> void:
 		var pl := near.player(self)
 		if pl and pl.alive and pl.global_position.y - global_position.y < arm and pl.global_position.y > global_position.y - radius:
 			_armed_at = t
-			AudioManager.play("laser_warn", -6.0, 1.5)
+			AudioManager.play("warn_mine", -5.0)
 		return
 	var k := _since()
 	if not _exploded and k >= fuse:

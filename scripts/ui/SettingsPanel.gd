@@ -1,6 +1,6 @@
 class_name SettingsPanel
 extends Control
-## Настройки: звуки, музыка, вибрация, счётчик FPS («Вкл/Выкл»), качество графики, язык, документы.
+## Настройки: звуки, музыка, вибрация, «Меньше движения», счётчик FPS («Вкл/Выкл»), качество графики, язык, документы.
 ## Используется в паузе и в главном меню. Всё сохраняется сразу (SaveManager).
 
 signal closed
@@ -28,6 +28,7 @@ func _ready() -> void:
 	_toggle_row(v, "vibration", Loc.t("SET_VIBRATION"), bool(SaveManager.get_setting("vibration", true)), func(on: bool) -> void:
 		SaveManager.set_setting("vibration", on)
 		AudioManager.vibrate(30))
+	_toggle_row(v, "motion", Loc.t("SET_REDUCE_MOTION"), Stage3D.reduce_motion or bool(SaveManager.get_setting("reduce_motion", false)), Stage3D.set_reduce_motion)
 	_toggle_row(v, "fps", Loc.t("SET_FPS"), PerfProbe.overlay_on, func(on: bool) -> void:
 		SaveManager.set_setting("fps_overlay", on)
 		PerfProbe.set_overlay(on))

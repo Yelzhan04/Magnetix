@@ -359,6 +359,7 @@ func _connect_game() -> void:
 		hud.popup(text, c, _screen(at if at != Vector2.INF else player.global_position) + Vector2(0, -60)))
 	obstacles.near_miss.connect(func(_src: Node, at: Vector2) -> void: combo.add("near_miss", at))
 	events.started.connect(_on_event_started)
+	events.finished.connect(func(_type: String) -> void: stage.set_event(not events.active_types().is_empty()))
 	combo.tier_up.connect(_on_tier_up)
 	world.mechanic.connect(_on_mechanic)
 	world.first_seen.connect(_on_mech_seen)
@@ -493,6 +494,7 @@ func _update_music() -> void:
 	if not events.active_types().is_empty():
 		k = maxf(k, 0.85)
 	AudioManager.set_intensity(k)
+	stage.set_combo([0.0, 0.35, 0.6, 1.0][combo.level()])
 	AudioManager.set_danger(player.health.hp == 1 and player.health.max_hp > 1)
 
 
@@ -547,7 +549,8 @@ func _on_damaged(hp: int, reason: String) -> void:
 	if _autoplay:
 		print("AUTOPLAY: HIT %s hp=%d at %s t=%.2f" % [reason, hp, player.global_position.round(), _time])
 	hud.damage_flash()
-	camera.shake(0.55)
+	camera.shake(0.4)
+	camera.push(-player.side_velocity(), 1.0)   # шар уже отброшен от препятствия: удар с другой стороны
 	combo.break_combo()
 	_precise = {}
 	_clean_t = 0.0
@@ -695,6 +698,7 @@ func _on_event_started(_type: String, title: String, c: Color) -> void:
 	hud.banner(title, c, 1.4)
 	if _autoplay:
 		print("AUTOPLAY: EVENT %s t=%.2f" % [_type, _time])
+	stage.set_event(true)
 	camera.shake(0.25)
 
 

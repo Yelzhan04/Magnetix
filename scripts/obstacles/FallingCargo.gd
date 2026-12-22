@@ -52,12 +52,12 @@ func _tick(_dt: float) -> void:
 		if _auto:
 			_start = t
 			if is_near_player(900.0):
-				AudioManager.play("alarm", -14.0, 1.6)
+				AudioManager.play("warn_cargo", -9.0)
 			return
 		var pl := near.player(self)
 		if pl and pl.alive and pl.global_position.y - global_position.y < trigger and pl.global_position.y > global_position.y:
 			_start = t
-			AudioManager.play("alarm", -12.0, 1.4)
+			AudioManager.play("warn_cargo", -7.0)
 		return
 	if not _landed and t >= _land_at():
 		_landed = true

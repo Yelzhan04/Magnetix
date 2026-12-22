@@ -26,6 +26,7 @@ const EVENT_LIGHT := [
 	{"c": "ffc04a", "glow": 1.55, "sky": Color(1.5, 1.2, 0.8)},     # Golden Spiral
 	{"c": "ff5a1e", "glow": 1.45, "sky": Color(1.7, 0.8, 0.6)},     # Factory Overload
 ]
+const TILT_RUN := deg_to_rad(5.0)   # предел наклона камеры
 const PULSE_STEP := 500.0      # через сколько метров волна света по трассе
 const HAZE := ["0a1a44", "2a1160", "ffd9a0", "20130c", "3a2620"]
 
@@ -194,6 +195,7 @@ func reset(s: RunSim) -> void:
 	_lean = 0.0
 	_near = 0.0
 	_pulse_s = -100.0
+	record_s = 0.0
 	ball.set_pole(_pole(), true)
 	update(0.0)
 
@@ -487,6 +489,7 @@ func update(delta: float) -> void:
 	energy = move_toward(energy, 0.0 if ev.is_empty() else 1.0, delta * 1.1)
 	life.update(delta)
 	debris.update(delta)
+	_place_record()
 	_place_ball(delta)
 	_place_camera(delta)
 	_light_world(delta)
@@ -794,6 +797,64 @@ func pulse() -> void:
 	_pulse_s = sim.s - 4.0
 
 
+## Отметка рекорда: золотая клетчатая линия поперёк дороги и две стойки с флажками за её краями.
+## Лежит вровень с дорогой и ничего не закрывает. record_s — место на трассе, 0 — рекорда нет.
+var record_s := 0.0
+var _record: MultiMeshInstance3D
+const RECORD_TILES := 16
+
+
+func set_record(meters: int) -> void:
+	record_s = meters + RunSim.START if meters > 0 else 0.0
+
+
+func _place_record() -> void:
+	var ds := record_s - sim.s
+	var on := record_s > 0.0 and ds > -8.0 and ds < 90.0 and record_s < sim.path.length() - 2.0
+	if _record:
+		_record.visible = on
+	if not on:
+		return
+	if _record == null:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = BoxMesh.new()
+		mm.instance_count = RECORD_TILES + 4
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.vertex_color_use_as_albedo = true
+		_record = MultiMeshInstance3D.new()
+		_record.multimesh = mm
+		_record.material_override = mat
+		_record.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_record.custom_aabb = AABB(Vector3(-9, -9, -9), Vector3(18, 18, 18))
+		add_child(_record)
+	var p := sim.path
+	var base := p.frame(record_s).origin + Vector3(0, 0, rise(ds))
+	_record.position = base
+	var mm := _record.multimesh
+	var hw := p.half_width(record_s)
+	var w := hw * 4.0 / RECORD_TILES
+	for i in RECORD_TILES:
+		var x := -hw + w * (i / 2 + 0.5)
+		var lane := clampi(int((x + hw - RunPath.EDGE) / RunPath.LANE), 0, 7)
+		var tr := p.place(record_s + 0.45 * (i % 2), x, 0.03)
+		var gone := absf(x) < hw - RunPath.EDGE and p.is_hole(record_s, lane)
+		tr.basis = tr.basis * Basis.from_scale(Vector3(0.001 if gone else w, 0.45, 0.02))
+		tr.origin += Vector3(0, 0, rise(ds)) - base
+		mm.set_instance_transform(i, tr)
+		mm.set_instance_color(i, Color("ffd34d") if (i / 2 + i % 2) % 2 == 0 else Color("3a2a08"))
+	for i in 4:
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var flag := i >= 2
+		var tr := p.place(record_s, side * (hw + (0.55 if flag else 0.2)), 2.05 if flag else 1.2)
+		tr.basis = tr.basis * Basis.from_scale(Vector3(0.7, 0.05, 0.5) if flag else Vector3(0.09, 0.09, 2.4))
+		tr.origin += Vector3(0, 0, rise(ds)) - base
+		mm.set_instance_transform(RECORD_TILES + i, tr)
+		mm.set_instance_color(RECORD_TILES + i, Color("ffd34d") if flag else Color("fff3c4"))
+
+
 # --- Шар, камера, свет ----------------------------------------------------------------------------------------
 
 func _place_ball(delta: float) -> void:
@@ -850,12 +911,17 @@ func _place_camera(delta: float) -> void:
 	var fast := clampf((sim.speed - RunDirector.V0) / 30.0, 0.0, 1.0)
 	# на скорости камера ближе и ниже, в событиях-тоннелях ещё ближе: стены проносятся рядом
 	var tunnel := energy if _event_kind in [0, 3, 4] else energy * 0.4
-	_near = lerpf(_near, 0.75 * fast + (0.7 if sim.smashing() else 0.0) + 0.35 * tunnel, 1.0 - exp(-delta * 2.6))
+	_near = 0.0 if reduce_motion else lerpf(_near, 0.75 * fast + (0.7 if sim.smashing() else 0.0) + 0.35 * tunnel, 1.0 - exp(-delta * 2.6))
 	var back := p.frame(maxf(p.tail(), sim.s - 6.2 + _near), 0.45)
 	var ahead := p.frame(sim.s + 9.5, 0.45)
 	var near_f := p.frame(sim.s, 0.45)
 	var eye := back.origin + back.basis.x * _cam_x * 0.72 + near_f.basis.z * (3.85 + _cam_z * 0.8)
 	var look := ahead.origin + ahead.basis.x * _cam_x * 0.62 + ahead.basis.z * (_cam_z * 0.5 - 1.2)
+	if reduce_motion:   # «Меньше движения»: камера просто едет за шаром
+		shake = 0.0
+		_kick_v = Vector3.ZERO
+		_kick = Vector3.ZERO
+		_fov_kick = 0.0
 	shake = move_toward(shake, 0.0, delta * 2.2)
 	if shake > 0.0:
 		var a := shake * shake * 0.35
@@ -871,9 +937,10 @@ func _place_camera(delta: float) -> void:
 	var a1 := p.ang[p._i(sim.s + 11.0) % RunPath.N].x
 	_lean = lerpf(_lean, clampf(wrapf(a1 - a0, -PI, PI) * 0.16, -0.09, 0.09), 1.0 - exp(-delta * 3.5))
 	_roll = lerpf(_roll, clampf(sim.side_v * 0.004, -0.05, 0.05), 1.0 - exp(-delta * 8.0))
-	camera.transform = Transform3D(Basis.IDENTITY, eye).looking_at(look, near_f.basis.z.rotated(near_f.basis.y, _roll + _lean + 0.02 * tunnel * sin(_t * 1.1)))
+	var tilt := 0.0 if reduce_motion else clampf(_roll + _lean + 0.02 * tunnel * sin(_t * 1.1), -TILT_RUN, TILT_RUN)
+	camera.transform = Transform3D(Basis.IDENTITY, eye).looking_at(look, near_f.basis.z.rotated(near_f.basis.y, tilt))
 	_fov_kick = move_toward(_fov_kick, 0.0, delta * 14.0)
-	_fov_speed = lerpf(_fov_speed, 8.0 * fast + (7.0 if sim.smashing() else 0.0) + 4.0 * tunnel, 1.0 - exp(-delta * 3.0))
+	_fov_speed = 0.0 if reduce_motion else lerpf(_fov_speed, 8.0 * fast + (7.0 if sim.smashing() else 0.0) + 4.0 * tunnel, 1.0 - exp(-delta * 3.0))
 	camera.fov = base_fov + 3.0 - _fov_kick + _fov_speed
 	var fade := clampf((sim.speed - 22.0) / 16.0, 0.0, 1.0) if sim.alive else 0.0
 	_lines.color = Color(1, 1, 1, 0.34 * fade)

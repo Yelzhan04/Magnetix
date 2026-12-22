@@ -14,6 +14,10 @@ extends Camera2D
 @export var side_sway: float = 18.0
 
 var _shake := 0.0
+var _push := Vector2.ZERO      # толчок в сторону удара: пружина, px
+var _push_v := Vector2.ZERO
+var _tired := 0.0              # сколько ударов было только что: частые толкают слабее
+const PUSH_MAX := 26.0
 var _t := 0.0
 
 
@@ -29,7 +33,16 @@ func snap() -> void:
 
 
 func shake(amount: float = 1.0) -> void:
-	_shake = maxf(_shake, amount)
+	if not Stage3D.reduce_motion:
+		_shake = maxf(_shake, amount)
+
+
+## Толчок в сторону удара. Серия ударов подряд не раскачивает экран: каждый следующий слабее.
+func push(dir: Vector2, amount: float = 1.0) -> void:
+	if Stage3D.reduce_motion or dir == Vector2.ZERO:
+		return
+	_push_v += dir.normalized() * 620.0 * amount / (1.0 + _tired)
+	_tired = minf(_tired + 1.0, 4.0)
 
 
 func _target_pos() -> Vector2:
@@ -52,13 +65,16 @@ func _physics_process(delta: float) -> void:
 	_t += delta
 	if target:
 		global_position = global_position.lerp(_desired(), 1.0 - exp(-follow_speed * delta))
+	_tired = move_toward(_tired, 0.0, delta * 0.8)
+	_push_v += (-_push * 260.0 - _push_v * 24.0) * delta
+	_push = (_push + _push_v * delta).limit_length(PUSH_MAX)
 	if _shake > 0.0:
 		# Гладкая тряска на синусах вместо случайных рывков
 		var k := _shake * _shake * 22.0
-		offset = Vector2(sin(_t * 47.0) + sin(_t * 31.0) * 0.5, cos(_t * 43.0) + sin(_t * 23.0) * 0.5) * k
+		offset = Vector2(sin(_t * 47.0) + sin(_t * 31.0) * 0.5, cos(_t * 43.0) + sin(_t * 23.0) * 0.5) * k + _push
 		_shake = move_toward(_shake, 0.0, delta * 2.5)
 	else:
-		offset = Vector2.ZERO
+		offset = _push if _push.length_squared() > 0.01 else Vector2.ZERO
 
 
 func _ready() -> void:

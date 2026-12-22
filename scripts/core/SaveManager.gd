@@ -54,7 +54,7 @@ static func defaults() -> Dictionary:
 		"skins_owned": ["default"],
 		"skin": "default",
 		"style": "classic",
-		"settings": {"music_volume": 0.8, "sfx_volume": 1.0, "vibration": true, "quality": default_quality(), "quality_v": 4, "fps_overlay": false, "language": "auto"},
+		"settings": {"music_volume": 0.8, "sfx_volume": 1.0, "vibration": true, "quality": default_quality(), "quality_v": 4, "fps_overlay": false, "reduce_motion": false, "language": "auto"},
 		"committed_runs": [],
 		"stats": {"runs": 0, "wins": 0, "deaths": 0, "perfect_runs": 0, "best_combo": 0, "near_total": 0, "precise_total": 0},
 		"achievements": {},

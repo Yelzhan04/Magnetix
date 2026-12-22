@@ -74,7 +74,7 @@ func _tick(_dt: float) -> void:
 		var ahead := pl.global_position.y - global_position.y
 		if ahead < trigger and ahead > -radius:
 			ignite(fuse)
-			AudioManager.play("laser_warn", -8.0, 1.8)
+			AudioManager.play("warn_tnt", -5.0)
 	if not _exploded and t >= _boom_at:
 		_explode()
 	if _exploded and t > _boom_at + blast_t + 0.1:

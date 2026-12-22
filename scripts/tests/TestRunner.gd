@@ -27,6 +27,17 @@ func _ready() -> void:
 		await RunTests.new(self).all()
 		_finish()
 		return
+	if "--only=languages" in OS.get_cmdline_user_args():
+		await _run("языки: выбор, язык устройства, сохранение, все ключи", _test_languages)
+		await _run("языки: шрифты содержат все символы", _test_glyphs)
+		_finish()
+		return
+	if "--only=screens" in OS.get_cmdline_user_args():
+		await _run("камера уровней: шар внизу экрана, обзор вперёд, наклон, портал, «Меньше движения»", _test_camera)
+		await _run("звук: предупреждения не обрываются, у опасностей и событий свои звуки", _test_sound_ranks)
+		await _run("итоги уровня: «Подробнее», «осталось N%» и совет для каждой причины", _test_results)
+		_finish()
+		return
 	await _run("все скрипты компилируются (меню, магазин, UI)", _test_scripts_compile)
 	await _run("сохранение и загрузка", _test_save_load)
 	await _run("повреждённый файл → резервная копия", _test_save_corrupt)
@@ -46,6 +57,9 @@ func _ready() -> void:
 	await _run("Атласы интерфейса и границы спрайтов", _test_atlases)
 	await _run("планшет: экран без чёрных полос", _test_tablet_fit)
 	await _run("настройки: переключатели звука и перенос старой громкости", _test_sound_switches)
+	await _run("камера уровней: шар внизу экрана, обзор вперёд, наклон, портал, «Меньше движения»", _test_camera)
+	await _run("звук: предупреждения не обрываются, у опасностей и событий свои звуки", _test_sound_ranks)
+	await _run("итоги уровня: «Подробнее», «осталось N%» и совет для каждой причины", _test_results)
 	await _run("3D-модели предметов: у каждой фигуры есть лицевая грань", _test_models)
 	await _run("качество графики: ступени, ручной выбор, перенос старых настроек", _test_quality)
 	await _run("пул эффектов: узлы переиспользуются, лимит соблюдается", _test_vfx_pool)
@@ -909,6 +923,137 @@ func _test_sound_switches(e: Array[String]) -> void:
 	SaveManager.data["settings"] = was
 	for bus in AudioManager.VOLUMES:
 		AudioManager.set_volume(bus, float(was.get(AudioManager.SETTING_KEYS[bus], AudioManager.VOLUMES[bus])), false)
+
+
+func _test_camera(e: Array[String]) -> void:
+	SaveManager.set_setting("reduce_motion", false)
+	var st := Stage3D.new()
+	add_child(st)
+	var ball := (load("res://scenes/player/Player.tscn") as PackedScene).instantiate() as MagnetBall
+	add_child(ball)
+	ball.set_physics_process(false)
+	ball.teleport(Vector2(360, 0))
+	st.player = ball
+	var cam2 := GameCamera.new()
+	add_child(cam2)
+	st.cam2d = cam2
+	var h := float(get_viewport().get_visible_rect().size.y)
+	for speed: float in [300.0, 350.0, 395.0]:
+		for calm: bool in [false, true]:
+			for event_on: bool in [false, true]:
+				Stage3D.reduce_motion = calm
+				st.set_event(event_on)
+				st.set_combo(1.0)
+				ball.forward_speed = speed
+				for x: float in [70.0, 360.0, 650.0]:
+					ball.teleport(Vector2(x, 0))
+					ball.velocity = Vector2(1400.0, -speed)
+					for i in 180:
+						st._process(1.0 / 60.0)
+					var what := "скорость %d, x %d, событие %s, спокойно %s" % [speed, x, event_on, calm]
+					var y := st.screen_pos(ball.global_position).y / h
+					_check(e, y > 0.55 and y < 0.86, "%s: шар на %.2f высоты экрана" % [what, y])
+					# препятствие видно не позже чем за 1,5 с, и с бонусом скорости тоже
+					var far := st.screen_pos(ball.global_position + Vector2(0, -speed * 1.45 * 1.5)).y / h
+					_check(e, far > 0.0, "%s: за 1,5 с до встречи препятствие вне экрана (%.2f)" % [what, far])
+					var tilt := absf(rad_to_deg(asin(clampf(st.camera.global_basis.x.y, -1.0, 1.0))))
+					_check(e, tilt <= (0.01 if calm else Stage3D.TILT_MAX + 0.01), "%s: наклон %.2f°" % [what, tilt])
+					_check(e, not calm or is_equal_approx(st.camera.fov, st.base_fov), "%s: обзор меняется при «Меньше движения»" % what)
+	# толчки: выключены настройкой, частые слабее первого, всегда в пределах
+	Stage3D.reduce_motion = true
+	cam2.shake(1.0)
+	cam2.push(Vector2.RIGHT)
+	st.zoom_punch(6.0)
+	_check(e, cam2._shake == 0.0 and cam2._push_v == Vector2.ZERO and st._fov_kick == 0.0, "«Меньше движения» не убрало толчки")
+	Stage3D.reduce_motion = false
+	cam2.push(Vector2.RIGHT)
+	var first := cam2._push_v.x
+	cam2.push(Vector2.RIGHT)
+	_check(e, first > 0.0 and cam2._push_v.x - first < first * 0.6, "второй удар подряд толкает не слабее первого")
+	var peak := 0.0
+	for i in 120:
+		cam2.push(Vector2.RIGHT, 3.0)
+		cam2._physics_process(1.0 / 60.0)
+		peak = maxf(peak, absf(cam2.offset.x))
+	_check(e, peak <= GameCamera.PUSH_MAX + 0.01, "толчок камеры %.0f px" % peak)
+	# портал: камера доезжает за четверть секунды, а не перескакивает
+	ball.velocity = Vector2.ZERO
+	ball.teleport(Vector2(360, 0))
+	for i in 180:
+		st._process(1.0 / 60.0)
+	var before := st._follow.y
+	ball.teleport(Vector2(360, -700))
+	st._process(1.0 / 60.0)
+	_check(e, st._follow.y - before < 3.0, "после портала камера перескочила на %.1f" % (st._follow.y - before))
+	for i in 16:
+		st._process(1.0 / 60.0)
+	_check(e, absf(st._follow.y - before - 7.0) < 0.05, "камера не догнала шар после портала")
+	SaveManager.set_setting("reduce_motion", true)
+	var st2 := Stage3D.new()
+	add_child(st2)
+	_check(e, Stage3D.reduce_motion, "«Меньше движения» не загрузилось из сохранения")
+	SaveManager.set_setting("reduce_motion", false)
+	Stage3D.reduce_motion = false
+	for n: Node in [st2, st, cam2, ball]:
+		n.queue_free()
+	await get_tree().process_frame
+
+
+func _test_sound_ranks(e: Array[String]) -> void:
+	for n: String in AudioManager.DANGER_SOUNDS + AudioManager.DECOR_SOUNDS + EventManager.SOUNDS.values() + ["ev_end", "mech_tick", "mech_crane"]:
+		_check(e, AudioManager.has_sfx(n), "нет звука %s" % n)
+	for t in EventManager.TYPES:
+		_check(e, EventManager.SOUNDS.has(t), "у события %s нет своего звука" % t)
+	# все плееры заняты: предупреждение вытесняет фон, потом действие; действие не трогает предупреждения
+	var ranks: Array[int] = AudioManager._ranks.duplicate()
+	for p in AudioManager._pool:
+		p.stream = AudioManager.sfx_stream("run_wind")
+		p.volume_db = -80.0
+		p.play()
+	AudioManager._ranks.fill(2)
+	_check(e, AudioManager.pick_slot(1) == -1 and AudioManager.pick_slot(0) == -1, "предупреждение можно оборвать")
+	_check(e, AudioManager.pick_slot(2) >= 0, "новое предупреждение не прозвучит")
+	AudioManager._ranks[5] = 1
+	AudioManager._ranks[9] = 0
+	_check(e, AudioManager.pick_slot(2) == 9 and AudioManager.pick_slot(1) == 9, "первым должен уступить фон")
+	AudioManager._ranks[9] = 2
+	_check(e, AudioManager.pick_slot(2) == 5 and AudioManager.pick_slot(0) == -1, "фон оборвал звук действия")
+	AudioManager._ranks.assign(ranks)
+	for p in AudioManager._pool:
+		p.stop()
+
+
+func _test_results(e: Array[String]) -> void:
+	var reasons := {"platform_hit": true, "wall_hit": true}
+	for dir: String in ["res://scripts/obstacles/", "res://scripts/level/"]:
+		for f in DirAccess.get_files_at(dir):
+			if f.ends_with(".gd"):
+				for part in FileAccess.get_file_as_string(dir + f).split("reason = \"").slice(1):
+					reasons[part.get_slice("\"", 0)] = true
+	for skip: String in ["time", "gravity", "portal", ""]:   # эти зоны шар не ранят
+		reasons.erase(skip)
+	_check(e, reasons.size() > 20, "причины поражения не нашлись")
+	for r: String in reasons:
+		_check(e, GameHUD.tip_text(r) != "", "нет совета для причины %s" % r)
+	var hud := GameHUD.new()
+	add_child(hud)
+	hud.show_game_over("spikes", {"progress": 0.27}, false)
+	var left := hud.find_child("Left", true, false) as Label
+	_check(e, left != null and left.text == Loc.t("LOSE_LEFT", {"n": 73}), "«осталось» неверно")
+	hud.show_game_over("laser", {"progress": 0.999}, false)
+	SaveManager.new_achievements = Achievements.all().slice(0, 7)
+	hud.show_victory({"stars": 2, "coins": 5, "perfect": false}, true)
+	var box := hud._overlay.find_child("Details", true, false) as Control
+	var more := hud._overlay.find_child("More", true, false) as Button
+	_check(e, box != null and not box.visible, "подробности видны сразу")
+	more.pressed.emit()
+	_check(e, box.visible and not more.visible, "«Подробнее» не открылось")
+	for i in 4:
+		await get_tree().process_frame
+	var tall := (box.get_parent().get_parent() as Control).get_combined_minimum_size().y
+	_check(e, tall <= hud.root.size.y, "с подробностями окно выше экрана: %d" % tall)
+	hud.queue_free()
+	await get_tree().process_frame
 
 
 func _test_tablet_fit(e: Array[String]) -> void:

@@ -14,6 +14,27 @@ static var current: Stage3D
 @export var lead: float = 2.7
 @export var follow_speed: float = 8.0
 
+## Камера уровней откликается на забег: на быстрых уровнях смотрит дальше вперёд, со скоростью
+## и комбо чуть расширяет обзор, наклоняется в перелёте между стенами, а на событии уровня
+## встаёт отвеснее, чтобы удары были видны раньше. Повороты трассы и управление не меняются.
+const LEAD_FAST := 3.4             # обзор вперёд на самых быстрых уровнях, ед. 3D
+const SPEED_SLOW := 300.0          # скорости уровней, px/с
+const SPEED_FAST := 395.0
+const ZOOM_MAX := 3.0              # расширение обзора от скорости и комбо, градусы
+const TILT_MAX := 1.5              # наклон в перелёте, градусы
+const TILT_SPEED := 900.0          # боковая скорость, при которой наклон полный, px/с
+const EVENT_PITCH := 28.0
+const GLIDE_T := 0.25              # плавный перенос камеры после портала, с
+const GLIDE_JUMP := 1.5            # скачок шара за кадр, который считается порталом, ед. 3D
+
+## Настройка «Меньше движения»: без тряски, наклонов и изменения обзора (уровни и INFINITE RUN).
+static var reduce_motion := false
+
+
+static func set_reduce_motion(on: bool) -> void:
+	reduce_motion = on
+	SaveManager.set_setting("reduce_motion", on)
+
 var theme: Theme3D
 var env := Environment.new()
 var world_env := WorldEnvironment.new()
@@ -85,12 +106,20 @@ var _follow := Vector3.ZERO
 var _fov_kick := 0.0
 var _fov_speed := 0.0
 var _fov_speed_target := 0.0
+var _combo_k := 0.0
+var _event_on := false
+var _pitch := -1.0
+var _tilt := 0.0
+var _glide := 0.0
+var _glide_from := Vector3.ZERO
+var _last_y := INF
 var _tint := Color(0, 0, 0, 0)
 var _tint_target := Color(0, 0, 0, 0)
 
 
 func _enter_tree() -> void:
 	current = self
+	reduce_motion = bool(SaveManager.get_setting("reduce_motion", false))
 
 
 func _exit_tree() -> void:
@@ -245,7 +274,8 @@ func attach_player(p: MagnetBall, skin: Dictionary) -> void:
 	ball.light.visible = real_lights
 	ball.position = Theme3D.to3d(p.global_position)
 	p.view = ball
-	_follow = Vector3(0, ball.position.y + lead, 0)
+	_follow = Vector3(0, ball.position.y + lead_for(p.forward_speed), 0)
+	_last_y = INF
 
 
 ## Прогрев шейдеров. Шейдер компилируется в момент первой отрисовки материала: без прогрева
@@ -434,7 +464,23 @@ func _set_auto_level(lv: int) -> void:
 
 ## «Удар» зума — для особых бонусов (щит, импульс, кристалл).
 func zoom_punch(amount: float = 6.0) -> void:
-	_fov_kick = maxf(_fov_kick, amount)
+	if not reduce_motion:
+		_fov_kick = maxf(_fov_kick, amount)
+
+
+## Комбо 0..1 чуть расширяет обзор.
+func set_combo(k: float) -> void:
+	_combo_k = clampf(k, 0.0, 1.0)
+
+
+## Идёт событие уровня: камера плавно встаёт отвеснее.
+func set_event(on: bool) -> void:
+	_event_on = on
+
+
+## Обзор вперёд для скорости уровня.
+func lead_for(speed: float) -> float:
+	return lerpf(lead, maxf(lead, LEAD_FAST), clampf(inverse_lerp(SPEED_SLOW, SPEED_FAST, speed), 0.0, 1.0))
 
 
 ## Эффект скорости: расширение обзора.
@@ -468,18 +514,33 @@ func _process(delta: float) -> void:
 	if _adaptive:
 		_watch_perf()
 	var b3 := Theme3D.to3d(p2)
-	var want := Vector3(clampf(b3.x / 3.2, -1.0, 1.0) * 0.35, b3.y + lead, 0.0)
-	_follow = _follow.lerp(want, 1.0 - exp(-follow_speed * delta))
-	_follow.y = maxf(_follow.y, want.y - 1.2)
+	var want := Vector3(clampf(b3.x / 3.2, -1.0, 1.0) * 0.35, b3.y + lead_for(player.forward_speed), 0.0)
+	if b3.y - _last_y > GLIDE_JUMP:   # портал: камера доезжает до шара, а не перескакивает
+		_glide = 1.0
+		_glide_from = _follow
+	_last_y = b3.y
+	if _glide > 0.0:
+		_glide = maxf(0.0, _glide - delta / GLIDE_T)
+		_follow = want.lerp(_glide_from, _glide * _glide * _glide)
+	else:
+		_follow = _follow.lerp(want, 1.0 - exp(-follow_speed * delta))
+		_follow.y = maxf(_follow.y, want.y - 1.2)
 	var shake := Vector3.ZERO
 	if cam2d:
 		shake = Vector3(cam2d.offset.x, -cam2d.offset.y, 0.0) * Theme3D.U
-	var pitch := deg_to_rad(pitch_deg)
+	var side := clampf(player.side_velocity().x / TILT_SPEED, -1.0, 1.0) if player.alive else 0.0
+	_tilt = 0.0 if reduce_motion else lerpf(_tilt, side * TILT_MAX, 1.0 - exp(-delta * 7.0))
+	var pitch_want := minf(pitch_deg, EVENT_PITCH) if _event_on and not reduce_motion else pitch_deg
+	_pitch = pitch_want if _pitch < 0.0 else lerpf(_pitch, pitch_want, 1.0 - exp(-delta * 2.5))
+	var pitch := deg_to_rad(_pitch)
 	var look := _follow + shake
 	camera.position = look + Vector3(0, -distance * sin(pitch), distance * cos(pitch))
-	camera.look_at(look, Vector3.UP)
+	camera.look_at(look, Vector3.UP.rotated(Vector3.BACK, deg_to_rad(-_tilt)))
 	_fov_kick = move_toward(_fov_kick, 0.0, delta * 14.0)
-	_fov_speed = lerpf(_fov_speed, _fov_speed_target, 1.0 - exp(-delta * 4.0))
+	var run := ZOOM_MAX * (0.5 * clampf(inverse_lerp(SPEED_SLOW, SPEED_FAST, player.forward_speed), 0.0, 1.0) + 0.5 * _combo_k)
+	_fov_speed = 0.0 if reduce_motion else lerpf(_fov_speed, maxf(_fov_speed_target, run), 1.0 - exp(-delta * (4.0 if _fov_speed_target > 0.0 else 1.5)))
+	if reduce_motion:
+		_fov_kick = 0.0
 	camera.fov = base_fov - _fov_kick + _fov_speed
 	if floor_mesh and _tint != _tint_target:
 		_tint = _tint.lerp(_tint_target, 1.0 - exp(-delta * 5.0))

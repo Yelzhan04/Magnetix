@@ -462,6 +462,12 @@ static func _icon_shape(ci, kind: String, r: Rect2, c: Color, fill: float) -> vo
 			for side in [-1.0, 1.0]:
 				ci.draw_line(ctr + Vector2(side * s * 0.31, -s * 0.16), ctr + Vector2(side * s * 0.31, s * 0.16), c, maxf(2.5, s * 0.06), true)
 				ci.draw_line(ctr + Vector2(side * s * 0.42, -s * 0.08), ctr + Vector2(side * s * 0.42, s * 0.08), c, maxf(2.5, s * 0.06), true)
+		"motion":   # шар на месте, волны движения перечёркнуты
+			for i in 3:
+				var wx := -s * 0.4 + i * s * 0.13
+				ci.draw_line(ctr + Vector2(wx, -s * (0.1 + 0.07 * i)), ctr + Vector2(wx, s * (0.1 + 0.07 * i)), Color(c, 0.45 + 0.2 * i), maxf(2.5, s * 0.07), true)
+			ci.draw_circle(ctr + Vector2(s * 0.2, 0), s * 0.2, c, true, -1.0, true)
+			ci.draw_line(ctr + Vector2(-s * 0.36, s * 0.38), ctr + Vector2(s * 0.36, -s * 0.38), c, maxf(3.0, s * 0.08), true)
 		"fps":
 			ci.draw_arc(ctr + Vector2(0, s * 0.12), s * 0.38, PI, TAU, 24, c, maxf(3.0, s * 0.09), true)
 			ci.draw_line(ctr + Vector2(0, s * 0.12), ctr + Vector2(s * 0.18, -s * 0.12), c, maxf(3.0, s * 0.08), true)

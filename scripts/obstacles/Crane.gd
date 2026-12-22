@@ -118,7 +118,7 @@ func _update_view(_delta: float) -> void:
 	_lamp.emission_energy_multiplier = (4.0 if fmod(t, 0.3) < 0.15 else 0.5) if moving else 1.0
 
 
-## Звук (аудит звука: кран двигал груз беззвучно): короткий гудок в начале каждого переезда,
+## Звук (аудит звука: кран двигал груз беззвучно): короткий низкий гудок в начале каждого переезда,
 ## только рядом с шаром — слышно, что груз сейчас поедет через трассу.
 var _snd_moving := false
 
@@ -128,5 +128,5 @@ func _tick(_dt: float) -> void:
 	var k := fposmod(t, period)
 	var moving := (k >= dwell and k < dwell + move_t) or k >= 2.0 * dwell + move_t
 	if moving and not _snd_moving and is_near_player(800.0):
-		AudioManager.play("alarm", -16.0, 0.8)
+		AudioManager.play("mech_crane", -11.0)
 	_snd_moving = moving

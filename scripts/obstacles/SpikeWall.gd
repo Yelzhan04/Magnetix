@@ -10,6 +10,7 @@ var axis := ""
 var amp := 0.0
 var period := 3.0
 var _base := Vector2.ZERO
+var _snd_side := 0
 
 
 func _init() -> void:
@@ -45,6 +46,13 @@ func _offset(tt: float) -> Vector2:
 
 func _tick(_dt: float) -> void:
 	position = _base + _offset(t)
+	if amp <= 0.0 or axis == "":
+		return
+	var side := 1 if cos(TAU * t / period) >= 0.0 else -1
+	if side != _snd_side:   # стена дошла до края и пошла обратно
+		if _snd_side != 0 and is_near_player(800.0):
+			AudioManager.play("mech_clank", -13.0)
+		_snd_side = side
 
 
 func _rect_at(c: Vector2) -> Rect2:

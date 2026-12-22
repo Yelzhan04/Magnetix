@@ -45,8 +45,11 @@ func _tick(_dt: float) -> void:
 	var s := Obstacle.cycle_state(t, off_t, warn_t, on_t) if stunned <= 0.0 else 0
 	if s != _state:
 		_state = s
-		if s == 2 and is_near_player(800.0):
-			AudioManager.play("zap", -6.0)
+		if is_near_player(800.0):
+			if s == 1:
+				AudioManager.play("warn_electric", -9.0)
+			elif s == 2:
+				AudioManager.play("zap", -6.0)
 
 
 func clearance(p: Vector2, r: float) -> float:

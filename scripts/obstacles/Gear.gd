@@ -139,6 +139,6 @@ func _tick(_dt: float) -> void:
 	if is_near_player(900.0):
 		match s:
 			1:
-				AudioManager.play("ui_tap", -12.0, 0.7)
+				AudioManager.play("mech_gear", -8.0)
 			2:
 				AudioManager.play("crusher", -9.0, 1.35)

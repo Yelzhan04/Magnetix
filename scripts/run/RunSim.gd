@@ -18,12 +18,13 @@ const DURATION := {"magnet": 10.0, "speed": 4.5, "phase": 6.0, "double": 10.0, "
 const SAFE_AFTER := 1.4         # неуязвимость после щита и после конца ускорения
 const GIFT := 25
 const START_TIME := 1.1
+const START := 6.0              # место шара на трассе в начале забега, м
 
 var path := RunPath.new()
 var director: RunDirector
 var seed_value := 0
 
-var s := 6.0
+var s := START
 var x := 0.0
 var z := 0.0
 var off := 0.0
@@ -70,7 +71,7 @@ func _init(seed_v: int, world: int = 0) -> void:
 
 ## Пройдено метров (с нуля, без разгонного места).
 func distance() -> float:
-	return maxf(0.0, s - 6.0)
+	return maxf(0.0, s - START)
 
 
 func invulnerable() -> bool:

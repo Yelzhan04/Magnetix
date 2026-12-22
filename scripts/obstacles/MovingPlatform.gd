@@ -13,6 +13,7 @@ var amp := 160.0
 var period := 3.2
 var t := 0.0
 var _rail: MeshInstance3D
+var _snd_side := 0
 
 
 func configure(d: Dictionary) -> void:
@@ -59,3 +60,10 @@ func _apply() -> void:
 func _physics_process(delta: float) -> void:
 	t += delta * Obstacle.speed_scale
 	_apply()
+	var side := 1 if cos(TAU * t / period) >= 0.0 else -1
+	if side == _snd_side:
+		return
+	var pl := get_tree().get_first_node_in_group(&"player") as Node2D if _snd_side != 0 else null   # разворот платформы рядом с шаром
+	if pl and absf(pl.global_position.y - global_position.y) < 700.0:
+		AudioManager.play("mech_slide", -13.0)
+	_snd_side = side

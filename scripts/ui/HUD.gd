@@ -63,10 +63,16 @@ var _combo_mult_shown := 1
 
 ## Полоса прогресса.
 class ProgressFill extends Control:
-	var value := 0.0
+	var value := 0.0:
+		set(v):
+			value = v
+			queue_redraw()
 	var color := Color.WHITE
+	var from_right := false   # окна на арабском: полоса растёт справа налево
 
 	func _draw() -> void:
+		if from_right:
+			draw_set_transform(Vector2(size.x, 0), 0.0, Vector2(-1, 1))
 		_paint(self)
 
 
@@ -83,7 +89,7 @@ class ProgressFill extends Control:
 
 
 
-## Индикатор полярности: капсула N | S с плавно скользящим «ползунком».
+## Индикатор полярности: капсула N | S, активный полюс — крупный круг с буквой.
 class PolarityIndicator extends Control:
 	var pole: int = Magnetism.Pole.BLUE
 	var inverted := false
@@ -125,26 +131,29 @@ class PolarityIndicator extends Control:
 		sb.shadow_color = Color(col, 0.35)
 		sb.shadow_size = int(10 + 10 * _bump)
 		ci.draw_style_box(sb, Rect2(0, 0, w, h))
-		var knob_r := rad - 6.0
+		var knob_r := rad + 5.0   # активный полюс крупнее капсулы: виден боковым зрением
 		var x := lerpf(rad, w - rad, _pos)
 		ci.draw_texture_rect(Magnetism.glow_texture(), Rect2(x - knob_r * 2.2, h * 0.5 - knob_r * 2.2, knob_r * 4.4, knob_r * 4.4), false, Color(col, 0.5))
 		ci.draw_circle(Vector2(x, h * 0.5), knob_r * (1.0 + 0.08 * _bump), col, true, -1.0, true)
-		ci.draw_circle(Vector2(x, h * 0.5), knob_r * 0.55, col.lightened(0.6), true, -1.0, true)
+		ci.draw_circle(Vector2(x, h * 0.5), knob_r * 0.72, col.lightened(0.6), true, -1.0, true)
 		var font := Magnetism.font(900)
 		for i in 2:
 			var p := Magnetism.Pole.BLUE if i == 0 else Magnetism.Pole.RED
 			var cx := rad if i == 0 else w - rad
 			var active := absf(_pos - i) < 0.5
 			var txt := Magnetism.pole_letter(p)
-			var ts := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 30)
+			var fs := 48 if active else 28
+			var ts := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 			var tc := Color(0.04, 0.04, 0.1) if active else Color(cn if i == 0 else cs, 0.75)
-			ci.draw_string(font, Vector2(cx - ts.x * 0.5, h * 0.5 + 11), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, tc)
+			ci.draw_string(font, Vector2(cx - ts.x * 0.5, h * 0.5 + fs * 0.36), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, tc)
+		if not inverted:
+			return
 		var small := Magnetism.font(600)
-		var label := Loc.t("HUD_INVERTED") if inverted else Loc.t("HUD_POLARITY")
+		var label := Loc.t("HUD_INVERTED")
 		var lfs := Loc.fit(small, label, 15, w - rad * 4.0, 9)
 		var ls := small.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, lfs)
 		ci.draw_string(small, Vector2(w * 0.5 - ls.x * 0.5, h * 0.5 + 5), label, HORIZONTAL_ALIGNMENT_LEFT, -1, lfs,
-				Color("d9b3ff") if inverted else Color(st.ui_text, 0.45))
+				Color("d9b3ff"))
 
 
 ## Комикс-слово (поп-арт): звезда-взрыв с надписью, чёрная обводка, лёгкий наклон.
@@ -976,7 +985,7 @@ func _achievement_rows(v: VBoxContainer, delay: float) -> void:
 		rtw.tween_callback(func() -> void: AudioManager.play("star", -3.0, 1.3))
 
 
-## Победа: звёзды, Perfect Run, монеты, бонусы, достижения, статистика, «Дальше» / «Ещё раз» / «Меню».
+## Победа: звёзды, Perfect Run, монеты и «Дальше» сразу; бонусы, цель и статистика — под «Подробнее».
 func show_victory(res: Dictionary, has_next: bool) -> void:
 	var v := _open_overlay(0.5)
 	_title(v, Loc.t("WIN_TITLE"), Color("ffd34d"), 62)
@@ -1018,9 +1027,13 @@ func show_victory(res: Dictionary, has_next: bool) -> void:
 				func() -> void: SaveManager.earn(run_coins, "ad_double"), GameManager.run_token + "|double")
 		if offer:
 			v.add_child(offer)
-	_skin_goal(v)
 	if res.has("daily"):
 		_daily_rows(v, res)
+	var from := v.get_child_count()
+	_achievement_rows(v, 1.4)
+	var news := v.get_children().slice(from)
+	var more := _details(v)
+	_skin_goal(more)
 	# Бонусы победы: первое прохождение, новые звёзды, рекорд
 	var bon: Dictionary = res.get("bonuses", {})
 	var parts: Array[String] = []
@@ -1034,10 +1047,8 @@ func show_victory(res: Dictionary, has_next: bool) -> void:
 		var bl := UIKit.label(" • ".join(parts), 22, 800, Color("29ffd1"))
 		bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		v.add_child(bl)
-		bl.modulate.a = 0.0
-		bl.create_tween().tween_property(bl, "modulate:a", 1.0, 0.3).set_delay(1.0)
-	_stats(v, [
+		more.add_child(bl)
+	_stats(more, [
 		[Loc.t("STAT_SCORE"), res.get("score", 0)],
 		[Loc.t("STAT_RUN_COINS"), res.get("coins", 0)],
 		[Loc.t("STAT_ORBS"), Loc.num("%d / %d" % [res.get("orbs", 0), res.get("crystals", 0)])],
@@ -1046,18 +1057,83 @@ func show_victory(res: Dictionary, has_next: bool) -> void:
 		[Loc.t("STAT_NEAR"), res.get("near_misses", 0)],
 		[Loc.t("STAT_TIME"), Loc.t("HUD_SECONDS", {"n": "%.1f" % float(res.get("time", 0.0))})],
 	])
-	_achievement_rows(v, 1.4)
 	if has_next:
-		_btn(v, Loc.t("BTN_NEXT_LEVEL"), next_requested, true, 86, "speed")
+		_btn(v, Loc.t("BTN_NEXT_LEVEL"), next_requested, true, 100, "speed")
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
 	v.add_child(h)
 	_btn(h, Loc.t("BTN_AGAIN"), restart_requested, not has_next, 80, "restart")
 	_share_btn(h, 80)
 	_btn(h, Loc.t("BTN_MENU"), home_requested, false, 80, "home")
+	_details_btn(v, more, news)
 
 
-## Поражение: причина, статистика, «Заново», «Меню»; «Продолжить за рекламу» — только если
+## Свёрнутая часть окна: открывается кнопкой «Подробнее».
+func _details(v: VBoxContainer) -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.name = "Details"
+	box.add_theme_constant_override("separation", 10)
+	box.visible = false
+	v.add_child(box)
+	return box
+
+
+## news — строки достижений: если вместе с подробностями окно не влезает в экран, они уступают место.
+func _details_btn(v: VBoxContainer, box: VBoxContainer, news: Array[Node]) -> void:
+	var b := UIKit.button(Loc.t("BTN_DETAILS"), 24)
+	b.name = "More"
+	b.custom_minimum_size = Vector2(0, 66)
+	UIKit.fit_text(b)
+	b.pressed.connect(func() -> void:
+		AudioManager.play("ui_tap", -6.0)
+		b.visible = false
+		box.visible = true
+		box.modulate.a = 0.0
+		_make_room.call_deferred(v, news)
+		var tw := box.create_tween()
+		tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		tw.tween_property(box, "modulate:a", 1.0, 0.2))
+	v.add_child(b)
+
+
+func _make_room(v: VBoxContainer, news: Array[Node]) -> void:
+	await get_tree().process_frame   # высота известна после раскладки
+	if is_instance_valid(v) and (v.get_parent() as Control).size.y > root.size.y - 40.0:
+		for n in news:
+			(n as CanvasItem).visible = false
+
+
+## Как пройти препятствие, которое остановило шар: подсказка его механики.
+const TIP_KEYS := {
+	"spikes": "TIP_spikes", "lightning": "TIP_lightning", "laser_rush": "TIP_laser_rush", "wall_hit": "TIP_wall_hit",
+	"platform_hit": "HINT_platform", "magnetic_trap": "HINT_trap", "wrong_gate": "HINT_pgate", "brick_wall": "HINT_dwall",
+	"overload": "HINT_panel", "clock_trap": "HINT_clock_panel", "rhythm_gate": "HINT_mgate", "energy_gate": "HINT_gate",
+}
+
+
+static func tip_text(reason: String) -> String:
+	var key: String = TIP_KEYS.get(reason, "HINT_" + reason)
+	return Loc.t(key) if Loc.has(key) else ""
+
+
+## Сколько трассы осталось: полоса пройденного и надпись.
+func _left_bar(v: VBoxContainer, progress: float) -> void:
+	var left := clampi(ceili((1.0 - progress) * 100.0), 1, 100)
+	var bar := ProgressFill.new()
+	bar.name = "LeftBar"
+	bar.color = UIKit.st().ui_accent
+	bar.from_right = Loc.is_rtl()
+	bar.custom_minimum_size = Vector2(0, 22)
+	v.add_child(bar)
+	bar.create_tween().tween_property(bar, "value", 1.0 - left / 100.0, 0.6).set_delay(0.2) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	var l := UIKit.label(Loc.t("LOSE_LEFT", {"n": left}), 34, 900)
+	l.name = "Left"
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(l)
+
+
+## Поражение: причина, сколько осталось, совет, статистика, «Заново», «Меню»; «Продолжить за рекламу» — только если
 ## рекламный модуль подключён и ролик готов.
 func show_game_over(reason: String, res: Dictionary, can_revive: bool) -> void:
 	var v := _open_overlay(0.6)
@@ -1065,10 +1141,22 @@ func show_game_over(reason: String, res: Dictionary, can_revive: bool) -> void:
 	var r := UIKit.label(reason_text(reason), 30, 700)
 	r.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(r)
+	_left_bar(v, float(res.get("progress", 0.0)))
+	var tip_line := tip_text(reason)
+	if tip_line != "":
+		var row := PanelContainer.new()
+		var sb := UIKit.panel_style(Color("ffd34d"), 18)
+		sb.set_content_margin_all(14)
+		row.add_theme_stylebox_override("panel", sb)
+		var tl := UIKit.label(tip_line, 25, 700)
+		tl.name = "Tip"
+		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row.add_child(tl)
+		v.add_child(row)
 	if res.has("daily"):
 		_daily_rows(v, res)
 	_stats(v, [
-		[Loc.t("STAT_PROGRESS"), "%d%%" % roundi(float(res.get("progress", 0.0)) * 100.0)],
 		[Loc.t("STAT_SCORE"), res.get("score", 0)],
 		[Loc.t("STAT_COINS_LOST"), res.get("coins", 0)],
 		[Loc.t("STAT_MAX_COMBO"), res.get("max_combo", 0)],

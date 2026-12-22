@@ -31,6 +31,10 @@ const SFX_NAMES := [
 	# v8: свой звук смены полярности в каждом мире (у Классики — общий switch_n / switch_s)
 	"switch_n_scifi", "switch_s_scifi", "switch_n_popart", "switch_s_popart",
 	"switch_n_artdeco", "switch_s_artdeco", "switch_n_brick", "switch_s_brick",
+	# предупреждения, события уровня и механизмы (assets/audio/gen_warn_sfx.py)
+	"warn_mine", "warn_tnt", "warn_electric", "warn_cargo", "warn_flip",
+	"mech_tick", "mech_gear", "mech_crane", "mech_slide", "mech_clank",
+	"ev_storm", "ev_laser", "ev_chaos", "ev_gravity", "ev_time", "ev_overload", "ev_bonus", "ev_end",
 	# INFINITE RUN (assets/audio/gen_run_sfx.py)
 	"run_lane", "run_turn", "run_jump", "run_stage", "run_world", "run_gate", "run_over",
 	"run_record", "run_crash", "run_fall", "run_bump", "run_wind", "run_check", "run_stamp",
@@ -43,6 +47,11 @@ const POOL_SIZE := 16
 const UI_POOL := 4
 const MIN_GAP := {"coin": 45, "zap": 60, "crumble": 50, "explosion": 50, "land": 60}
 const MAX_VOICES := 3
+## Важность звука, когда все плееры заняты: предупреждение об опасности не обрывается никогда
+## менее важным, а фоновый механизм уступает место всему. Остальные звуки — действия игрока (1).
+const DANGER_SOUNDS: Array[String] = ["laser_warn", "warn_mine", "warn_tnt", "warn_electric", "warn_cargo", "warn_flip",
+	"mech_gear", "damage", "heart_break", "shield_break", "death", "game_over", "run_crash", "run_fall"]
+const DECOR_SOUNDS: Array[String] = ["mech_slide", "mech_clank", "crumble", "run_stamp"]
 const MUSIC_BASE_DB := -7.0
 const AMB_BASE_DB := -14.0
 const BUSES := ["Music", "SFX", "UI", "Ambient"]
@@ -64,6 +73,7 @@ var _sfx := {}
 var _pool: Array[AudioStreamPlayer] = []
 var _ui_pool: Array[AudioStreamPlayer] = []
 var _next := 0
+var _ranks: Array[int] = []      # важность звука, который играет каждый плеер пула
 var _ui_next := 0
 var _music: Array[AudioStreamPlayer] = []
 var _cur := 0
@@ -100,6 +110,7 @@ func _ready() -> void:
 			push_warning("[Audio] нет звука %s" % path)
 	for i in POOL_SIZE:
 		_pool.append(_player(&"SFX"))
+		_ranks.append(0)
 	for i in UI_POOL:
 		_ui_pool.append(_player(&"UI"))
 	for i in 2:
@@ -384,6 +395,12 @@ func play(sfx_name: String, volume_db: float = 0.0, pitch: float = 1.0, pitch_ji
 	if voices >= MAX_VOICES:
 		_count(sfx_name, "voices")
 		return
+	var slot := -1
+	if not ui:
+		slot = pick_slot(rank_of(sfx_name))
+		if slot < 0:
+			_count(sfx_name, "voices")
+			return
 	_count(sfx_name, "played")
 	if not ui and get_tree().paused:
 		_count(sfx_name, "paused")
@@ -393,12 +410,31 @@ func play(sfx_name: String, volume_db: float = 0.0, pitch: float = 1.0, pitch_ji
 		p = _ui_pool[_ui_next]
 		_ui_next = (_ui_next + 1) % UI_POOL
 	else:
-		p = _pool[_next]
-		_next = (_next + 1) % POOL_SIZE
+		p = _pool[slot]
+		_ranks[slot] = rank_of(sfx_name)
+		_next = (slot + 1) % POOL_SIZE
 	p.stream = stream
 	p.volume_db = volume_db
 	p.pitch_scale = pitch * (1.0 + randf_range(-pitch_jitter, pitch_jitter))
 	p.play()
+
+
+## 2 — опасность, 1 — действие, 0 — фон.
+static func rank_of(sfx_name: String) -> int:
+	return 2 if sfx_name in DANGER_SOUNDS else (0 if sfx_name in DECOR_SOUNDS else 1)
+
+
+## Плеер для звука: свободный, иначе самый старый из наименее важных. Более важный звук
+## не прерывается: тогда -1, и новый звук пропускается.
+func pick_slot(rank: int) -> int:
+	var best := -1
+	for i in POOL_SIZE:
+		var q := (_next + i) % POOL_SIZE
+		if not _pool[q].playing:
+			return q
+		if _ranks[q] <= rank and (best < 0 or _ranks[q] < _ranks[best]):
+			best = q
+	return best
 
 
 func has_sfx(sfx_name: String) -> bool:

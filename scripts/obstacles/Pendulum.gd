@@ -48,7 +48,7 @@ func _tick(_dt: float) -> void:
 	if sd != 0 and sd != _last_side:
 		_last_side = sd
 		if is_near_player(800.0):
-			AudioManager.play("ui_tap", -10.0, 0.7)
+			AudioManager.play("mech_tick", -8.0, 0.8)
 
 
 func clearance(p: Vector2, r: float) -> float:

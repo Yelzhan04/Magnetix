@@ -11,6 +11,8 @@ signal menu_pressed
 const SLOTS := {"shield": Color("5ad7ff"), "magnet": Color("ffc535"), "speed": Color("ff8a1f"),
 	"phase": Color("b45cff"), "double": Color("ffe14d"), "over": Color("29ffd1")}
 
+const RECORD_NEAR := 300   # с какого расстояния до рекорда идёт обратный отсчёт, м
+
 var root := Control.new()
 var _play := Control.new()
 var _dist: RunHudFx.Odometer
@@ -351,7 +353,11 @@ func refresh(sim: RunSim, best: int, delta: float) -> void:
 	var kmh := int(sim.speed * 3.6)
 	_put(_speed, "v", kmh, func() -> String: return Loc.t("RUN_KMH", {"n": kmh}))
 	var record := best > 0 and m <= best
-	_put(_record, "r", best if record else -2, func() -> String:
+	# рекорд близко — вместо его числа видно, сколько ещё ехать (круглыми десятками)
+	var to_go := ceili((best - m) / 10.0) * 10 if record and best - m <= RECORD_NEAR else -1
+	_put(_record, "r", (100000000 + to_go if to_go > 0 else best) if record else -2, func() -> String:
+		if to_go > 0:
+			return Loc.t("RUN_TO_RECORD", {"n": to_go})
 		return Loc.t("HUD_RECORD_M", {"n": best}) if record else (Loc.t("HUD_NEW_RECORD") if best > 0 else ""))
 	_bar.visible = best > 0
 	_bar.value = clampf(float(m) / maxf(1.0, best), 0.0, 1.0)

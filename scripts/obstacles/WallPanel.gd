@@ -73,7 +73,7 @@ func _tick(_dt: float) -> void:
 		if is_near_player(900.0):
 			match s:
 				1:
-					AudioManager.play("laser_warn" if look == "electric" else "ui_tap", -12.0, 1.6 if look == "clock" else 1.0)
+					AudioManager.play({"electric": "warn_electric", "clock": "mech_tick"}.get(look, "mech_gear"), -8.0)
 				2:
 					AudioManager.play({"electric": "zap", "clock": "blade", "press": "crusher"}.get(look, "zap"), -6.0)
 

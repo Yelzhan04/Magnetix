@@ -170,6 +170,7 @@ func start() -> void:
 	Analytics.track("run_start", {"world": RunStage.KINDS[world], "weekly": weekly})
 	bot = RunBot.new(sim) if _auto else null
 	stage.reset(sim)
+	stage.set_record(_best)
 	_result = {}
 	_continued = false
 	_extra_done = false

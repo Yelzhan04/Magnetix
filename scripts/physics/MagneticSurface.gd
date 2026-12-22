@@ -267,7 +267,7 @@ func _physics_process(delta: float) -> void:
 		if (before < warn_at and after >= warn_at) or (after < before and before < warn_at):
 			begin_swap(FLIP_WARN)
 			if Stage3D.current and Stage3D.current.is_near_view(global_position.y, 200.0):
-				AudioManager.play("laser_warn", -14.0, 1.5)
+				AudioManager.play("warn_flip", -10.0)
 	if hint_kind != "" and not _hinted:
 		if _player == null:
 			_player = get_tree().get_first_node_in_group(&"player") as Node2D

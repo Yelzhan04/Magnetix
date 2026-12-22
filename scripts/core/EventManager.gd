@@ -22,6 +22,10 @@ signal gravity_dir_changed(dir: int)
 const TYPES: Array[String] = ["electric_storm", "laser_rush", "magnetic_chaos", "gravity_collapse", "coin_rush",
 	"combo_fever", "time_distortion", "factory_overload"]
 const ALIASES := {"energy_storm": "electric_storm", "gravity_shift": "gravity_collapse"}
+## Свой короткий звук у каждого события (assets/audio/gen_warn_sfx.py).
+const SOUNDS := {"electric_storm": "ev_storm", "laser_rush": "ev_laser", "magnetic_chaos": "ev_chaos",
+	"gravity_collapse": "ev_gravity", "coin_rush": "ev_bonus", "combo_fever": "ev_bonus",
+	"time_distortion": "ev_time", "factory_overload": "ev_overload"}
 const LANES := [70.0, 650.0]
 ## Гравитационный коллапс: фазы [режим, длительность].
 const GRAVITY_SEQ := [["left", 2.2], ["zero", 1.5], ["right", 2.2], ["zero", 1.5]]
@@ -138,7 +142,7 @@ func _ball_lane() -> int:
 func _begin(e: Dictionary) -> void:
 	e["active"] = true
 	var type: String = e["type"]
-	AudioManager.play("alarm", -4.0)
+	AudioManager.play(SOUNDS[type], -3.0)
 	var st := Stage3D.current
 	# Узор ударов начинается с полосы шара и дальше идёт строго по очереди
 	e["lane0"] = _ball_lane()
@@ -187,6 +191,7 @@ func _end(e: Dictionary) -> void:
 			Obstacle.refresh_scale()
 			if st:
 				st.set_tint(Color(0, 0, 0, 0))
+	AudioManager.play("ev_end", -8.0)
 	finished.emit(e["type"])
 
 
