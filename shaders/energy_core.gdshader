@@ -13,6 +13,8 @@ uniform float alpha_mul = 1.0;
 uniform float flash = 0.0;
 uniform float hurt = 0.0;
 uniform float metal = 0.25;
+uniform bool north = true;
+uniform float surge = 0.;
 uniform float spin = 1.0;
 
 varying vec3 lp;
@@ -129,8 +131,9 @@ void fragment() {
 		float r = length(p.xy);
 		pat = pow(0.5 + 0.5 * sin(r * 16.0 - TIME * 9.0), 5.0) * (0.35 + beat) + beat * 0.6;
 	} else {                       // стандарт: энергетические прожилки
-		float n = fbm(p * 2.6 + vec3(0.0, t * 0.8, 0.0));
-		pat = smoothstep(0.42, 0.72, n);
+		float stripe = abs(dot(lp, vec3(-0.42, 0.88, 0.21)));
+		pat = 1.0 - smoothstep(0.012, 0.045, abs(stripe - 0.19));
+		rough = 0.17;
 	}
 	base = mix(core_color.rgb, glow_color.rgb, clamp(pat, 0.0, 1.0));
 	if (pattern == 12) {
@@ -147,7 +150,30 @@ void fragment() {
 	if (pattern == 8) {
 		em = pole_color.rgb * fres * 3.5 + glow_color.rgb * pow(fres, 3.0) * 4.0;
 	}
-	em += vec3(flash) + hurt_col * hurt * 2.0;
+	if (pattern == 0) {
+		vec3 enamel = mix(pole_color.rgb, glow_color.rgb, 0.2);
+		float spec = pow(max(0.0, dot(NORMAL, normalize(vec3(-0.44,0.52,0.73)))), 32.0);
+		ALBEDO = mix(enamel * (0.6 + 0.4 * facing), hurt_col, hurt);
+		em = enamel * (0.28 + 0.25 * center + fres * 1.5) + vec3(spec + pat * 0.44);
+	}
+	// Camera-facing enamel badge. Signed distance strokes stay crisp in the shop.
+	vec2 badge=NORMAL.xy;
+	float aperture=length(badge);
+	float disc=1.-smoothstep(0.54,0.60,aperture);
+	float bezel=1.-smoothstep(0.018,0.058,abs(aperture-0.60));
+	vec2 q=badge*vec2(1.,0.85);
+	float stem=abs(abs(q.x)-0.195);
+	float diag=abs(q.y+q.x*1.32)*0.60;
+	float letter=min(stem,diag);
+	if(!north){
+		float bars=min(abs(q.y),abs(abs(q.y)-0.255));
+		letter=min(bars,abs(q.x+0.192*sign(q.y)));
+	}
+	float mask=(1.-smoothstep(0.035,0.083,letter))*(1.-smoothstep(0.0,0.046,max(abs(q.x)-0.224,abs(q.y)-0.28)));
+	ALBEDO=mix(ALBEDO,vec3(0.012,0.02,0.05),disc);
+	em=mix(em,vec3(0.018,0.027,0.06)+vec3(mask),disc);
+	em+=pole_color.rgb*(bezel*0.74+surge*(1.-smoothstep(0.,0.14,abs(aperture-(1.-surge)))));
+	em += vec3(flash * 0.65) + hurt_col * hurt * 1.35;
 	EMISSION = em * intensity;
 	ALPHA = alpha_mul;
 }

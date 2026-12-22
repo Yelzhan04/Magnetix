@@ -111,6 +111,8 @@ func _process(delta: float) -> void:
 		var img := get_viewport().get_texture().get_image()
 		img.save_png("%s/shot_%05.2f.png" % [_shot_dir, at])
 		if _shots.is_empty() and "--quit-after-shots" in OS.get_cmdline_user_args():
+			# Freeze physics before shutdown so a landing cannot start another sound.
+			get_tree().paused = true
 			print("AUTOPLAY: SHOTS DONE")
 			GameManager.quit(0)
 

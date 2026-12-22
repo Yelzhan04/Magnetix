@@ -15,7 +15,7 @@ signal revive_requested
 ## v8: «Поделиться результатом» (картинку собирает Game через ShareCard).
 signal share_requested
 
-const TOP := 44.0
+var _top := 44.0
 
 var root := Control.new()
 var _hearts: Array[UIKit.Icon] = []
@@ -75,12 +75,12 @@ class ProgressFill extends Control:
 		var r := Rect2(Vector2.ZERO, size)
 		var st := TrackStyles.current()
 		var rad := size.y * 0.5
-		ci.draw_rect(r, Color(st.ui_text, 0.15))
+		st.box(ci, r, Color("293e59"), rad)
 		var w := size.x * clampf(value, 0.0, 1.0)
 		if w > 0.0:
-			ci.draw_rect(Rect2(0, 0, w, size.y), color)
+			st.box(ci, Rect2(0, 0, w, size.y), color, minf(w * 0.5, rad))
 			ci.draw_texture_rect(Magnetism.glow_texture(), Rect2(w - 10, -8, 20, size.y + 16), false, Color(1, 1, 1, 0.8))
-		rad = rad
+
 
 
 ## Индикатор полярности: капсула N | S с плавно скользящим «ползунком».
@@ -98,7 +98,9 @@ class PolarityIndicator extends Control:
 
 	func _process(delta: float) -> void:
 		var want := 0.0 if pole == Magnetism.Pole.BLUE else 1.0
-		_pos = lerpf(_pos, want, 1.0 - exp(-delta * 18.0))
+		if _bump <= 0 and absf(_pos - want) < 0.001:
+			return
+		_pos = lerpf(_pos, want, 1.0 - exp(-delta * 22.0))
 		_bump = move_toward(_bump, 0.0, delta * 4.0)
 		queue_redraw()
 
@@ -183,6 +185,7 @@ class ComicBurst extends Control:
 
 
 func _ready() -> void:
+	_top = maxf(36, UIKit.inset() + 12)
 	add_to_group(&"hud")
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -211,7 +214,7 @@ func _ready() -> void:
 	_plate.stretch_mode = TextureRect.STRETCH_SCALE
 	_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_plate.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	_plate.offset_bottom = 250
+	_plate.offset_bottom = _top + 230
 	_plate.modulate.a = 0.35
 	root.add_child(_plate)
 
@@ -220,7 +223,7 @@ func _ready() -> void:
 	hearts.add_theme_constant_override("separation", 2)
 	hearts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(hearts)
-	hearts.position = Vector2(22, TOP)
+	hearts.position = Vector2(22, _top)
 	for i in 3:
 		var h := UIKit.Icon.new("heart", Color("ff3b5c"), 34)
 		hearts.add_child(h)
@@ -234,8 +237,8 @@ func _ready() -> void:
 	_level_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_level_label.offset_left = -170
 	_level_label.offset_right = 170
-	_level_label.offset_top = TOP + 2
-	_level_label.offset_bottom = TOP + 40
+	_level_label.offset_top = _top + 2
+	_level_label.offset_bottom = _top + 40
 	_level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(_level_label)
 	_progress = ProgressFill.new()
@@ -244,16 +247,16 @@ func _ready() -> void:
 	_progress.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_progress.offset_left = -110
 	_progress.offset_right = 110
-	_progress.offset_top = TOP + 46
-	_progress.offset_bottom = TOP + 54
+	_progress.offset_top = _top + 46
+	_progress.offset_bottom = _top + 54
 	root.add_child(_progress)
 	# Бесконечный забег: метры крупно; рекорд или цель дня — строкой ниже
 	_dist_label = UIKit.label("", 40, 900, Color.WHITE)
 	_dist_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_dist_label.offset_left = -150
 	_dist_label.offset_right = 150
-	_dist_label.offset_top = TOP + 34
-	_dist_label.offset_bottom = TOP + 84
+	_dist_label.offset_top = _top + 34
+	_dist_label.offset_bottom = _top + 84
 	_dist_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_dist_label.visible = false
 	root.add_child(_dist_label)
@@ -261,8 +264,8 @@ func _ready() -> void:
 	_goal_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_goal_label.offset_left = -170
 	_goal_label.offset_right = 170
-	_goal_label.offset_top = TOP + 58
-	_goal_label.offset_bottom = TOP + 86
+	_goal_label.offset_top = _top + 58
+	_goal_label.offset_bottom = _top + 86
 	_goal_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_goal_label.visible = false
 	root.add_child(_goal_label)
@@ -270,23 +273,23 @@ func _ready() -> void:
 	# --- Правый верх: пауза, монеты, сферы
 	_pause_btn = UIKit.button("", 22)
 	_pause_btn.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	_pause_btn.offset_left = -22 - 66
+	_pause_btn.offset_left = -22 - 82
 	_pause_btn.offset_right = -22
-	_pause_btn.offset_top = TOP - 4
-	_pause_btn.offset_bottom = TOP + 62
-	var pi := UIKit.Icon.new("pause", st.ui_text, 66)
+	_pause_btn.offset_top = _top - 4
+	_pause_btn.offset_bottom = _top + 78
+	var pi := UIKit.Icon.new("pause", st.ui_text, 46)
 	_pause_btn.add_child(pi)
 	_pause_btn.pressed.connect(func() -> void: pause_requested.emit())
 	root.add_child(_pause_btn)
-	pi.position = Vector2.ZERO
+	pi.position = Vector2(18, 18)
 	_ui_rects.append(_pause_btn)
 
 	var coins := HBoxContainer.new()
 	coins.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	coins.offset_left = -260
 	coins.offset_right = -22
-	coins.offset_top = TOP + 68
-	coins.offset_bottom = TOP + 102
+	coins.offset_top = _top + 86
+	coins.offset_bottom = _top + 120
 	coins.alignment = BoxContainer.ALIGNMENT_END
 	coins.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(coins)
@@ -298,8 +301,8 @@ func _ready() -> void:
 	orbs.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	orbs.offset_left = -260
 	orbs.offset_right = -22
-	orbs.offset_top = TOP + 104
-	orbs.offset_bottom = TOP + 134
+	orbs.offset_top = _top + 122
+	orbs.offset_bottom = _top + 152
 	orbs.alignment = BoxContainer.ALIGNMENT_END
 	orbs.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(orbs)
@@ -310,25 +313,25 @@ func _ready() -> void:
 	# --- Очки и комбо (v8: крупнее и ярче, со свечением)
 	_score_label = UIKit.label("0", 46, 900, Color.WHITE)
 	root.add_child(_score_label)
-	_score_label.position = Vector2(22, TOP + 36)
+	_score_label.position = Vector2(22, _top + 36)
 	_combo_label = UIKit.label("", 34, 900, Color("ffe14d"))
 	_combo_label.pivot_offset = Vector2(0, 24)
 	root.add_child(_combo_label)
-	_combo_label.position = Vector2(22, TOP + 92)
+	_combo_label.position = Vector2(22, _top + 92)
 	_combo_bar = ProgressFill.new()
 	_combo_bar.color = Color("ffe14d")
 	_combo_bar.size = Vector2(180, 8)
 	_combo_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_combo_bar.visible = false
 	root.add_child(_combo_bar)
-	_combo_bar.position = Vector2(24, TOP + 140)
+	_combo_bar.position = Vector2(24, _top + 140)
 
 	# --- Активные бонусы
 	_bonus_row = HBoxContainer.new()
 	_bonus_row.add_theme_constant_override("separation", 8)
 	_bonus_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_bonus_row)
-	_bonus_row.position = Vector2(22, TOP + 158)
+	_bonus_row.position = Vector2(22, _top + 158)
 
 	# --- Баннеры и подсказки
 	_banner = UIKit.label("", 46, 900, Color.WHITE)
@@ -450,8 +453,8 @@ func set_endless(best_m: int) -> void:
 	_progress.visible = false
 	_dist_label.visible = true
 	_goal_label.visible = best_m > 0
-	_goal_label.offset_top = TOP + 86
-	_goal_label.offset_bottom = TOP + 112
+	_goal_label.offset_top = _top + 86
+	_goal_label.offset_bottom = _top + 112
 	_goal_label.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
 	_goal_label.text = Loc.t("HUD_RECORD_M", {"n": best_m})
 	set_distance(0)
@@ -484,6 +487,7 @@ func set_goal(text: String, done: bool = false) -> void:
 
 
 func set_title(text: String) -> void:
+	_level_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_level_label.text = text
 	# Длинное название — уменьшаем шрифт, чтобы не залезть на кнопку паузы
 	var font := _level_label.get_theme_font("font")
@@ -503,7 +507,7 @@ func set_title(text: String) -> void:
 
 ## Затемнение под верхним HUD (0..1) — у каждого мира своё (WorldConfig.hud_plate).
 func set_plate(alpha: float) -> void:
-	_plate.modulate.a = alpha
+	_plate.modulate.a = maxf(0.68, alpha)
 
 
 ## Строка состояния над индикатором: зона гравитации, конвейер, время, объявления событий.
@@ -582,6 +586,7 @@ func set_pole(p: int, instant: bool = false) -> void:
 
 func set_inverted(on: bool) -> void:
 	_indicator.inverted = on
+	_indicator.queue_redraw()
 	_invert_label.visible = on
 
 
@@ -670,7 +675,7 @@ func bump_coins(n: int) -> void:
 	set_coins(n)
 	_coin_icon.pivot_offset = _coin_icon.size * 0.5
 	_coin_icon.scale = Vector2(1.35, 1.35)
-	create_tween().tween_property(_coin_icon, "scale", Vector2.ONE, 0.15)
+	create_tween().tween_property(_coin_icon, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func set_orbs(n: int) -> void:
@@ -727,7 +732,7 @@ func fly_to_counter(screen_from: Vector2, kind: String) -> void:
 
 ## Всплывающий текст в точке экрана.
 func popup(text: String, c: Color, screen_at: Vector2, size: int = 30) -> void:
-	var l := UIKit.label(text, size, 900, c)
+	var l := UIKit.label(text, mini(size, 34), 900, c)
 	l.add_theme_constant_override("outline_size", 8)
 	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
 	# Ширина по тексту; центр не ближе 20 px к краю экрана
@@ -736,13 +741,19 @@ func popup(text: String, c: Color, screen_at: Vector2, size: int = 30) -> void:
 	var cx := clampf(screen_at.x, w * 0.5 + 20.0, vw - w * 0.5 - 20.0)
 	l.size = Vector2(w, 40)
 	root.add_child(l)
-	l.position = Vector2(cx - w * 0.5, screen_at.y - 30.0)
+	var y := screen_at.y - 30.0
+	for other in get_tree().get_nodes_in_group("hud_rewards"):
+		if absf(other.position.x + other.size.x * 0.5 - cx) < (other.size.x + w) * 0.5:
+			if absf(other.position.y - y) < 54.0:
+				y = other.position.y - 58.0
+	l.position = Vector2(cx - w * 0.5, maxf(y, _top + 180))
+	l.add_to_group("hud_rewards")
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.pivot_offset = Vector2(w * 0.5, 20)
 	l.scale = Vector2(0.6, 0.6)
 	var tw := l.create_tween()
-	tw.tween_property(l, "scale", Vector2(1.1, 1.1), 0.12).set_trans(Tween.TRANS_BACK)
-	tw.parallel().tween_property(l, "position:y", l.position.y - 90, 0.9).set_ease(Tween.EASE_OUT)
+	tw.tween_property(l, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(l, "position:y", l.position.y - 74, 0.7).set_ease(Tween.EASE_OUT)
 	tw.tween_property(l, "modulate:a", 0.0, 0.3)
 	tw.tween_callback(l.queue_free)
 
@@ -761,7 +772,7 @@ func banner(text: String, c: Color, hold: float = 1.3) -> void:
 	_banner.scale = Vector2(0.5, 0.5)
 	var tw := create_tween()
 	tw.tween_property(_banner, "modulate:a", 1.0, 0.12)
-	tw.parallel().tween_property(_banner, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK)
+	tw.parallel().tween_property(_banner, "scale", Vector2.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(hold)
 	tw.tween_property(_banner, "modulate:a", 0.0, 0.35)
 
@@ -770,14 +781,13 @@ func bonus_started(kind: String, duration: float, c: Color) -> void:
 	if duration <= 0.0:
 		return
 	if not _bonus_icons.has(kind):
-		# Figma-макет: значок бонуса в оправе (art/<мир>/icons/icon_bonus_<бонус>.svg), если он есть
-		var ik := ("bonus_" + kind) if ArtPack.has("icons/icon_bonus_%s.svg" % kind) else kind
+		var ik := kind
 		var ic := UIKit.Icon.new(ik, c, 68.0 if ik != kind else 54.0)   # у значка в оправе поля под свечение
 		_bonus_row.add_child(ic)
 		_bonus_icons[kind] = {"icon": ic, "dur": duration}
 		ic.pivot_offset = ic.size * 0.5
 		ic.scale = Vector2(0.2, 0.2)
-		create_tween().tween_property(ic, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK)
+		create_tween().tween_property(ic, "scale", Vector2.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	else:
 		_bonus_icons[kind]["dur"] = duration
 
@@ -824,6 +834,7 @@ func fade_out(duration: float = 0.25) -> Tween:
 
 func _open_overlay(dim: float = 0.6) -> VBoxContainer:
 	close_overlay()
+	get_tree().call_group(&"gameplay_hints", &"hide")
 	_overlay = Control.new()
 	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -831,16 +842,16 @@ func _open_overlay(dim: float = 0.6) -> VBoxContainer:
 	_overlay.layout_direction = Control.LAYOUT_DIRECTION_RTL if Loc.is_rtl() else Control.LAYOUT_DIRECTION_LTR
 	root.add_child(_overlay)
 	var bg := ColorRect.new()
-	bg.color = Color(0, 0, 0, dim)
+	bg.color = Color(0.012, 0.028, 0.085, dim + 0.12)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_overlay.add_child(bg)
-	var v := UIKit.center_panel(_overlay, 580)
+	var v := UIKit.center_panel(_overlay, 580, false)
 	var pc := v.get_parent() as Control
 	pc.pivot_offset = Vector2(290, 300)
-	pc.scale = Vector2(0.85, 0.85)
+	pc.scale = Vector2(0.91, 0.91)
 	pc.modulate.a = 0.0
 	var tw := pc.create_tween().set_parallel()
-	tw.tween_property(pc, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK)
+	tw.tween_property(pc, "scale", Vector2.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(pc, "modulate:a", 1.0, 0.18)
 	AudioManager.play("ui_open", -6.0)
 	return v
@@ -863,6 +874,7 @@ func close_overlay() -> void:
 	_in_pause = false
 	if _overlay and is_instance_valid(_overlay):
 		_overlay.queue_free()
+		get_tree().call_group(&"gameplay_hints", &"show")
 	_overlay = null
 
 
@@ -878,8 +890,11 @@ func _title(v: VBoxContainer, text: String, c: Color, size: int = 56) -> Label:
 	return l
 
 
-func _btn(v: Container, text: String, sig: Signal, accent: bool = false, h: float = 86.0) -> Button:
-	var b := UIKit.button(text, 32, accent)
+func _btn(v: Container, text: String, sig: Signal, accent: bool = false, h: float = 86.0, icon: String = "") -> Button:
+	var b := UIKit.button(text, 28 if v is HBoxContainer else 32, accent)
+	if icon != "":
+		b.icon = UIKit.glyph(icon)
+		b.add_theme_constant_override("icon_max_width", 32 if v is HBoxContainer else 40)
 	b.custom_minimum_size = Vector2(0, h)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.pressed.connect(func() -> void: sig.emit())
@@ -890,13 +905,13 @@ func _btn(v: Container, text: String, sig: Signal, accent: bool = false, h: floa
 func show_pause() -> void:
 	var v := _open_overlay(0.55)
 	_title(v, Loc.t("PAUSE_TITLE"), UIKit.st().ui_title)
-	_btn(v, Loc.t("BTN_CONTINUE"), resume_requested, true)
-	_btn(v, Loc.t("BTN_RESTART"), restart_requested)
+	_btn(v, Loc.t("BTN_CONTINUE"), resume_requested, true, 86, "play")
+	_btn(v, Loc.t("BTN_RESTART"), restart_requested, false, 86, "restart")
 	var s := UIKit.button(Loc.t("SET_TITLE"), 32)
 	s.custom_minimum_size = Vector2(0, 86)
 	s.pressed.connect(func() -> void: _overlay.add_child(SettingsPanel.new()))
 	v.add_child(s)
-	_btn(v, Loc.t("BTN_EXIT_MENU"), home_requested)
+	_btn(v, Loc.t("BTN_EXIT_MENU"), home_requested, false, 86, "home")
 	_in_pause = true
 
 
@@ -983,8 +998,8 @@ func show_victory(res: Dictionary, has_next: bool) -> void:
 				s.kind = "star"
 				s.glow = 0.4
 				s.pivot_offset = s.size * 0.5
-				s.scale = Vector2(1.8, 1.8)
-				s.create_tween().tween_property(s, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK)
+				s.scale = Vector2(1.25, 1.25)
+				s.create_tween().tween_property(s, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 				s.queue_redraw()
 				AudioManager.play("star", -4.0, 1.0 + i * 0.12))
 	if res.get("perfect", false):
@@ -1026,13 +1041,13 @@ func show_victory(res: Dictionary, has_next: bool) -> void:
 	])
 	_achievement_rows(v, 1.4)
 	if has_next:
-		_btn(v, Loc.t("BTN_NEXT_LEVEL"), next_requested, true)
+		_btn(v, Loc.t("BTN_NEXT_LEVEL"), next_requested, true, 86, "speed")
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
 	v.add_child(h)
-	_btn(h, Loc.t("BTN_AGAIN"), restart_requested, not has_next, 80)
+	_btn(h, Loc.t("BTN_AGAIN"), restart_requested, not has_next, 80, "restart")
 	_share_btn(h, 80)
-	_btn(h, Loc.t("BTN_MENU"), home_requested, false, 80)
+	_btn(h, Loc.t("BTN_MENU"), home_requested, false, 80, "home")
 
 
 ## Поражение: причина, статистика, «Заново», «Меню»; «Продолжить за рекламу» — только если
@@ -1054,8 +1069,8 @@ func show_game_over(reason: String, res: Dictionary, can_revive: bool) -> void:
 	_achievement_rows(v, 0.5)
 	if can_revive:
 		_btn(v, Loc.t("BTN_REVIVE_AD"), revive_requested, true)
-	_btn(v, Loc.t("BTN_RESTART"), restart_requested, not can_revive)
-	_btn(v, Loc.t("BTN_MENU"), home_requested)
+	_btn(v, Loc.t("BTN_RESTART"), restart_requested, not can_revive, 86, "restart")
+	_btn(v, Loc.t("BTN_MENU"), home_requested, false, 86, "home")
 
 
 ## Задание дня на экране итогов: цель (выполнена или нет), награда и серия дней.
@@ -1126,9 +1141,9 @@ func show_endless_over(reason: String, res: Dictionary) -> void:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
 	v.add_child(h)
-	_btn(h, Loc.t("BTN_AGAIN"), restart_requested, true, 86)
+	_btn(h, Loc.t("BTN_AGAIN"), restart_requested, true, 86, "restart")
 	_share_btn(h, 86)
-	_btn(h, Loc.t("BTN_MENU"), home_requested, false, 86)
+	_btn(h, Loc.t("BTN_MENU"), home_requested, false, 86, "home")
 
 
 ## Зачем монеты: «до скина X осталось N» или «хватает на новый скин» (v8).

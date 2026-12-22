@@ -47,6 +47,7 @@ func _tick(_dt: float) -> void:
 	AudioManager.play("phase", -2.0, 1.4)
 	AudioManager.play("whoosh", -4.0, 0.6)
 	if view:
+		Vfx.shock(Theme3D.to3d(from), Color("c98cff"), 1.1, 0.3, 1.25, true)
 		Vfx.flash(Theme3D.to3d(from, 0.3), Color("ff9d3d"), 6.0, 3.0, 0.3)
 		Vfx.burst(Theme3D.to3d(exit_pos), Color("5ad7ff"), 26, 3.0, 0.5, 0.08)
 		Vfx.shock(Theme3D.to3d(exit_pos), Color("5ad7ff"), 1.0, 0.35)
@@ -76,11 +77,17 @@ func _build_view(root: Node3D) -> void:
 		var holder := Node3D.new()
 		holder.position = spots[i] + Vector3(0, 0, 0.02)
 		root.add_child(holder)
-		var m := th.new_neon(cols[i], 2.5)
+		var m := th.new_neon(cols[i], 1.65)
 		_ring_mats.append(m)
 		# Кольцо стоит поперёк трассы — шар пролетает сквозь него
-		var ring := th.mi(th.torus_mesh(R * 0.92, R * 1.1, 36), m, Vector3.ZERO, holder)
+		var ring := th.mi(th.torus_mesh(R * 0.95, R * 1.065, 32), m, Vector3.ZERO, holder)
 		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var rim := th.mi(th.torus_mesh(R * 1.12, R * 1.22, 8), th.mat_trim(), Vector3.ZERO, holder)
+		rim.rotation.z = 0.18 if i == 0 else -0.18
+		for j in 6:
+			var a := TAU*j/6
+			var stone := th.mi(th.crystal_mesh(R*0.095,R*0.32),m,Vector3(cos(a),0,sin(a))*R*1.13,holder)
+			stone.rotation.y = -a
 		var dm := th.new_glow(cols[i], 3, 1.2)
 		dm.set_shader_parameter("freq", 3.0)
 		dm.set_shader_parameter("speed", 1.5 if i == 0 else -1.5)
@@ -110,5 +117,5 @@ func _update_view(_delta: float) -> void:
 		_rings[i].rotation.y = t * (2.0 if i == 0 else -2.0)
 		var used_dim := 0.35 if used and i == 0 else 1.0
 		_ring_mats[i].emission_energy_multiplier = (2.0 + 1.2 * sin(t * 6.0 + i)) * used_dim
-		_disc_mats[i].set_shader_parameter("strength", 1.1 * used_dim)
+		_disc_mats[i].set_shader_parameter("strength", (1.05 + 0.31*sin(t*4.3+i)) * used_dim)
 	_link_mat.set_shader_parameter("strength", 0.08 if used else 0.35)

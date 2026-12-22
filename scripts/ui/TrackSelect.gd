@@ -1,5 +1,5 @@
 extends Control
-## Экран выбора трассы: пять стилей, у каждого живое превью в своём оформлении.
+## Экран выбора трассы: пять панорам и быстрый запуск последнего доступного уровня.
 ## Касание карточки — экран уровней этой трассы. Вверху: настройки, монеты, скины шара.
 
 var _sky_mat: ShaderMaterial
@@ -11,7 +11,7 @@ var _daily: DailyCard
 var _drag: UIKit.DragScroll
 
 
-## Карточка стиля: фон стиля, анимированное превью (стены, шипы, шар), название.
+## Карточка стиля: панорама, название, прогресс и звёзды.
 class TrackCard extends Button:
 	var style: TrackStyle
 	var index := 0
@@ -21,7 +21,6 @@ class TrackCard extends Button:
 	var total := 5
 	var locked := false
 	var lock_hint := ""
-	var _t := 0.0
 
 	func _init(st: TrackStyle, i: int) -> void:
 		style = st
@@ -30,7 +29,7 @@ class TrackCard extends Button:
 		focus_mode = Control.FOCUS_NONE
 		clip_contents = true
 		custom_minimum_size = Vector2(640, 176)
-		_t = i * 1.3
+
 		for sname in ["normal", "hover", "pressed", "focus", "disabled"]:
 			add_theme_stylebox_override(sname, StyleBoxEmpty.new())
 		button_down.connect(func() -> void:
@@ -39,64 +38,32 @@ class TrackCard extends Button:
 		button_up.connect(func() -> void:
 			create_tween().tween_property(self, "scale", Vector2.ONE, 0.15).set_trans(Tween.TRANS_BACK))
 
-	func _process(delta: float) -> void:
-		_t += delta
-		queue_redraw()
-
 	func _draw() -> void:
 		_paint(self)
 
-
-	## Рисунок на любом холсте: на экране (self) или в SVG (SvgPen, пак графики).
 	func _paint(ci) -> void:
 		var st := style
 		var r := Rect2(Vector2.ZERO, size)
-		# Фон в цветах стиля (вертикальный градиент неба)
-		st.box(ci, r, st.sky_top.lerp(st.sky_bottom, 0.35), 26)
-		_bottom_fade(ci, st.sky_bottom, 26.0)
-		# Превью слева
-		var pv := Rect2(16, 10, 230, size.y - 20)
-		pv.position.x = Loc.mx(size.x, pv.position.x, pv.size.x)
-		st.draw_preview(ci, pv, _t)
-		# Текст
-		var x := 272.0
-		var tf := st.font(800)
-		var tfs := int(40 * st.font_size_scale)
-		var title_col := st.ui_title
-		var outline := 0 if st.ui_outline.a <= 0.0 and st.id != "popart" else 6
-		var oc := Color(0, 0, 0, 0.6) if st.id != "popart" else Color(0.06, 0.04, 0.1)
-		# Цифры прогресса и звёзд — цветом названия; на светлой карточке Поп-арта красный по
-		# розовому почти не читался (v8): там название белое в толстой комикс-обводке, цифры тёмные
-		var info_col := title_col
-		if st.id == "popart":
-			title_col = Color.WHITE
-			outline = 10
-			info_col = Color(0.08, 0.04, 0.14)
+		if ci is CanvasItem:
+			UIKit.panorama(ci, r, index + 1)
+		else:
+			st.draw_preview(ci, r, 0)
+		var x := 285.0
+		var tf := st.font(900)
 		if locked:
 			_draw_locked(ci, st, r, x, tf)
 			return
-		Loc.card(ci, size.x, tf, Vector2(x, 78), st.title, size.x - x - 66, tfs, title_col, outline, oc)
-		# Прогресс мира: 5 делений (пройденные уровни) и звёзды — вместо длинного описания
-		# 2.0: деления делят одну и ту же ширину полосы — влезает и 5, и 12 уровней
-		var bar_w := 5.0 * 48.0 - 6.0
-		var gap := 6.0 if total <= 8 else 4.0
-		var seg_w := (bar_w - gap * (total - 1)) / maxf(1.0, total)
+		var w := size.x - x - 20
+		Loc.card(ci, size.x, st.font(800), Vector2(x, 36), Loc.t("MENU_WORLD_N", {"n": "%02d" % (index + 1)}), w, 19, st.ui_accent)
+		Loc.card(ci, size.x, tf, Vector2(x, 83), st.title, w, 36, Color.WHITE)
+		var step := 315.0 / maxf(total, 1)
 		for i in total:
-			var rr := Rect2(Loc.mx(size.x, x + i * (seg_w + gap), seg_w), 102, seg_w, 12)
-			st.box(ci, rr, Color(st.ui_accent, 0.95) if i < done else Color(0, 0, 0, 0.35), minf(6.0, seg_w * 0.5))
-		Loc.card(ci, size.x, st.font(800), Vector2(x + bar_w + 14, 116), "%d/%d" % [done, total], 90, 22, Color(info_col, 0.9))
-		if stars.y > 0:
-			UIKit.draw_icon(ci, "star", Rect2(Loc.mx(size.x, x, 30), 126, 30, 30), Color("ffd34d"))
-			Loc.card(ci, size.x, st.font(800), Vector2(x + 36, 150), "%d/%d" % [stars.x, stars.y], 90, 22, info_col,
-					4 if st.id == "popart" else 0, Color(1, 1, 1, 0.7))
-		if last_played and not locked:
-			st.box(ci, Rect2(Loc.mx(size.x, x + 130, 150), 128, 150, 28), Color(st.ui_accent, 0.9), 14)
-			Loc.card(ci, size.x, Magnetism.font(700), Vector2(x + 144, 149), Loc.t("MENU_LAST"), 122, 17, Color(0.05, 0.05, 0.1))
-		# Номер мира
-		Loc.card(ci, size.x, st.font(900), Vector2(size.x - 52, 50), "%d" % (index + 1), 40, 34, Color(info_col, 0.45))
+			ci.draw_rect(Rect2(Loc.mx(size.x, x + step * i, step - 4), 102, step - 4, 7), st.ui_accent if i < done else Color("374763"))
+		Loc.card(ci, size.x, st.font(700), Vector2(x, 149), Loc.num("%d / %d" % [done, total]), 170, 23, Color("daebff"))
+		UIKit.draw_icon(ci, "star", Rect2(Loc.mx(size.x, x + 178, 32), 122, 32, 32), Color("ffd34d"))
+		Loc.card(ci, size.x, st.font(700), Vector2(x + 218, 149), Loc.num("%d / %d" % [stars.x, stars.y]), 110, 23, Color("ffe195"))
 		_frame(ci)
 
-	## Закрытый мир: тёмная вуаль, большой замок, название и условие открытия в две строки.
 	func _draw_locked(ci, st: TrackStyle, r: Rect2, x: float, tf: Font) -> void:
 		var veil := StyleBoxFlat.new()
 		veil.bg_color = Color(0.02, 0.02, 0.05, 0.72)
@@ -107,7 +74,7 @@ class TrackCard extends Button:
 		ci.draw_circle(lc, 40, Color(1, 1, 1, 0.12), true, -1.0, true)
 		UIKit.draw_icon(ci, "lock", Rect2(lc - Vector2(28, 28), Vector2(56, 56)), Color(1, 1, 1, 0.9))
 		var w := size.x - x - 140
-		Loc.card(ci, size.x, tf, Vector2(x, 72), st.title, w, int(34 * st.font_size_scale), Color(1, 1, 1, 0.6))
+		Loc.card(ci, size.x, tf, Vector2(x, 72), st.title, w, int(34 * st.font_size_scale), Color("cfdef0"))
 		var lines := lock_hint.split("\n")
 		var hf := Magnetism.font(600)
 		for i in lines.size():
@@ -116,29 +83,14 @@ class TrackCard extends Button:
 		_frame(ci)
 
 	## Нижнее затемнение карточки по форме скруглённого прямоугольника (без торчащих углов).
-	func _bottom_fade(ci, c: Color, rad: float) -> void:
-		var w := size.x
-		var h := size.y
-		var pts := PackedVector2Array([Vector2(0, h * 0.5), Vector2(w, h * 0.5)])
-		for k in 7:
-			var a := PI * 0.5 * k / 6.0
-			pts.append(Vector2(w - rad, h - rad) + Vector2(cos(a), sin(a)) * rad)
-		for k in 7:
-			var a := PI * 0.5 + PI * 0.5 * k / 6.0
-			pts.append(Vector2(rad, h - rad) + Vector2(cos(a), sin(a)) * rad)
-		var cols := PackedColorArray()
-		for p in pts:
-			cols.append(Color(c, 0.8 * clampf((p.y - h * 0.5) / (h * 0.5), 0.0, 1.0)))
-		UIKit.fill_poly_grad(ci, pts, cols)
-
 	func _frame(ci) -> void:
 		var st := style
 		var r := Rect2(Vector2.ZERO, size)
 		var sb := StyleBoxFlat.new()
 		sb.draw_center = false
-		sb.set_corner_radius_all(26)
+		sb.set_corner_radius_all(0)
 		sb.set_border_width_all(3)
-		sb.border_color = Color(1, 1, 1, 0.15) if locked else (Color(st.ui_accent, 0.9) if is_hovered() else Color(st.ui_border, 0.9 if st.ui_border_width > 2 else 0.55))
+		sb.border_color = Color(1, 1, 1, 0.15) if locked else (Color(st.ui_accent, 0.9) if is_hovered() or last_played else Color(st.ui_border, 0.9 if st.ui_border_width > 2 else 0.55))
 		sb.anti_aliasing = true
 		ci.draw_style_box(sb, r)
 
@@ -154,7 +106,7 @@ class DailyCard extends Button:
 		flat = true
 		focus_mode = Control.FOCUS_NONE
 		clip_contents = true
-		custom_minimum_size = Vector2(640, 150)
+		custom_minimum_size = Vector2(640, 138)
 		for sname in ["normal", "hover", "pressed", "focus", "disabled"]:
 			add_theme_stylebox_override(sname, StyleBoxEmpty.new())
 		button_down.connect(func() -> void:
@@ -164,8 +116,9 @@ class DailyCard extends Button:
 			create_tween().tween_property(self, "scale", Vector2.ONE, 0.15).set_trans(Tween.TRANS_BACK))
 
 	func _process(delta: float) -> void:
-		_t += delta
-		queue_redraw()
+		if not locked:
+			_t += delta
+			queue_redraw()
 
 	func _draw() -> void:
 		_paint(self)
@@ -177,7 +130,7 @@ class DailyCard extends Button:
 		var done := bool(info.get("done", false))
 		var gold := Color("ffd34d")
 		var bg := StyleBoxFlat.new()
-		bg.bg_color = Color(0.12, 0.08, 0.02, 0.92) if not locked else Color(0.05, 0.05, 0.08, 0.85)
+		bg.bg_color = Color(0.12, 0.08, 0.02, 0.92) if not locked else Color("101d35")
 		bg.set_corner_radius_all(26)
 		bg.anti_aliasing = true
 		ci.draw_style_box(bg, r)
@@ -240,15 +193,15 @@ func _ready() -> void:
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	box.offset_left = 40
 	box.offset_right = -40
-	box.offset_top = 40
-	box.offset_bottom = -30
-	box.add_theme_constant_override("separation", 16)
+	box.offset_top = maxf(28, UIKit.inset() + 8)
+	box.offset_bottom = -maxf(24, UIKit.inset(true))
+	box.add_theme_constant_override("separation", 12)
 	add_child(box)
 
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 12)
 	box.add_child(top)
-	var gear := UIKit.icon_button("gear", 76)
+	var gear := UIKit.icon_button("gear", 84)
 	gear.pressed.connect(func() -> void: add_child(SettingsPanel.new()))
 	top.add_child(gear)
 	var spacer := Control.new()
@@ -257,47 +210,56 @@ func _ready() -> void:
 	var coins := UIKit.CoinCounter.new(30)
 	coins.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(coins)
-	var ach := UIKit.icon_button("crown", 76)
+	var ach := UIKit.icon_button("crown", 84)
 	ach.pressed.connect(func() -> void:
 		AudioManager.play("ui_open", -6.0)
 		add_child(AchievementsPanel.new()))
 	top.add_child(ach)
 	if "--qa-achievements" in OS.get_cmdline_user_args():   # QA-снимок панели достижений
 		add_child.call_deferred(AchievementsPanel.new())
-	var skins := UIKit.icon_button("ball", 76)
+	var skins := UIKit.icon_button("ball", 84)
 	skins.pressed.connect(GameManager.open_skins)
 	top.add_child(skins)
 	if Skins.can_buy_any():   # монет хватает на скин — точка на кнопке
 		UIKit.add_badge(skins)
 
-	_title = Label.new()
-	_title.text = "MAGNETIX"
+	_title = UIKit.label("MAGNETIXX", 76, 900)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.add_theme_font_override("font", Magnetism.font(900))
-	_title.add_theme_font_size_override("font_size", 78)
-	_title.add_theme_color_override("font_color", Color.WHITE)
-	_title.add_theme_constant_override("outline_size", 14)
-	_title.add_theme_color_override("font_outline_color", Color(0.18, 0.4, 1.0, 0.55))
+	_title.add_theme_font_override("font", preload("res://assets/fonts/RussoOne-Regular.ttf"))
+	_title.add_theme_color_override("font_shadow_color", Color("2160aa"))
+	_title.add_theme_constant_override("shadow_offset_y", 6)
 	box.add_child(_title)
-	var logo_art := ArtPack.texture("logo.svg")   # v9: свой логотип из art/common/logo.svg
-	if logo_art:
-		_title.text = " "
-		var lr := TextureRect.new()
-		lr.texture = logo_art
-		lr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		lr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		lr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		lr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_title.add_child(lr)
-
-	var sub := Label.new()
-	sub.text = Loc.t("MENU_PICK_WORLD")
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.add_theme_font_override("font", Magnetism.font(600))
-	sub.add_theme_font_size_override("font_size", 30)
-	sub.add_theme_color_override("font_color", Color(1, 1, 1, 0.7))
+	var hero := Control.new()
+	hero.custom_minimum_size.y = 166
+	hero.draw.connect(func() -> void: UIKit.panorama(hero, Rect2(Vector2.ZERO, hero.size), 0))
+	box.add_child(hero)
+	var sid_now := GameManager.style_id
+	if not GameManager.is_world_unlocked(sid_now) or GameManager.level_count(sid_now) == 0:
+		sid_now = "classic"
+	var idx := 0
+	while idx + 1 < GameManager.level_count(sid_now) and GameManager.is_unlocked(sid_now, idx + 1):
+		idx += 1
+	var play := UIKit.button(Loc.t("MENU_PLAY"), 40, true)
+	play.icon = UIKit.glyph("play")
+	play.add_theme_constant_override("icon_max_width", 44)
+	play.pressed.connect(GameManager.play_level.bind(sid_now, idx))
+	UIKit.fit_text(play, 20)
+	hero.add_child(play)
+	# отступы, а не position: в арабском Godot отразит их сам, когда узнает ширину
+	play.offset_left = 288
+	play.offset_right = 602
+	play.offset_top = 18
+	play.offset_bottom = 102
+	var target := UIKit.label("%s  ·  %s" % [TrackStyles.by_id(sid_now).title, Loc.num("%02d" % (idx + 1))], 22)
+	target.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UIKit.fit_text(target)
+	hero.add_child(target)
+	target.offset_left = 282
+	target.offset_right = 608
+	target.offset_top = 114
+	target.offset_bottom = 148
+	var sub := UIKit.label(Loc.upper(Loc.t("MENU_PICK_WORLD")), 24, 800, Color("a5bcd8"))
 	box.add_child(sub)
-
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -306,7 +268,7 @@ func _ready() -> void:
 	_drag = UIKit.drag_scroll(scroll)
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 18)
+	list.add_theme_constant_override("separation", 12)
 	scroll.add_child(list)
 
 	var daily := DailyCard.new()
@@ -315,7 +277,7 @@ func _ready() -> void:
 		daily.info = RunModes.daily_info()
 		daily.st = TrackStyles.by_id(str(daily.info.get("style", "classic")))
 	daily.pressed.connect(_on_daily_pressed.bind(daily))
-	list.add_child(daily)
+	box.add_child(daily)
 	_daily = daily
 
 	var styles := TrackStyles.all()
@@ -356,8 +318,7 @@ func _process(delta: float) -> void:
 
 
 func _on_daily_pressed(card: DailyCard) -> void:
-	if _drag.moved:
-		return
+	# This action is pinned outside the scroll container.
 	if card.locked:
 		AudioManager.play("combo_break", -6.0)
 		var tw0 := card.create_tween()

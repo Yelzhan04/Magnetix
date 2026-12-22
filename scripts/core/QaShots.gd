@@ -56,7 +56,8 @@ func _drag_tick() -> void:
 		r.position = p
 		ev = r
 		_drag_step = -2
-	Input.parse_input_event(ev)
+	# Drag coordinates are authored at the logical 720 px width.
+	Input.parse_input_event(ev.xformed_by(get_viewport().get_final_transform()))
 	_drag_step += 1
 	if _drag_step == -1:
 		var sc := get_tree().root.find_children("*", "ScrollContainer", true, false)

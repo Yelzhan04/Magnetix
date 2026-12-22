@@ -52,14 +52,18 @@ var _shield_on := false
 func setup(th: Theme3D, sk: Dictionary) -> void:
 	theme = th
 	add_child(body)
-	core.mesh = th.sphere_mesh(R, 32)
+	core.mesh = th.sphere_mesh(R, 36)
 	core_mat.shader = Theme3D.CORE_SHADER
 	core.material_override = core_mat
 	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	body.add_child(core)
 
-	ring.mesh = th.torus_mesh(R * 1.35, R * 1.55, 40)
-	ring_mat = th.new_neon(Color.WHITE, 3.0)
+	# The collar rides the squashed body and never participates in physics.
+	var collar := th.mi(th.torus_mesh(R * 0.86, R * 1.045, 32),
+		th.mat_metal(Color("d5e6ff"), 0.19), Vector3.ZERO, body)
+	collar.rotation = Vector3(0.22, 0, 0.45)
+	ring.mesh = th.torus_mesh(R * 1.25, R * 1.39, 36)
+	ring_mat = th.new_neon(Color.WHITE, 0.85)
 	ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ring.material_override = ring_mat
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -191,10 +195,10 @@ func sync(pos2: Vector2, side_vel: Vector2, delta: float) -> void:
 	_side = side_vel
 	var want := theme.pole_color(pole)
 	_col = _col.lerp(want, 1.0 - exp(-delta * 20.0))
-	_pulse = move_toward(_pulse, 0.0, delta * 3.5)
+	_pulse = move_toward(_pulse, 0.0, delta * 4.5)
 	_hurt = move_toward(_hurt, 0.0, delta * 2.5)
 	_flash = move_toward(_flash, 0.0, delta * 5.0)
-	_squash = move_toward(_squash, 0.0, delta * 3.5)
+	_squash = move_toward(_squash, 0.0, delta * 4.5)
 	_appear = minf(1.0, _appear + delta * 2.2)
 
 	# Кольцо: у N наклонено в одну сторону и крутится по часовой, у S — наоборот
@@ -203,19 +207,21 @@ func sync(pos2: Vector2, side_vel: Vector2, delta: float) -> void:
 	var spin_dir := 1.0 if pole == Magnetism.Pole.BLUE else -1.0
 	_ring_spin += delta * spin_dir * (4.0 + combo_level * 1.5 + _pulse * 10.0)
 	ring.rotation = Vector3(_ring_tilt, 0.0, _ring_spin)
-	var rs := 1.0 + 0.35 * _pulse + 0.05 * combo_level
+	var rs := 1.0 + 0.52 * sin(_pulse*PI) + 0.05 * combo_level
 	ring.scale = Vector3(rs, rs, rs)
 	ring_mat.albedo_color = _col.lightened(0.15)
 	ring_mat.emission = _col
 
-	var intensity := 1.0 + 0.25 * combo_level + 0.8 * _pulse
+	var intensity := 1.0 + 0.12 * combo_level + 0.42 * _pulse
 	core_mat.set_shader_parameter("pole_color", _col)
+	core_mat.set_shader_parameter("north",pole==Magnetism.Pole.BLUE)
+	core_mat.set_shader_parameter("surge",_pulse)
 	core_mat.set_shader_parameter("intensity", intensity)
 	core_mat.set_shader_parameter("flash", _flash)
 	core_mat.set_shader_parameter("hurt", _hurt)
 	core_mat.set_shader_parameter("alpha_mul", 0.38 + 0.12 * sin(_t * 30.0) if phase_on else 1.0)
 	light.light_color = _col
-	light.light_energy = (1.3 + 0.5 * combo_level + 2.5 * _pulse + 2.0 * _flash) * (1.0 if _alive else 0.0)
+	light.light_energy = (1.1 + 0.32 * combo_level + 1.6 * _pulse + 1.4 * _flash) * (1.0 if _alive else 0.0)
 	sparks.color = _col.lightened(0.2)
 	# v8: анимированные скины — радужные частицы, «сердцебиение» пульсара (цвет полюса не трогаем)
 	var anim := str(skin.get("anim", ""))
@@ -303,7 +309,14 @@ func _update_trail(_delta: float) -> void:
 		d.z = 0.0
 		var side := Vector3(-d.y, d.x, 0.0).normalized() if d.length_squared() > 1e-6 else Vector3.RIGHT
 		var k := float(i) / float(n - 1)
-		var c := Color(_col.lightened(0.2), alpha * k * k)
+		var dye := _col
+		match theme.kind:
+			"neon": p.x += 0.025*sin(i*5.5+_t*31.0)*(1.0-k)
+			"space": p += side*sin(k*12.0+_t*7.0)*(1.0-k)*0.17
+			"toon": dye = _col.lerp(Color("fff066"),1.0-k)
+			"deco": dye = Color("ffc055").lerp(_col,k*k)
+			"plastic": dye = Color("ff7218").lerp(_col,k)
+		var c := Color(dye.lightened(0.12), alpha * k * k)
 		var w := width * (0.15 + 0.85 * k)
 		trail_mesh.surface_set_color(c)
 		trail_mesh.surface_add_vertex(p + side * w)
@@ -334,7 +347,14 @@ func on_switch(p: int) -> void:
 		"implode":
 			Vfx.shock(at, c, 1.5, 0.35, 1.6, true)
 		_:
-			Vfx.shock(at, c, 1.3, 0.4)
+			match theme.kind:
+				"neon": Vfx.burst(at,c.lightened(0.4),10,3.6,0.22,0.045,65.0,Vector3.UP,Vector3.ZERO,false)
+				"space": Vfx.shock(at,c,1.58,0.32,1.5,true)
+				"toon": Vfx.shards(at,Color("ffe33a"),5,2.45,0.065)
+				"deco": Vfx.burst(at,Color("ffcf68"),9,1.65,0.52,0.055)
+				"plastic": Vfx.burst(at,Color("ffac45"),8,2.6,0.32,0.046,80.0,Vector3.UP,Vector3(0,0,-4),false)
+			if theme.kind!="space":
+				Vfx.shock(at,c,1.05,0.34,1.18)
 
 
 func on_land(normal2: Vector2, impact: float) -> void:

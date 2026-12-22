@@ -1,6 +1,7 @@
 keys,en,ru,es,kk,de,fr,pt,tr,ja,ko,zh_CN,ar
 MENU_PICK_WORLD,Choose your world,Выбери мир,Elige tu mundo,Әлемді таңда,Wähle deine Welt,Choisis ton monde,Escolha seu mundo,Dünyanı seç,ワールドを選ぼう,월드를 선택하세요,选择你的世界,اختر عالمك
-MENU_LAST,LAST PLAYED,ПОСЛЕДНИЙ,ÚLTIMO,СОҢҒЫ,ZULETZT,DERNIER,ÚLTIMO,SON OYNANAN,前回プレイ,최근 플레이,上次游玩,آخر لعبة
+MENU_PLAY,PLAY,ИГРАТЬ,JUGAR,ОЙНАУ,SPIELEN,JOUER,JOGAR,OYNA,プレイ,플레이,开始游戏,العب
+MENU_WORLD_N,WORLD {n},МИР {n},MUNDO {n},{n}-ӘЛЕМ,WELT {n},MONDE {n},MUNDO {n},DÜNYA {n},ワールド {n},월드 {n},世界 {n},العالم {n}
 DAILY_TITLE,DAILY CHALLENGE,ЗАДАНИЕ ДНЯ,DESAFÍO DIARIO,КҮН ТАПСЫРМАСЫ,TAGESAUFGABE,DÉFI DU JOUR,DESAFIO DIÁRIO,GÜNÜN GÖREVİ,デイリーチャレンジ,일일 도전,每日挑战,تحدي اليوم
 DAILY_NAME,Daily challenge,Задание дня,Desafío diario,Күн тапсырмасы,Tagesaufgabe,Défi du jour,Desafio diário,Günün görevi,デイリーチャレンジ,일일 도전,每日挑战,تحدي اليوم
 DAILY_LOCKED,Unlocks after your first level,Откроется после первого уровня,Se abre tras el primer nivel,Бірінші деңгейден кейін ашылады,Öffnet sich nach dem ersten Level,Débloqué après le premier niveau,Abre depois da primeira fase,İlk bölümden sonra açılır,最初のレベルをクリアで解放,첫 레벨을 깨면 열려요,通过第一关后解锁,يُفتح بعد إنهاء أول مستوى

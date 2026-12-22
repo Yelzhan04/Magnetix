@@ -89,6 +89,11 @@ func _build_view(root: Node3D) -> void:
 	_bob_mat = th.new_neon(Color("d42a46"), 1.0)
 	var disc := th.mi(th.cyl_mesh(B, B, 0.34, 28), gold, Vector3(0, -L, 0.0), _arm)
 	disc.rotation.x = PI * 0.5
+	var dial := th.mi(th.torus_mesh(B*0.68,B*0.79,24),th.mat_trim(),Vector3(0,-L,0.181),_arm)
+	dial.rotation.x = PI*0.5
+	for j in 8:
+		var a := TAU*j/8
+		th.mi(th.box_mesh(Vector3(B*0.21,0.029,0.038)),gold,Vector3(B*cos(a)*0.8,-L+B*sin(a)*0.8,0.193),_arm).rotation.z = a
 	var gem := th.mi(th.cyl_mesh(B * 0.45, B * 0.45, 0.36, 8), _bob_mat, Vector3(0, -L, 0.0), _arm)
 	gem.rotation.x = PI * 0.5
 	for i in 8:

@@ -1,13 +1,13 @@
 keys,en,ru,es,kk,de,fr,pt,tr,ja,ko,zh_CN,ar
-WORLD_classic,Classic,Классика,Clásico,Классика,Klassik,Classique,Clássico,Klasik,クラシック,클래식,经典,الكلاسيكي
+WORLD_classic,Neon City,Неоновый город,Ciudad de neón,Неон қаласы,Neonstadt,Ville néon,Cidade neon,Neon Şehir,ネオンシティ,네온 시티,霓虹之城,مدينة النيون
 WORLD_classic_SUB,Walls under voltage,Стены под напряжением,Paredes con corriente,Тоқ жүрген қабырғалар,Wände unter Strom,Des murs sous tension,Paredes eletrificadas,Elektrikli duvarlar,電流が走る壁,전기가 흐르는 벽,带电的墙壁,جدران مكهربة
-WORLD_scifi,Sci-Fi Fantasy,Космофэнтези,Fantasía espacial,Ғарыш фэнтезиі,Weltraum-Fantasy,Fantasy spatiale,Fantasia espacial,Uzay fantezisi,スペースファンタジー,우주 판타지,星际奇幻,خيال فضائي
+WORLD_scifi,Quantum World,Квантовый мир,Mundo cuántico,Кванттық әлем,Quantenwelt,Monde quantique,Mundo quântico,Kuantum Dünyası,量子ワールド,퀀텀 월드,量子世界,العالم الكمي
 WORLD_scifi_SUB,Gravity keeps shifting,Гравитация меняется,La gravedad cambia,Гравитация өзгереді,Die Schwerkraft wechselt,La gravité change,A gravidade muda,Yerçekimi değişiyor,変わり続ける重力,계속 변하는 중력,重力不断变化,الجاذبية تتغير
-WORLD_popart,Pop Art + Anime,Поп-арт + Аниме,Pop art + anime,Поп-арт + Аниме,Pop-Art + Anime,Pop art + anime,Pop art + anime,Pop Art + Anime,ポップアート＋アニメ,팝아트 + 애니메,波普 + 动漫,بوب آرت + أنمي
+WORLD_popart,Chaos Arena,Арена хаоса,Arena del caos,Хаос аренасы,Chaos-Arena,Arène du chaos,Arena do caos,Kaos Arenası,カオスアリーナ,카오스 아레나,混沌竞技场,ساحة الفوضى
 WORLD_popart_SUB,"Blasts, bounces and combos","Взрывы, батуты и комбо","Explosiones, rebotes y combos","Жарылыс, батут және комбо","Explosionen, Sprünge, Combos","Explosions, rebonds et combos","Explosões, saltos e combos","Patlama, zıplama ve kombo",爆発とジャンプとコンボ,폭발과 점프와 콤보,爆炸、弹跳与连击,انفجارات وقفزات وكومبو
-WORLD_artdeco,Art Deco,Ар-деко,Art déco,Ар-деко,Art déco,Art déco,Art déco,Art Deco,アールデコ,아르데코,装饰艺术,آرت ديكو
+WORLD_artdeco,Golden Empire,Империя золота,Imperio dorado,Алтын империя,Goldimperium,Empire doré,Império dourado,Altın İmparatorluk,黄金の帝国,황금 제국,黄金帝国,الإمبراطورية الذهبية
 WORLD_artdeco_SUB,Clockwork precision and rhythm,Точность и ритм механизмов,Precisión y ritmo de relojería,Тетіктердің дәлдігі мен ырғағы,Präzision und Rhythmus,Précision et rythme d’horloge,Precisão e ritmo de relógio,Saat gibi ritim ve hassasiyet,時計じかけの精密さとリズム,시계 같은 정밀함과 리듬,精准如钟表的节奏,دقة الساعات وإيقاعها
-WORLD_brick,Toy Bricks,Конструктор,Bloques,Конструктор,Bausteine,Briques,Blocos,Yapı Blokları,ブロック工場,블록 공장,积木工厂,مصنع المكعبات
+WORLD_brick,Chaos Factory,Фабрика хаоса,Fábrica del caos,Хаос зауыты,Chaos-Fabrik,Usine du chaos,Fábrica do caos,Kaos Fabrikası,カオスファクトリー,카오스 팩토리,混沌工厂,مصنع الفوضى
 WORLD_brick_SUB,"Conveyors, cranes and cargo","Фабрика: конвейеры, краны, грузы","Cintas, grúas y cargas","Конвейер, кран және жүк","Förderbänder, Kräne, Fracht","Tapis, grues et cargaisons","Esteiras, guindastes e cargas","Bantlar, vinçler ve yükler",コンベアとクレーンと貨物,"컨베이어, 크레인, 화물",传送带、起重机与货物,سيور ورافعات وحمولات
 LEVEL_classic_01,First Spark,Первый разряд,Primera chispa,Алғашқы ұшқын,Erster Funke,Première étincelle,Primeira faísca,İlk Kıvılcım,最初の火花,첫 불꽃,第一道火花,الشرارة الأولى
 LEVEL_classic_02,Live Wire,Под напряжением,Alta tensión,Тоқ астында,Unter Spannung,Sous tension,Alta tensão,Gerilim Altında,高電圧,고전압,高压电,تحت الجهد

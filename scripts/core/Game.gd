@@ -750,8 +750,10 @@ func _on_player_died(reason: String) -> void:
 	# Короткое замедление — поражение читается, а не просто «мигает»
 	Engine.time_scale = death_slowmo
 	await get_tree().create_timer(0.4, true, false, true).timeout
-	await RenderingServer.frame_post_draw
-	_snap = ShareCard.grab(get_viewport())   # кадр поражения — для картинки «Поделиться»
+	# Headless QA has no rendered frame to capture.
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		_snap = ShareCard.grab(get_viewport())   # кадр поражения — для картинки «Поделиться»
 	Engine.time_scale = 1.0
 	AudioManager.play("game_over", -2.0)
 	await get_tree().create_timer(0.35, true, false, true).timeout
@@ -807,8 +809,10 @@ func _on_finished() -> void:
 		if _qa_quit:
 			GameManager.quit(0)
 			return
-	await RenderingServer.frame_post_draw
-	_snap = ShareCard.grab(get_viewport())   # кадр финиша — для картинки «Поделиться»
+	# Headless QA has no rendered frame to capture.
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		_snap = ShareCard.grab(get_viewport())   # кадр финиша — для картинки «Поделиться»
 	await get_tree().create_timer(1.1, true, false, true).timeout
 	hud.show_victory(res, GameManager.has_next_level())
 	_qa_share()

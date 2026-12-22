@@ -27,6 +27,7 @@ func _ready() -> void:
 	await _run("бесконечный забег: блоки, достройка и уборка, награда", _test_endless)
 	await _run("задание дня: одно на день, трасса, награда один раз", _test_daily)
 	await _run("пак графики: SVG из кода игры, без своих рисунков — прежний вид", _test_art)
+	await _run("Атласы интерфейса и границы спрайтов", _test_atlases)
 	await _run("3D-модели предметов: у каждой фигуры есть лицевая грань", _test_models)
 	await _run("качество графики: ступени, ручной выбор, перенос старых настроек", _test_quality)
 	await _run("пул эффектов: узлы переиспользуются, лимит соблюдается", _test_vfx_pool)
@@ -833,3 +834,17 @@ func _test_wipe(e: Array[String]) -> void:
 	SaveManager.load_game()
 	_check(e, int(SaveManager.data["coins"]) == 0 and (SaveManager.data["levels"] as Dictionary).is_empty(), "прогресс не стёрт")
 	_check(e, Loc.setting() == "auto" and SaveManager.is_new_player(), "настройки не сброшены")
+
+
+func _test_atlases(e: Array[String]) -> void:
+	var worlds := preload("res://art/flux/worlds.png")
+	_check(e, worlds.get_size() == Vector2(1024, 1536), "Изменилась сетка панорам")
+	for key in UIKit.ICONS + ["gem", "bonus_health", "star_empty", "heart_empty"]:
+		var icon := UIKit.glyph(key)
+		_check(e, icon != null, "Нет значка " + key)
+		if icon:
+			var bounds := Rect2(Vector2.ZERO, icon.atlas.get_size())
+			_check(e, bounds.encloses(icon.region) and icon.region.has_area(), "Область " + key)
+	for style in TrackStyles.all():
+		var width := style.font(900).get_string_size(style.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 36).x
+		_check(e, width <= 345, "Ширина заголовка " + style.id)

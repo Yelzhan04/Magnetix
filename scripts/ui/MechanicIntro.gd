@@ -74,6 +74,7 @@ static func wanted(k: String) -> bool:
 
 
 func _ready() -> void:
+	add_to_group(&"gameplay_hints")
 	layer = 5
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	_ov = _Overlay.new()
@@ -203,7 +204,7 @@ class _Overlay extends Control:
 		var vs := get_viewport_rect().size
 		var a := alpha
 		# Лёгкое затемнение — фокус на объекте, но трасса видна
-		ci.draw_rect(Rect2(Vector2.ZERO, vs), Color(0, 0, 0, 0.28 * a))
+		ci.draw_rect(Rect2(Vector2.ZERO, vs), Color(0.015, 0.035, 0.095, 0.38 * a))
 		var c := intro.color
 		var ball := Vector2.ZERO
 		var obj := Vector2.INF
@@ -233,8 +234,8 @@ class _Overlay extends Control:
 		# Аудит: карточка всегда тёмная; в мирах с тёмным текстом интерфейса (Конструктор, Поп-арт)
 		# описание сливалось с фоном → на тёмной карточке текст светлый.
 		var body_col: Color = st.ui_text if st.ui_text.get_luminance() > 0.5 else Color(0.92, 0.94, 1.0)
-		st.box(ci, card, Color(0.04, 0.05, 0.1, 0.9 * a), 22, Color(intro.color, 0.8 * a), 3)
-		ci.draw_rect(Rect2(Vector2(card.position.x + Loc.mx(w, 0, 8), card.position.y), Vector2(8, card.size.y)), Color(c, a))
+		st.box(ci, card, Color(st.ui_bg, 0.96 * a), 22, Color(intro.color, 0.8 * a), 2)
+		ci.draw_rect(Rect2(card.position + Vector2(Loc.mx(w, 12, 4), 28), Vector2(4, card.size.y - 56)), Color(c, a))
 		var title := Loc.upper(Loc.t("TUT_GREAT") if praise else Loc.t("INTRO_NEW", {"title": Loc.t("MECH_" + intro.kind)}))
 		var tf := st.font(900)
 		var tfs := Loc.fit(tf, title, 32, w - 50.0)

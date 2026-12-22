@@ -165,7 +165,7 @@ func _build_view(root: Node3D) -> void:
 		var red := th.mat_metal(Color("ff2e4d"), 0.5)
 		th.mi(th.box_mesh(Vector3(S, S, S)), red, Vector3(0, 0, Theme3D.FLOOR_Z + S * 0.5), _body)
 		th.mi(th.box_mesh(Vector3(S * 1.04, S * 0.2, S * 1.04)), th.mat_metal(Color("ffe14d"), 0.5), Vector3(0, 0, Theme3D.FLOOR_Z + S * 0.5), _body)
-		var l := th.sign("TNT", 70, Color.WHITE, _body, Vector3(0, 0, Theme3D.FLOOR_Z + S + 0.01), ink)
+		var l := th.sign("TNT", 70, Color.WHITE, _body, Vector3(0, 0, Theme3D.FLOOR_Z + S + 0.032), Color("fff693"))
 		l.rotation.z = 0.0
 		_fuse_mat = th.new_neon(Color("ffdf3a"), 1.0)
 		th.mi(th.sphere_mesh(0.06, 8), _fuse_mat, Vector3(S * 0.3, S * 0.3, Theme3D.FLOOR_Z + S + 0.08), _body)
@@ -175,11 +175,13 @@ func _build_view(root: Node3D) -> void:
 		var q := th.mi(th.quad_mesh(Vector2(R * 2.0, R * 2.0)), _ring_mat, Vector3(0, 0, Theme3D.FLOOR_Z + 0.012), root)
 		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	else:
-		var wood := th.mat_metal(Color("ffb347"), 0.6)
+		var wood := th.mat_gloss(Color("ff7727"),0.23,true)
 		th.mi(th.box_mesh(Vector3(S, S, S)), wood, Vector3(0, 0, Theme3D.FLOOR_Z + S * 0.5), _body)
 		for k in [-1.0, 1.0]:
-			th.mi(th.box_mesh(Vector3(S * 1.03, S * 0.14, S * 1.03)), th.mat_metal(Color("8a4b20"), 0.6), Vector3(0, k * S * 0.32, Theme3D.FLOOR_Z + S * 0.5), _body)
-		var l2 := th.sign("$", 80, Color("ffe14d"), _body, Vector3(0, 0, Theme3D.FLOOR_Z + S + 0.01), ink)
+			th.mi(th.box_mesh(Vector3(S * 1.03, S * 0.14, S * 1.03)), th.mat_metal(Color("291036"), 0.6), Vector3(0, k * S * 0.32, Theme3D.FLOOR_Z + S * 0.5), _body)
+		var stamp := th.mi(th.star_mesh(8,S*0.37,S*0.23),th.mat_neon(Color("ffed7b"),0.36),Vector3(0,0,Theme3D.FLOOR_Z+S+0.023),_body)
+		stamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var l2 := th.sign("$", 80, Color("241132"), _body, Vector3(0, 0, Theme3D.FLOOR_Z + S + 0.032), Color("fff693"))
 		l2.rotation.z = 0.0
 
 

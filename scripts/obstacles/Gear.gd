@@ -104,6 +104,13 @@ func _build_view(root: Node3D) -> void:
 	teeth.multimesh = mm
 	teeth.material_override = gold
 	_wheel.add_child(teeth)
+	var enamel := th.mat_metal(Color("1b2c32"),0.32)
+	for j in 6:
+		var a := TAU*j/6.0
+		var inset := th.mi(th.cyl_mesh(R*0.15,R*0.15,0.038,8),enamel,Vector3(cos(a)*R*0.56,sin(a)*R*0.56,0.13),_wheel)
+		inset.rotation.x = PI*0.5
+	var band := th.mi(th.torus_mesh(R*0.74,R*0.8,20),th.mat_trim(),Vector3(0,0,0.14),_wheel)
+	band.rotation.x = PI*0.5
 	_lamp = th.new_neon(Color("d42a46"), 0.5)
 	th.mi(th.sphere_mesh(0.08, 10), _lamp, Vector3(0, 0, 0.2), _wheel)
 

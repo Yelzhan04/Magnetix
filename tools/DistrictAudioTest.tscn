@@ -1,0 +1,44 @@
+[gd_scene load_steps=2 format=3]
+
+[sub_resource type="GDScript" id="Test"]
+script/source = "extends Node
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	var audio := AudioManager
+	for world in ['classic', 'scifi', 'popart', 'artdeco', 'brick', 'classic']:
+		audio.play_music('res://assets/audio/music/music_%s.ogg' % world)
+		assert(audio._district_sfx.size() == 12)
+		for event in audio.LOCAL_EVENTS:
+			assert(audio._district_sfx[event].resource_path.ends_with('/%s/%s.wav' % [world, event]))
+		var sync := audio._music[audio._cur].stream as AudioStreamSynchronized
+		assert(absf(sync.get_sync_stream(0).get_length()-sync.get_sync_stream(1).get_length()) < 0.001)
+		await get_tree().create_timer(0.12).timeout
+	audio.set_volume('Music', 0.8, false)
+	audio.duck_music(true)
+	get_tree().paused = true
+	await get_tree().create_timer(1.7).timeout
+	var idx := AudioServer.get_bus_index('Music')
+	assert(audio._music[audio._cur].playing and audio._amb.playing)
+	assert(not audio._music[1-audio._cur].playing)
+	assert(absf(AudioServer.get_bus_volume_db(idx)-linear_to_db(0.8)+10.0) < 0.1)
+	for bus in ['Music','SFX','Ambient']:
+		audio.set_volume(bus, 0, false)
+		assert(AudioServer.is_bus_mute(AudioServer.get_bus_index(bus)))
+		audio.set_volume(bus, 0.8, false)
+	audio.set_page_hidden(true)
+	assert(AudioServer.is_bus_mute(AudioServer.get_bus_index('Master')))
+	audio.set_page_hidden(false)
+	assert(not AudioServer.is_bus_mute(AudioServer.get_bus_index('Master')))
+	get_tree().paused = false
+	audio.duck_music(false)
+	await get_tree().create_timer(0.5).timeout
+	assert(absf(AudioServer.get_bus_volume_db(idx)-linear_to_db(0.8)) < 0.1)
+	audio.stop_all()
+	await get_tree().create_timer(0.3).timeout
+	print('DISTRICT AUDIO PASS')
+	get_tree().quit()
+"
+
+[node name="DistrictAudioTest" type="Node"]
+script = SubResource("Test")
