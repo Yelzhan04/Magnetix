@@ -18,6 +18,8 @@ const DURATION := {"magnet": 10.0, "speed": 4.5, "phase": 6.0, "double": 10.0, "
 const SAFE_AFTER := 1.4         # неуязвимость после щита и после конца ускорения
 const GIFT := 25
 const START_TIME := 1.1
+## Предметы дороги, о которые нельзя удариться.
+const HARMLESS := ["pad", "ferry", "rail", "gate", "mplate", "belt", "mring"]
 const START := 6.0              # место шара на трассе в начале забега, м
 
 var path := RunPath.new()
@@ -65,6 +67,10 @@ var _flip_t := -9.0
 var _pole_was := 1
 var chain := 0                  # сколько препятствий снесено подряд («Комикс-разгром»)
 var _chain_t := 0.0
+var rings := 0                  # колец своего полюса подряд («Магнитный тоннель»)
+var overtakes := 0              # близких обгонов подряд («Неоновое шоссе»)
+var _overtake_t := 0.0
+var movers := false            # впереди есть машины или груз
 
 
 func _init(seed_v: int, world: int = 0, gen: int = RunDirector.GEN) -> void:
@@ -174,6 +180,7 @@ func step(delta: float) -> void:
 	var s0 := s
 	s += speed * delta
 	director.advance(s)
+	_traffic(delta)
 	var st := RunDirector.stage(distance())
 	if st > stage:
 		stage = st
@@ -203,6 +210,24 @@ func _smash_event(delta: float) -> void:
 	var ev := event_now()
 	if not ev.is_empty() and int(ev["kind"]) == RunDirector.Ev.SMASH and s < float(ev["b"]) - speed * 0.9:
 		fx["over"] = maxf(fx["over"], 0.25)
+
+
+## Машины и груз едут по своим полосам и встречают шар в точке base (RunDirector._put_mover).
+func _traffic(delta: float) -> void:
+	_overtake_t -= delta
+	if _overtake_t <= 0.0:
+		overtakes = 0
+	movers = false
+	var ev := event_now()
+	for e in director.events:
+		if int(e["kind"]) in [RunDirector.Ev.HIGHWAY, RunDirector.Ev.CONVEYOR]:
+			ev = e
+	if ev.is_empty() or not int(ev["kind"]) in [RunDirector.Ev.HIGHWAY, RunDirector.Ev.CONVEYOR]:
+		return
+	for o in director.obstacles:
+		if o.has("flow"):
+			o["s"] = float(o["base"]) - float(o["flow"]) * (float(o["base"]) - s)
+			movers = true
 
 
 ## Ящик N/S едет навстречу; рядом с шаром своего полюса улетает с дороги.
@@ -289,6 +314,8 @@ func _hit_test(x0: float) -> void:
 	for o in director.obstacles:
 		var ds := float(o["s"]) - s
 		if ds - (float(o["half"]) if o["kind"] == "train" else 0.0) > 14.0 and o["kind"] != "pcrate":
+			if movers:   # встречный груз может стоять в списке дальше
+				continue
 			break
 		if o.has("dead"):
 			continue
@@ -316,6 +343,27 @@ func _hit_test(x0: float) -> void:
 						if not alive:
 							return
 				continue
+			"rotor":      # колесо: пройти можно только через открытую полосу
+				if ds <= 0.0:
+					if absf(x - path.lane_x(s, int(o["free"]))) > RunPath.LANE * 0.5 + GRACE:
+						_hit(o, false)
+						if not alive:
+							return
+					elif not o.has("dead"):
+						score += 50.0 * multiplier()
+						event.emit("rotor", {"o": o})
+					o["dead"] = true
+				continue
+			"mring":
+				if ds <= 0.0:
+					o["dead"] = true
+					var own := _pole_ok(int(o["pole"]))
+					rings = rings + 1 if own else 0
+					if own:
+						score += 25.0 * multiplier()
+						_charge(1)
+					event.emit("ring", {"o": o, "own": own, "n": rings})
+				continue
 			"rail":
 				if absf(ds) < half and int(o["pole"]) == pole and z < 0.3 and absf(x - float(o["x"])) < 0.9:
 					score += speed * 0.05 * multiplier()
@@ -338,7 +386,9 @@ func _hit_test(x0: float) -> void:
 		if absf(ds) > reach_s:
 			if ds < -reach_s and not o.has("passed"):
 				o["passed"] = true
-				if time - _last_shift < 0.42 and absf(x - ob_x(o)) < float(o["w"]) + R + 0.75 and z < 0.5:
+				if kind == "auto":
+					_overtake(o)
+				elif time - _last_shift < 0.42 and absf(x - ob_x(o)) < float(o["w"]) + R + 0.75 and z < 0.5:
 					near += 1
 					score += 20.0 * multiplier()
 					event.emit("near", {"o": o})
@@ -356,6 +406,17 @@ func _hit_test(x0: float) -> void:
 		_hit(o, side)
 		if not alive:
 			return
+
+
+## Близкий обгон: шар только что ушёл из полосы машины или едет вплотную к ней. Подряд — дороже.
+func _overtake(o: Dictionary) -> void:
+	if time - _last_shift > 0.8 or absf(x - float(o["x"])) > RunPath.LANE * 1.4 or smashing():
+		return
+	near += 1
+	overtakes += 1
+	_overtake_t = 3.5
+	score += 20.0 * multiplier() * mini(overtakes, 5)
+	event.emit("near", {"o": o, "n": overtakes})
 
 
 func _hit(o: Dictionary, side: bool) -> void:
@@ -402,7 +463,8 @@ func _holes() -> void:
 	for o in director.obstacles:
 		if float(o["s"]) - float(o.get("half", 0.0)) - s > 10.0:
 			break
-		if o["kind"] == "mplate" and absf(float(o["s"]) - s) < float(o["half"]) + 0.6 and _pole_ok(int(o["pole"])):
+		if o["kind"] == "mplate" and absf(float(o["s"]) - s) < float(o["half"]) + 0.6 and _pole_ok(int(o["pole"])) \
+				and (not o.has("own") or absf(x - float(o["x"])) < float(o["w"]) + 0.2):
 			if not o.has("on"):
 				o["on"] = true
 				score += 40.0 * multiplier()

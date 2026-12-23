@@ -22,6 +22,9 @@ var gap := PackedFloat32Array()      # половина просвета меж�
 var lanes := PackedInt32Array()
 var lift := PackedVector2Array()     # высота левого и правого рукава
 var hole := PackedInt32Array()       # биты полос, где полотна нет
+var light := PackedInt32Array()      # биты полос, отмеченных светом
+## «Меньше движения»: дорога не переворачивается. Правила живут в координатах дороги и не меняются.
+static var flat := false
 var wa := PackedInt32Array()
 var wb := PackedInt32Array()
 var wt := PackedFloat32Array()
@@ -48,6 +51,7 @@ func _init() -> void:
 	lanes.resize(N)
 	lift.resize(N)
 	hole.resize(N)
+	light.resize(N)
 	wa.resize(N)
 	wb.resize(N)
 	wt.resize(N)
@@ -90,7 +94,7 @@ func end_z() -> float:
 ## Добавить сегмент. Поля (все необязательны, кроме len и n):
 ##   len — длина, n — полос, turn — поворот (рад), bend — «змейка» туда и обратно (рад),
 ##   bends — сколько раз «змейка» качнётся, bank — во сколько раз сильнее обычного наклон в повороте,
-##   dh — подъём, wave/waves — волны, twist — обороты «бочки», fork — длина съезда развилки,
+##   dh — подъём, wave/waves — волны, twist — обороты «бочки», roll0 — с какого оборота она начата, fork — длина съезда развилки,
 ##   lift — высота рукавов [лево, право], wa/wb/mix — мир и плавная смена на другой мир.
 func append(sec: Dictionary) -> void:
 	var count := int(round(float(sec["len"]) / STEP))
@@ -113,6 +117,7 @@ func append(sec: Dictionary) -> void:
 	var wave := float(sec.get("wave", 0.0))
 	var waves := float(sec.get("waves", 2.0))
 	var spins := float(sec.get("twist", 0.0))
+	var roll0 := float(sec.get("roll0", 0.0))
 	var fork := float(sec.get("fork", 0.0))
 	var arms: Array = sec.get("lift", [0.0, 0.0])
 	var gap_max := float(sec.get("gap", 0.0))
@@ -129,7 +134,7 @@ func append(sec: Dictionary) -> void:
 		var curve := (yaw - yaw_was) / STEP
 		yaw_was = yaw
 		pos[i] = _p
-		var tw := TAU * spins * ease_in_out(u)
+		var tw := 0.0 if flat else TAU * (roll0 + spins * ease_in_out(u))
 		ang[i] = Vector3(yaw, pitch, clampf(curve * 6.5 * bank, -0.42 * bank, 0.42 * bank) + tw)
 		twist[i] = tw
 		_p += Vector3(sin(mid) * cos(pitch), cos(mid) * cos(pitch), sin(pitch)) * STEP
@@ -148,6 +153,7 @@ func append(sec: Dictionary) -> void:
 		gap[i] = g * gap_max
 		lift[i] = Vector2(float(arms[0]), float(arms[1])) * g
 		hole[i] = 0
+		light[i] = 0
 		wa[i] = int(sec["wa"])
 		wb[i] = int(sec.get("wb", sec["wa"]))
 		wt[i] = u if sec.has("mix") else 0.0
@@ -170,8 +176,22 @@ func cut(a: float, b: float, mask: int) -> void:
 	for k in range(int(ceilf(a / STEP)), int(floorf(b / STEP))):
 		if k >= head - N and k < head:
 			hole[k % N] |= mask
-			_buf[(N * 2 + k % N) * 4 + 3] = float(hole[k % N])
+			_mask(k % N)
 	_dirty = true
+
+
+## Отметить полосы mask светом между путями a и b.
+func shine(a: float, b: float, mask: int) -> void:
+	for k in range(maxi(0, int(ceilf(a / STEP))), int(floorf(b / STEP))):
+		if k >= head - N and k < head:
+			light[k % N] |= mask
+			_mask(k % N)
+	_dirty = true
+
+
+## Дыры и свет едут в шейдер одним числом: младшие 8 бит — дыры, старшие — свет.
+func _mask(i: int) -> void:
+	_buf[(N * 2 + i) * 4 + 3] = float(hole[i] + light[i] * 256)
 
 
 func _write(i: int) -> void:
@@ -189,7 +209,7 @@ func _write(i: int) -> void:
 	_buf[o] = lift[i].x
 	_buf[o + 1] = lift[i].y
 	_buf[o + 2] = float(lanes[i])
-	_buf[o + 3] = float(hole[i])
+	_buf[o + 3] = float(hole[i] + light[i] * 256)
 	o += N * 4
 	_buf[o] = float(wa[i])
 	_buf[o + 1] = float(wb[i])

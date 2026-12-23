@@ -11,7 +11,8 @@ const BRIDGE_STEP := 176.0
 const GATE_STEP := 420.0
 const SET_STEP := 18.0
 ## У каких событий вдоль дороги стоят декорации: у бури, поезда и других они закрыли бы опасность.
-const SETS := [0, 1, 2, 3, 4, RunDirector.Ev.RHYTHM, RunDirector.Ev.TREASURE, RunDirector.Ev.CLOCK]
+const SETS := [0, 1, 2, 3, 4, RunDirector.Ev.RHYTHM, RunDirector.Ev.TREASURE, RunDirector.Ev.CLOCK,
+	RunDirector.Ev.HIGHWAY, RunDirector.Ev.ARC]
 const FAR := 102.0
 const BEHIND := 14.0
 

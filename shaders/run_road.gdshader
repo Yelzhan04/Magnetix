@@ -76,7 +76,9 @@ void fragment() {
 	int cell = int(floor(s / RUN_STEP));
 	vec4 meta = run_cell(cell, 2);
 	vec4 look = run_cell(cell, 3);
-	int mask = int(meta.w + 0.5);
+	int bits = int(meta.w + 0.5);
+	int mask = bits & 255;        // полосы без полотна
+	int lit = bits >> 8;          // полосы, отмеченные светом
 	float n = meta.z;
 	float across = road.x / RUN_LANE + n * 0.5;
 	float lane = clamp(floor(across), 0.0, n - 1.0);
@@ -212,6 +214,21 @@ void fragment() {
 		col = mix(col, mc, mark * 0.85);
 		if (mode != 2) {
 			em += mc * mark * (0.55 + 0.5 * speed_k);
+		}
+		if (((lit >> int(lane)) & 1) == 1) {   // «сюда»: мятные стрелы вперёд, чем ближе, тем ярче
+			vec3 go = vec3(0.10, 0.95, 0.52);
+			float lx = abs(fract(across) - 0.5);
+			float rim = smoothstep(0.38, 0.42, lx) * (1.0 - smoothstep(0.455, 0.475, lx));
+			float arrow = fract((s - lx * 1.9) / 3.2 - TIME * 1.3);
+			arrow = smoothstep(0.55, 0.6, arrow) * (1.0 - smoothstep(0.86, 0.9, arrow)) * step(lx, 0.34);
+			float on = 1.0 - 0.45 * smoothstep(20.0, 80.0, s - ball_s);
+			float k = max(rim, arrow * 0.8) * on;
+			if (mode == 2) {   // на пёстром полу комикса: сплошная зелёная полоса и светлые стрелы
+				col = mix(mix(col, vec3(0.02, 0.42, 0.24), 0.8 * on), vec3(0.75, 1.0, 0.85), k);
+			} else {
+				col = mix(col, go * 0.35, max(k, 0.30 * on));
+				em += go * (k * 0.75 + 0.07 * on);
+			}
 		}
 		vec3 warn = mode == 2 ? vec3(1.0, 0.1, 0.25) : vec3(1.0, 0.42, 0.08);
 		float hz = hole_glow * (0.75 + 0.25 * sin(TIME * 9.0));

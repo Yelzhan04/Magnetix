@@ -18,6 +18,7 @@ func all() -> void:
 	await host._run("INFINITE RUN: автопилот проходит трассу без бонусов", _bot)
 	await host._run("INFINITE RUN: удары, щит, ворота, дыры, развилка", _rules)
 	await host._run("INFINITE RUN: щиты, мост, ящики и события версии 2", _polar)
+	await host._run("INFINITE RUN: особые участки и события версии 3", _sections)
 	await host._run("INFINITE RUN: у портала между мирами нет опасностей", _doors)
 	await host._run("INFINITE RUN: бонусы и монеты", _bonuses)
 	await host._run("INFINITE RUN: редкие события, спираль и хрупкие предметы", _events)
@@ -142,7 +143,9 @@ func _rows(e: Array[String]) -> void:
 				# сквозь щит и ящик своего полюса проходят, в «Комикс-разгроме» всё ломается
 				if (o["kind"] == "shield" and int(o["pole"]) >= 0) or o["kind"] == "pcrate" or _in_smash(d, float(o["s"])):
 					continue
-				if not o["kind"] in ["rail", "gate", "ferry", "pad", "mplate", "belt"] and absf(float(o["s"]) - float(it["s"])) < float(o["half"]) + 0.7 \
+				if o.has("free") and d.path.nearest_lane(float(o["s"]), float(it["x"])) == int(o["free"]):
+					continue
+				if not o["kind"] in RunSim.HARMLESS and absf(float(o["s"]) - float(it["s"])) < float(o["half"]) + 0.7 \
 						and absf(float(o["x"]) - float(it["x"])) < float(o["w"]) + 0.3:
 					hidden[o["kind"]] = int(hidden.get(o["kind"], 0)) + 1
 	_ok(e, hidden.is_empty(), "предметы внутри препятствий: %s" % hidden)
@@ -306,11 +309,18 @@ func _polar(e: Array[String]) -> void:
 	_go(s, 1.6)
 	_ok(e, s.alive and s.stumble == 0.0, "в «Комикс-разгроме» препятствие остановило шар")
 	# недели, начатые до обновления, играют на прежней трассе
-	_ok(e, WeeklyRun.rules(WeeklyRun.GEN2_WEEK - 1)["gen"] == 1 and WeeklyRun.rules(WeeklyRun.GEN2_WEEK)["gen"] == 2, "трасса недели сменилась не с новой недели")
+	_ok(e, WeeklyRun.rules(WeeklyRun.GEN2_WEEK - 1)["gen"] == 1 and WeeklyRun.rules(WeeklyRun.GEN2_WEEK)["gen"] == 2 \
+			and WeeklyRun.rules(WeeklyRun.GEN3_WEEK - 1)["gen"] == 2 and WeeklyRun.rules(WeeklyRun.GEN3_WEEK)["gen"] == 3, "трасса недели сменилась не с новой недели")
+	_ok(e, _print(7919, 1, 1, 4000.0) == "af170e28ec026722eafae13e752e9b9f", "трасса версии 1 изменилась")
+	_ok(e, _print(7919, 4, 2, 9000.0) == "20bd79445a1726113f8262d598c77c4e", "трасса версии 2 изменилась")
+
+
+## Отпечаток трассы: препятствия и предметы до точки to.
+func _print(seed_v: int, world: int, gen: int, to: float) -> String:
 	var h := ""
-	var old := RunDirector.new(RunPath.new(), 7919, 1, 1)
+	var old := RunDirector.new(RunPath.new(), seed_v, world, gen)
 	var at := 0.0
-	while at < 4000.0:
+	while at < to:
 		old.advance(at)
 		for f in old.forks:
 			if int(f["chosen"]) < 0 and at > float(f["split"]):
@@ -320,7 +330,72 @@ func _polar(e: Array[String]) -> void:
 		h += "%s%.3f%.3f%d" % [o["kind"], o["s"], o["x"], o.get("pole", 9)]
 	for i in old.items:
 		h += "%s%.3f%.3f" % [i["kind"], i["s"], i["x"]]
-	_ok(e, h.md5_text() == "af170e28ec026722eafae13e752e9b9f", "прежняя трасса изменилась")
+	return h.md5_text()
+
+
+## Версия 3: кольца не наказывают, колесо пускает только по отмеченной полосе, у каждой полосы моста
+## свой полюс, машины встречают шар в точке base, участок не совпадает с прыжками, развилками и порталом.
+func _sections(e: Array[String]) -> void:
+	for own in [true, false]:
+		var a := _field({"kind": "mring", "half": 0.0, "w": 3.0, "x": 0.0})
+		a.director.obstacles[0]["pole"] = a.pole if own else 1 - a.pole
+		_go(a, 1.8)
+		_ok(e, a.alive and a.charge == (1 if own else 0), "кольцо %s полюса: жив %s, заряд %d" % ["своего" if own else "чужого", a.alive, a.charge])
+		var b := _field({"kind": "rotor", "half": 0.25, "w": 3.0, "x": 0.0, "free": 1 if own else 2, "dir": 1.0, "v": 15.0})
+		_go(b, 1.8)
+		_ok(e, b.alive == own, "колесо, проход %s: жив %s" % ["на полосе шара" if own else "рядом", b.alive])
+		var c := _field()
+		for l in 3:
+			c.director.obstacles.append({"kind": "mplate", "s": c.s + 20.0, "x": c.path.lane_x(c.s + 20.0, l), "lane": l, "half": 6.0,
+					"w": RunPath.LANE * 0.5, "own": true, "world": 0, "pole": c.pole if (l == 1) == own else 1 - c.pole})
+		c.path.cut(c.s + 14.0, c.s + 26.0, 255)
+		_go(c, 2.2)
+		_ok(e, c.alive == own, "плита полосы %s полюса: жив %s" % ["своего" if own else "чужого", c.alive])
+	for flow: float in [RunDirector.FLOW, 0.0, -RunDirector.FLOW]:
+		for lane in [1, 2]:
+			var m := _field({"kind": "auto", "half": 1.25, "w": 0.75, "lane": lane, "flow": flow}, 40.0)
+			var car: Dictionary = m.director.obstacles[0]
+			car["base"] = car["s"]
+			m.director.events.append({"kind": RunDirector.Ev.HIGHWAY, "world": 0, "a": 0.0, "b": 500.0})
+			_go(m, 3.6)
+			_ok(e, m.alive == (lane == 2), "машина (%.2f) на полосе %d: жив %s" % [flow, lane, m.alive])
+			_ok(e, m.alive or absf(m.s - float(car["base"])) < 1.7 / (1.0 - flow) + 0.6, "машина встретила шар не там: %.1f м от точки" % (m.s - float(car["base"])))
+	# «Меньше движения»: дорога не переворачивается, а препятствия те же
+	var rolls := []
+	for flat in [false, true]:
+		RunPath.flat = flat
+		RunDirector.event_only = RunDirector.Ev.GRAVITY
+		var d := build(11, 700.0)
+		var top := 0.0
+		for i in RunPath.N:
+			top = maxf(top, absf(d.path.twist[i]))
+		rolls.append(top)
+		rolls.append(d.obstacles.size() + d.items.size())
+	RunPath.flat = false
+	RunDirector.event_only = -1
+	_ok(e, rolls[0] > PI and rolls[2] == 0.0 and rolls[1] == rolls[3], "переворот дороги: %s" % [rolls])
+	var kinds := {}
+	for sd in 10:
+		var d := build(700 + sd, 9000.0, sd % 5)
+		var from := -1.0
+		for q in d.log_sections:
+			if q.has("ev") and RunDirector.is_sect(int(q["ev"])):
+				kinds[q["ev"]] = true
+				from = float(q["s0"])
+				_ok(e, from >= RunDirector.SECT_FIRST.x and q["kind"] in ["ev", "ev_bend", "roll", "over"], "участок: %s" % q)
+			elif from >= 0.0 and q["kind"] in RunDirector.LOUD:
+				_ok(e, float(q["s0"]) - from > 60.0, "сразу после участка идёт %s, %.0f м" % [q["kind"], q["s0"]])
+				from = -1.0
+		# после смены числа полос первый ряд ждёт, пока новые полосы появятся
+		for i in range(1, d.log_sections.size()):
+			var q: Dictionary = d.log_sections[i]
+			if int(q["ev"]) < RunDirector.Ev.RINGS or int(q["n"]) == int(d.log_sections[i - 1]["n"]):
+				continue
+			for r in d.log_rows:
+				if float(r["s"]) >= float(q["s0"]) and not (r["bad"] as Array).is_empty():
+					_ok(e, float(r["s"]) > float(q["s0"]) + float(q["blend"]), "ряд на %.0f м раньше, чем появились полосы" % r["s"])
+					break
+	_ok(e, kinds.size() == 4, "встретились не все участки: %s" % [kinds.keys()])
 
 
 func _events(e: Array[String]) -> void:
@@ -332,6 +407,7 @@ func _events(e: Array[String]) -> void:
 		d.keep_log = true
 		var s := 0.0
 		var last_b := 0.0
+		var sect_b := 0.0
 		var seen := {}
 		var loops := {}
 		while s < 9000.0:
@@ -348,6 +424,11 @@ func _events(e: Array[String]) -> void:
 				kinds[ev["kind"]] = true
 				var secs := (float(ev["b"]) - a) / RunDirector.speed(a)
 				_ok(e, secs > 9.0 and secs < 20.5, "событие %d длится %.1f с" % [ev["kind"], secs])
+				if RunDirector.is_sect(int(ev["kind"])):
+					_ok(e, last_b == 0.0 or (a - last_b) / RunDirector.speed(a) > 12.0, "участок вплотную к событию: %d и %d м" % [last_b, a])
+					sect_b = ev["b"]
+					continue
+				_ok(e, sect_b == 0.0 or (a - sect_b) / RunDirector.speed(a) > 12.0, "событие вплотную к участку: %d и %d м" % [sect_b, a])
 				_ok(e, last_b == 0.0 or (a - last_b) / RunDirector.speed((a + last_b) * 0.5) > 45.0, "события слишком часто: %d и %d м" % [last_b, a])
 				last_b = ev["b"]
 			for b in d.bare_sides:
@@ -359,7 +440,7 @@ func _events(e: Array[String]) -> void:
 				_ok(e, gap > 6.0, "виток спирали на %d м проходит в %.1f м от самого себя" % [b["a"], gap])
 		while not d.events.is_empty() and float(d.events[0]["b"]) < s:
 			d.events.pop_front()
-	_ok(e, kinds.size() == 15, "встретились не все события: %s" % [kinds.keys()])
+	_ok(e, kinds.size() == 19, "встретились не все события: %s" % [kinds.keys()])
 	_ok(e, spirals > 2, "спиралей мало: %d" % spirals)
 	var sim := _field()
 	var got := []

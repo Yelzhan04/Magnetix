@@ -14,6 +14,8 @@ const PAST := 8
 ## С этой недели (понедельник 28.12.2026) трассу строит вторая версия генератора. Неделя, которая уже
 ## шла, доигрывается на прежней трассе: рекорды внутри неё остаются сравнимыми.
 const GEN2_WEEK := 2974
+## Третья версия (особые участки) — с понедельника 04.01.2027.
+const GEN3_WEEK := 2975
 
 static var provider := LeaderboardProvider.new()
 
@@ -28,7 +30,7 @@ static func week() -> int:
 
 ## Условия недели: одинаковы на всех устройствах.
 static func rules(w: int) -> Dictionary:
-	return {"seed": hash("magnetix-weekly-%d" % w), "world": posmod(w, RunStage.KINDS.size()), "gen": 1 if w < GEN2_WEEK else 2}
+	return {"seed": hash("magnetix-weekly-%d" % w), "world": posmod(w, RunStage.KINDS.size()), "gen": 1 if w < GEN2_WEEK else (2 if w < GEN3_WEEK else 3)}
 
 
 ## Результаты текущей недели; прошлая уходит в историю.

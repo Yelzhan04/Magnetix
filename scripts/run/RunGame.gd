@@ -118,6 +118,7 @@ func _load_sounds(id: String) -> void:
 # --- Состояния ----------------------------------------------------------------------------------------
 
 func _new_sim(seed_v: int, world: int, gen: int = RunDirector.GEN) -> void:
+	RunPath.flat = Stage3D.reduce_motion
 	sim = RunSim.new(seed_v, world, gen)
 	sim.event.connect(_on_event)
 	_world = -1
@@ -289,10 +290,14 @@ func _process(delta: float) -> void:
 
 const EVENT_NAMES := ["NEON RUSH", "QUANTUM SHIFT", "COMIC EXPLOSION", "GOLDEN SPIRAL", "FACTORY OVERLOAD",
 	"POLAR RHYTHM", "MAGNETIC STORM", "ONCOMING TRAIN", "THE RIFT", "COMIC SMASH", "TREASURY",
-	"ECLIPSE", "LETTER PARADE", "CLOCKWORK", "BELT FAILURE"]
+	"ECLIPSE", "LETTER PARADE", "CLOCKWORK", "BELT FAILURE",
+	"MAGNETIC TUNNEL", "ROTATING PASSAGE", "GRAVITY CORRIDOR", "ENERGY CORRIDOR",
+	"NEON HIGHWAY", "QUANTUM BRIDGE", "GOLDEN SPIRAL", "INDUSTRIAL CONVEYOR"]
 const EVENT_SOUNDS := ["run_event_neon", "run_event_space", "run_event_toon", "run_event_deco", "run_event_plastic",
 	"run_event_neon", "ev_storm", "ev_overload", "ev_gravity", "run_event_toon", "ev_bonus",
-	"run_event_space", "run_event_toon", "ev_time", "run_event_plastic"]
+	"run_event_space", "run_event_toon", "ev_time", "run_event_plastic",
+	"run_event_neon", "ev_time", "ev_gravity", "ev_bonus",
+	"run_event_neon", "ev_gravity", "run_event_deco", "run_event_plastic"]
 
 
 ## Редкие события и отметки каждых 500 метров: плашка, звук, волна света.
@@ -304,7 +309,8 @@ func _rare() -> void:
 		_event_i = -1
 	elif _event_i < 0:
 		_event_i = int(ev["kind"])
-		hud.banner(EVENT_NAMES[_event_i], Loc.t("RUN_EV_%d" % _event_i) if _event_i > 4 else "", Color(RunStage.EVENT_LIGHT[_event_i]["c"]), 1.9)
+		var about := _event_i > 4 and not (_event_i == RunDirector.Ev.GRAVITY and RunPath.flat)
+		hud.banner(EVENT_NAMES[_event_i], Loc.t("RUN_EV_%d" % _event_i) if about else "", Color(RunStage.EVENT_LIGHT[_event_i]["c"]), 1.9)
 		AudioManager.play(EVENT_SOUNDS[_event_i], -2.0)
 		AudioManager.vibrate(30)
 		stage.pulse()
@@ -338,6 +344,9 @@ func _warn_ahead() -> void:
 		elif o["kind"] == "train" and int(o.get("var", 0)) == 1:
 			o["heard"] = true
 			AudioManager.play("ev_overload", -7.0, 1.25)
+		elif o["kind"] == "rotor" and ds < sim.speed * 0.4:   # колесо встало на место
+			o["heard"] = true
+			AudioManager.play("mech_clank", -9.0)
 
 
 func _dying(delta: float) -> void:
@@ -480,9 +489,24 @@ func _on_event(kind: String, info: Dictionary) -> void:
 		"rail":
 			AudioManager.play("attract", -6.0)
 			Vfx.burst(at, th.pole_color(stage._pole()), 12, 4.0, 0.4, 0.08)
-		"near":
+		"ring":
+			if info["own"]:
+				var n := int(info["n"])
+				AudioManager.play("run_gate", -5.0, 0.95 + 0.05 * mini(n, 9), 0.0)
+				AudioManager.vibrate(8)
+				stage.orb.gain(th.pole_color(stage._pole()).lightened(0.3), 0.6)
+				Vfx.shock(at, th.pole_color(stage._pole()), 3.0, 0.4)
+				stage.zoom_punch(2.0)
+			else:
+				AudioManager.play("land", -14.0, 0.8)
+		"rotor":
 			AudioManager.play("near_miss", -8.0)
-			hud.toast(Loc.t("RUN_NEAR"), Loc.num("+%d" % int(20.0 * sim.multiplier())), Color("7af0ff"), 0.35)
+			Vfx.shock(at, Color("5dffb0"), 2.4, 0.35)
+			stage.zoom_punch(2.0)
+		"near":
+			var chain := mini(int(info.get("n", 1)), 5)
+			AudioManager.play("near_miss", -8.0, 0.95 + 0.05 * chain)
+			hud.toast(Loc.t("RUN_NEAR"), Loc.num("+%d" % int(20.0 * sim.multiplier() * chain)), Color("7af0ff"), 0.35)
 		"jump":
 			AudioManager.play("run_jump", -4.0)
 			AudioManager.vibrate(20)

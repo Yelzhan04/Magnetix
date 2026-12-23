@@ -24,12 +24,12 @@ func think() -> void:
 	var v := maxf(sim.speed, 10.0)
 	# полюс под ближайшие ворота
 	for o in sim.director.obstacles:
-		if not o["kind"] in ["gate", "shield", "mplate", "pcrate"] or o.has("dead") or int(o["pole"]) < 0:
+		if not o["kind"] in ["gate", "shield", "mplate", "pcrate", "mring"] or o.has("dead") or int(o["pole"]) < 0:
 			continue
 		var near := float(o["s"]) - (float(o["half"]) if o["kind"] == "mplate" else 0.0) - sim.s
 		if near <= 0.0 and (o["kind"] != "mplate" or float(o["s"]) + float(o["half"]) < sim.s - 0.3):
 			continue
-		if o["kind"] in ["shield", "pcrate"] and absf(sim.path.lane_x(float(o["s"]), mini(sim.lane, sim.path.lane_count(float(o["s"])) - 1)) - float(o["x"])) > 0.6:
+		if (o["kind"] in ["shield", "pcrate"] or o.has("own")) and absf(sim.path.lane_x(float(o["s"]), mini(sim.lane, sim.path.lane_count(float(o["s"])) - 1)) - float(o["x"])) > 0.6:
 			continue
 		if near < v * (0.6 if o["kind"] != "mplate" else 0.4) and int(o["pole"]) != sim.pole:
 			sim.flip()
@@ -57,24 +57,28 @@ func think() -> void:
 			for c in range(maxi(0, int(float(o["s"]) - float(o["half"]) - sim.s) - 1), mini(cells, int(float(o["s"]) + float(o["half"]) - sim.s) + 1) + 1):
 				for l in sim.path.lane_count(sim.s + c * CELL):
 					bad[c * 8 + l] = 0
+				if o.has("own"):
+					hold[c] = 1
 			continue
 		if kind in ["shield", "pcrate"] and int(o["pole"]) >= 0:
 			for c in range(maxi(0, int(float(o["s"]) - sim.s) - 3), mini(cells, int(float(o["s"]) - sim.s) + 2) + 1):
 				hold[c] = 1
 			continue
-		if kind in ["pad", "ferry", "rail", "gate", "belt"] or o.has("dead"):
+		if kind in RunSim.HARMLESS or o.has("dead"):
 			continue
-		var ds := float(o["s"]) - sim.s
+		var ds := float(o.get("base", o["s"])) - sim.s   # машина окажется в base, когда шар доедет
 		if ds - float(o["half"]) > cells * CELL:
+			if sim.movers:   # движущиеся стоят в списке не по порядку
+				continue
 			break
-		var half := float(o["half"]) + 1.0
+		var half := float(o["half"]) / (1.0 - float(o.get("flow", 0.0))) + 1.0
 		if ds < -half:
 			continue
 		for c in range(maxi(0, int(floorf(ds - half))), mini(cells, int(ceilf(ds + half))) + 1):
 			var cs := sim.s + c * CELL
 			for l in sim.path.lane_count(cs):
 				var w := float(o["w"]) + RunSim.R + (0.98 if kind == "mover" else 0.0)
-				if absf(sim.path.lane_x(float(o["s"]), l) - float(o["x"])) < w:
+				if absf(sim.path.lane_x(float(o["s"]), l) - float(o["x"])) < w and l != int(o.get("free", -1)):
 					bad[c * 8 + l] = 1
 	# поиск в ширину: из полосы вперёд или вбок, перестроение занимает per_lane метров
 	var goal := -1

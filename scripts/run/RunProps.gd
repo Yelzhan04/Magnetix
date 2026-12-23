@@ -17,7 +17,7 @@ const HAZARD := {
 
 ## Детали, которые не бьют: ворота миров, рельсы, щиты. Им цвет опасности не положен.
 const SAFE := {"space": ["2a1458", "aa80ff", "dff8ff"], "toon": ["ff3d5a", "160f2c", "ffd128"]}
-const SAFE_PARTS := ["arch", "portal", "gate", "rail", "gift", "pad", "ferry", "shield0", "shield1", "mplate", "belt"]
+const SAFE_PARTS := ["arch", "portal", "gate", "rail", "gift", "pad", "ferry", "shield0", "shield1", "mplate", "belt", "mring"]
 const POLE_C := ["12b8ff", "ff1f45"]      # N и S: те же цвета, что у ворот и рельсов
 ## Дальний план и украшения событий: шейдер приглушает их, как дома (shaders/calm.gdshaderinc).
 const SCENERY := ["giant", "board", "set_", "bridge", "car"]
@@ -152,6 +152,18 @@ static func make(kind: String, ob: String, variant: int) -> Node3D:
 			_part(root, kind, "train_car", "Car")
 			if variant == 1:
 				_part(root, kind, "train_sign", "Sign").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		"mring":      # кольцо: рамка и яркий обод, который горит, когда полюс подходит
+			_part(root, kind, "mring%d" % variant).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_part(root, kind, "mring_lit%d" % variant, "Lit").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			for a in [-1.0, 1.0]:
+				_letter(root, variant, Vector3(a * 3.55, -0.36, 2.35), 0.0125)
+		"rotor":
+			_part(root, kind, "rotor_frame")
+			var disc := _part(root, kind, "rotor", "Wheel")
+			disc.position.z = ROTOR_Z
+			disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		"auto", "cargo":
+			_part(root, kind, ob)
 		"belt":
 			_part(root, kind, "belt%d" % variant).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return root
@@ -726,6 +738,105 @@ func _train_sign() -> void:
 		beam(Vector3(-0.6, -9.5 + i * 1.2, 0.04), Vector3(0, -9.0 + i * 1.2, 0.04), 0.16, "ff8a1a", 1.2)
 		beam(Vector3(0.6, -9.5 + i * 1.2, 0.04), Vector3(0, -9.0 + i * 1.2, 0.04), 0.16, "ff8a1a", 1.2)
 	motion = STATIC
+
+
+const ROTOR_Z := 2.36     # ось колеса: соседние полосы видны из неё под углом 45°
+
+
+## Магнитное кольцо вокруг дороги. Внутри пусто: сквозь него всегда можно проехать.
+func _mring(c: String) -> void:
+	face_ring(Vector3(0, 0.05, 1.2), 4.0, 0.34, 0.4, body if k != "toon" else INK, 28)
+	face_ring(Vector3(0, -0.12, 1.2), 3.86, 0.12, 0.1, Color(c).darkened(0.35).to_html(false), 28, 0.35)
+	for a in [-1.0, 1.0]:
+		box(Vector3(a * 3.55, -0.1, 2.35), Vector3(0.86, 0.4, 0.86), body if k != "toon" else INK)
+		box(Vector3(a * 3.55, -0.31, 2.35), Vector3(0.74, 0.03, 0.74), Color(c).darkened(0.45).to_html(false), 0.3)
+
+
+func _mring0() -> void:
+	_mring(POLE_C[0])
+
+
+func _mring1() -> void:
+	_mring(POLE_C[1])
+
+
+func _mring_lit(c: String) -> void:
+	face_ring(Vector3(0, -0.2, 1.2), 3.92, 0.24, 0.12, c, 28, 1.3)
+	for i in 6:
+		var from := _v.size()
+		box(Vector3(0, -0.2, 3.56), Vector3(0.16, 0.12, 0.34), c, 1.6)
+		turn(from, Transform3D(Basis(Vector3(0, 1, 0), (i - 2.5) * 0.52), Vector3(0, 0, 1.2)))
+
+
+func _mring_lit0() -> void:
+	_mring_lit(POLE_C[0])
+
+
+func _mring_lit1() -> void:
+	_mring_lit(POLE_C[1])
+
+
+func _rotor_frame() -> void:
+	for a in [-1.0, 1.0]:
+		box(Vector3(a * 3.62, 0.25, 1.2), Vector3(0.36, 0.5, 2.5), body if k != "toon" else INK)
+		box(Vector3(a * 3.62, 0.25, 2.48), Vector3(0.5, 0.62, 0.16), edge if k != "toon" else hot, 0.7)
+
+
+## Колесо из восьми секторов. Семь закрыты, восьмой (вниз) открыт и подсвечен мятным — «сюда».
+func _rotor() -> void:
+	var go := "3dffb0"
+	var r0 := 1.3
+	var r1 := 3.3
+	for i in range(1, 8):
+		for half in 2:
+			var a := -PI * 0.5 + (i + (half - 1) * 0.5) * PI * 0.25
+			var b := a + PI * 0.125
+			if half == 0:
+				a += 0.025
+			else:
+				b -= 0.025
+			var u := Vector3(cos(a), 0, sin(a))
+			var w := Vector3(cos(b), 0, sin(b))
+			var f := Vector3(0, -0.2, 0)
+			quad(u * r0 + f, w * r0 + f, w * r1 + f, u * r1 + f, body if i % 2 or k != "toon" else "e08a00", 0.06 if k != "toon" else 0.3)
+			quad(w * r0 - f, u * r0 - f, u * r1 - f, w * r1 - f, body)
+			for rr: Vector2 in [Vector2(r0, r0 + 0.16), Vector2(r1 - 0.2, r1)]:
+				var g := Vector3(0, -0.24, 0)
+				quad(u * rr.x + g, w * rr.x + g, w * rr.y + g, u * rr.y + g, edge, 0.9 if k != "toon" else 0.0)
+		# значок опасности посередине сектора: шеврон к оси
+		var from := _v.size()
+		beam(Vector3(-0.36, 0, 0), Vector3(0, 0.3, 0), 0.13, hot, 0.8)
+		beam(Vector3(0.36, 0, 0), Vector3(0, 0.3, 0), 0.13, hot, 0.8)
+		var c := -PI * 0.5 + i * PI * 0.25
+		var out := Vector3(cos(c), 0, sin(c))
+		turn(from, Transform3D(Basis(Vector3(-out.z, 0, out.x), -out, Vector3(0, -1, 0)), out * 2.3 + Vector3(0, -0.24, 0)))
+	for s: float in [-1.0, 1.0]:
+		var a := -PI * 0.5 + s * PI * 0.125
+		var d := Vector3(cos(a), 0, sin(a))
+		var side := Vector3(-d.z, 0, d.x) * 0.09
+		var f := Vector3(0, -0.28, 0)
+		quad(d * r0 - side + f, d * r0 + side + f, d * r1 + side + f, d * r1 - side + f, go, 1.3)
+	face_ring(Vector3(0, -0.1, 0), r0 + 0.02, 0.1, 0.24, body if k != "toon" else INK, 24)
+
+
+## Попутная машина «Неонового шоссе»: игрок видит её сзади.
+func _auto() -> void:
+	box(Vector3(0, 0, 0.5), Vector3(1.42, 2.5, 0.52), body)
+	box(Vector3(0, 0.1, 0.92), Vector3(1.1, 1.3, 0.42), "1c2a66", 0.1)
+	box(Vector3(0, -0.57, 0.94), Vector3(0.96, 0.04, 0.26), "3a5bd0", 0.4)
+	box(Vector3(0, 0, 0.78), Vector3(1.48, 2.56, 0.07), edge, 1.0)
+	for a in [-1.0, 1.0]:
+		box(Vector3(a * 0.73, 0, 0.4), Vector3(0.07, 2.3, 0.12), edge, 0.9)
+		box(Vector3(a * 0.46, -1.28, 0.55), Vector3(0.42, 0.06, 0.2), hot, 1.5)
+	box(Vector3(0, -1.28, 0.32), Vector3(1.36, 0.06, 0.08), edge, 1.1)
+	box(Vector3(0, -1.05, 1.02), Vector3(1.44, 0.24, 0.08), body)
+	box(Vector3(0, 0, 0.12), Vector3(1.1, 2.1, 0.08), edge, 0.8)
+
+
+## Груз на ленте конвейера.
+func _cargo() -> void:
+	slab(Vector3(0, 0, 0.74), Vector3(1.32, 1.05, 1.2))
+	box(Vector3(0, 0, 0.07), Vector3(1.4, 1.15, 0.12), DARK)
 
 
 func _belt(c: String, dir: float) -> void:

@@ -17,9 +17,10 @@ const KINDS := RunProps.KINDS
 ## Сколько узлов каждого вида стоит в запасе с самого начала: столько бывает видно сразу.
 const STOCK := {"rail": 5, "arch": 7, "giant": 4, "block": 2, "press": 4, "riser": 2, "spinner": 2, "laser": 2,
 		"item_orb": 3, "item_crate": 2, "board": 3, "set": 7, "sign": 2,
-		"shield": 3, "mplate": 5, "pcrate": 2, "bolt": 4, "train": 4, "belt": 6}
-const POLED := ["gate", "rail", "shield", "mplate", "pcrate"]     # модель зависит от полюса, а не от «var»
-const BY_WORLD := {"bolt": [0], "train": [0, 4], "belt": [4]}     # где эти модели вообще встречаются
+		"shield": 3, "mplate": 5, "pcrate": 2, "bolt": 4, "train": 4, "belt": 6,
+		"mring": 3, "rotor": 3, "auto": 5, "cargo": 5}
+const POLED := ["gate", "rail", "shield", "mplate", "pcrate", "mring"]     # модель зависит от полюса, а не от «var»
+const BY_WORLD := {"bolt": [0], "train": [0, 4], "belt": [4], "auto": [0], "cargo": [4]}     # где эти модели вообще встречаются
 const VARIANTS := {"block": 3, "wide": 3, "mover": 2, "giant": 2, "train": 2, "belt": 2}   # сколько у вида моделей в каждом мире
 ## Событие каждого мира: цвет света, во сколько раз ярче сияние, оттенок неба.
 const EVENT_LIGHT := [
@@ -38,6 +39,14 @@ const EVENT_LIGHT := [
 	{"c": "ffffff", "glow": 1.1, "sky": Color(1.0, 0.9, 1.05)},     # Letter Parade
 	{"c": "ffcf6a", "glow": 1.3, "sky": Color(1.25, 1.05, 0.75)},   # Clockwork
 	{"c": "ff9a3d", "glow": 1.25, "sky": Color(1.35, 0.85, 0.65)},  # Belt Failure
+	{"c": "9fd0ff", "glow": 1.35, "sky": Color(0.9, 0.85, 1.25)},   # Magnetic Tunnel
+	{"c": "ffc27a", "glow": 1.1, "sky": Color(1.05, 0.9, 0.85)},    # Rotating Passage
+	{"c": "b9a4ff", "glow": 1.2, "sky": Color(1.1, 0.95, 1.3)},     # Gravity Corridor
+	{"c": "5dffb0", "glow": 1.2, "sky": Color(0.8, 1.05, 1.0)},     # Energy Corridor
+	{"c": "38e8ff", "glow": 1.6, "sky": Color(0.75, 0.7, 1.35)},    # Neon Highway
+	{"c": "c48bff", "glow": 1.2, "sky": Color(1.25, 0.75, 1.25)},   # Quantum Bridge
+	{"c": "ffc04a", "glow": 1.5, "sky": Color(1.5, 1.2, 0.8)},      # Golden Spiral
+	{"c": "ff9a3d", "glow": 1.25, "sky": Color(1.35, 0.85, 0.65)},  # Industrial Conveyor
 ]
 const TILT_RUN := deg_to_rad(5.0)   # предел наклона камеры
 const PULSE_STEP := 500.0      # через сколько метров волна света по трассе
@@ -221,7 +230,8 @@ func reset(s: RunSim) -> void:
 
 
 ## Модели, которые нужны только в одном мире за раз: для мира, где шар, и для следующего на трассе.
-const LATE: Array[String] = ["shield", "mplate", "pcrate", "bolt", "train", "belt"]
+const LATE: Array[String] = ["shield", "mplate", "pcrate", "bolt", "train", "belt",
+	"mring", "rotor", "auto", "cargo"]
 var _late_world := -1                 # для какого мира уже собран запас LATE
 var _late_jobs: Array[Dictionary] = []
 
@@ -740,6 +750,8 @@ func _spawn() -> void:
 	for list in [sim.director.obstacles, sim.director.arches]:
 		for o in list:
 			if float(o["s"]) > edge:
+				if sim.movers:   # груз едет навстречу и стоит в списке не по порядку
+					continue
 				break
 			if o.has("seen"):
 				continue
@@ -753,7 +765,7 @@ func _spawn() -> void:
 			var make := _build.bind(key, KINDS[o["world"]], kind, _variant(o))
 			if kind == "mplate":   # мост — плитами по 3 м: лежит по повороту и подъёму
 				var full := float(o["half"]) * 2.0
-				var tiles := maxi(2, int(full / 3.0))
+				var tiles := maxi(2, int(full / (7.0 if o.has("own") else 3.0)))
 				for j in tiles:
 					_live.append({"o": o, "node": _take(key, make), "key": key, "type": "mplate",
 							"at": float(o["s"]) - float(o["half"]) + (j + 0.5) * full / tiles, "len": full / tiles, "up": 0.0, "i": j})
@@ -826,7 +838,7 @@ func _move(_delta: float) -> void:
 		var e := _live[i]
 		var o: Dictionary = e["o"]
 		var node: Node3D = e["node"]
-		if o.has("gone") or (o.has("dead") and not e["type"] in ["gate", "shield"]):
+		if o.has("gone") or (o.has("dead") and not e["type"] in ["gate", "shield", "mring", "rotor"]):
 			_give(e["key"], node)
 			_live[i] = _live[-1]
 			_live.pop_back()
@@ -922,6 +934,13 @@ func _pose(e: Dictionary, o: Dictionary, node: Node3D) -> void:
 			if _event_kind == RunDirector.Ev.PARADE and energy > 0.0:   # на параде буквы выпрыгивают
 				var hop := smoothstep(75.0, 61.0, ds)
 				f.origin += f.basis.z * (sin(hop * PI) * 1.6 - (1.0 - hop) * 2.6)
+		"mring":      # горит кольцо твоего полюса; чужое тусклое, но не бьёт
+			f.basis = f.basis.scaled_local(Vector3((float(o["w"]) + 0.9) / 4.0, 1, 1))
+			(node.get_node("Lit") as Node3D).visible = int(o["pole"]) == sim.pole
+		"rotor":      # колесо доворачивается и замирает за треть секунды до шара
+			var v0 := float(o["v"])
+			var turn := float(o["dir"]) * maxf(0.0, ds - v0 * 0.35) / (v0 * 0.85) * PI * 0.25
+			(node.get_node("Wheel") as Node3D).rotation.y = (1.0 - float(o["free"])) * PI * 0.25 + turn
 		"pcrate":
 			f.basis = f.basis.scaled_local(Vector3.ONE * (1.0 + 0.02 * sin(_t * 9.0)))
 		"bolt":
@@ -940,7 +959,7 @@ func _pose(e: Dictionary, o: Dictionary, node: Node3D) -> void:
 			(node.get_node("Rise") as Node3D).visible = sim.riser_up(o) > 0.02
 		"spinner":
 			(node.get_node("Spin") as Node3D).rotation.y = _t * (7.0 if int(o["var"]) == 0 else -7.0)
-	if ds < -0.6 and type in ["gate", "press", "mover", "shield"]:   # пройденное складывается, чтобы не загородить камеру
+	if ds < -0.6 and type in ["gate", "press", "mover", "shield", "rotor"]:   # пройденное складывается, чтобы не загородить камеру
 		f.basis = f.basis.scaled_local(Vector3(1, 1, maxf(0.05, 1.0 - smoothstep(0.6, 3.4, -ds))))
 	node.transform = f
 
@@ -1079,7 +1098,7 @@ func _place_ball(delta: float) -> void:
 	if sim.death == "fall":
 		_fall += delta
 	holder.transform = sim.path.place(sim.s + minf(_fall, 0.8) * 6.0, sim.x, RunSim.R + sim.z)
-	holder.position.z -= _fall * _fall * 16.0
+	holder.position -= holder.basis.z * _fall * _fall * 16.0
 	ball.magnet_on = sim.fx["magnet"] > 0.0
 	ball.speed_boost = sim.smashing()
 	ball.speed_k = clampf(inverse_lerp(18.0, 34.0, sim.speed), 0.0, 1.0) if sim.alive else 0.0
@@ -1116,8 +1135,10 @@ func _danger_ahead() -> bool:
 	for o in sim.director.obstacles:
 		var ds := float(o["s"]) - sim.s
 		if ds > 16.0:
+			if sim.movers:
+				continue
 			return false
-		if ds > 0.0 and not o.has("dead") and str(o["kind"]) not in ["pad", "ferry", "rail", "gate", "mplate", "belt"] and absf(float(o.get("x", 0.0)) - sim.x) < 1.6:
+		if ds > 0.0 and not o.has("dead") and str(o["kind"]) not in RunSim.HARMLESS and absf(float(o.get("x", 0.0)) - sim.x) < 1.6:
 			return true
 	return false
 
@@ -1129,7 +1150,7 @@ func _place_camera(delta: float) -> void:
 	var p := sim.path
 	var fast := clampf((sim.speed - RunDirector.V0) / 30.0, 0.0, 1.0)
 	# на скорости камера ближе и ниже, в событиях-тоннелях ещё ближе: стены проносятся рядом
-	var tunnel := energy if _event_kind in [0, 3, 4, RunDirector.Ev.RHYTHM] else energy * 0.4
+	var tunnel := energy if _event_kind in [0, 3, 4, RunDirector.Ev.RHYTHM, RunDirector.Ev.RINGS, RunDirector.Ev.HIGHWAY, RunDirector.Ev.ARC] else energy * 0.4
 	_near = 0.0 if reduce_motion else lerpf(_near, 0.75 * fast + (0.7 if sim.smashing() else 0.0) + 0.35 * tunnel, 1.0 - exp(-delta * 2.6))
 	var back := p.frame(maxf(p.tail(), sim.s - 6.2 + _near), 0.45)
 	var ahead := p.frame(sim.s + 9.5, 0.45)
@@ -1221,7 +1242,7 @@ func _light_world(delta: float) -> void:
 		m.set_shader_parameter("haze", Color(haze, 0.85))
 		m.set_shader_parameter("energy", ek)
 		m.set_shader_parameter("glow_tint", Color.WHITE.lerp(evc, ek) * lerpf(1.0, 0.18, _dark))
-		m.set_shader_parameter("warp", ek if _event_kind == 1 or _event_kind == RunDirector.Ev.RIFT else 0.0)
+		m.set_shader_parameter("warp", ek if _event_kind in [1, RunDirector.Ev.RIFT, RunDirector.Ev.BRIDGE] else 0.0)
 		m.set_shader_parameter("pulse_s", _pulse_s)
 		m.set_shader_parameter("flip_s", _flip_s)
 	sky.show_worlds(w[0], w[1], t, wrapf(e.x, -PI, PI), e.y, delta, Color.WHITE.lerp(ev["sky"], ek),
