@@ -1,1 +1,18 @@
-{"_comment": "Neon City. Дрон и шипы: сбивать прицел нужно в сторону свободной стены.", "length": 2200, "walls": [{"side": "L", "type": "blue", "from": 0, "to": 2200}, {"side": "R", "type": "red", "from": 0, "to": 2200}], "objects": [{"type": "drone", "pos": [360, 100], "length": 1900}, {"type": "spikes", "pos": [40, 700], "size": [200, 34], "rotation": 90}, {"type": "coins", "shape": "line", "from": [656, 620], "to": [656, 780], "count": 3}, {"type": "spikes", "pos": [680, 1250], "size": [200, 34], "rotation": -90}, {"type": "coins", "shape": "line", "from": [64, 1170], "to": [64, 1330], "count": 3}, {"type": "spikes", "pos": [40, 1800], "size": [200, 34], "rotation": 90}, {"type": "coins", "shape": "line", "from": [656, 1720], "to": [656, 1880], "count": 3}, {"type": "orb", "pos": [64, 2080]}]}
+{
+  "_comment": "Neon City. Дрон и шипы: сбивать прицел нужно в сторону свободной стены.",
+  "length": 2450,
+  "walls": [
+    {"side": "L", "type": "blue", "from": 0, "to": 2450},
+    {"side": "R", "type": "red", "from": 0, "to": 2450}
+  ],
+  "objects": [
+    {"type": "drone", "pos": [360, 100], "length": 2150},
+    {"type": "spikes", "pos": [40, 830], "size": [200, 34], "rotation": 90},
+    {"type": "coins", "shape": "line", "from": [656, 750], "to": [656, 910], "count": 3},
+    {"type": "spikes", "pos": [680, 1440], "size": [200, 34], "rotation": -90},
+    {"type": "coins", "shape": "line", "from": [64, 1360], "to": [64, 1520], "count": 3},
+    {"type": "spikes", "pos": [40, 2050], "size": [200, 34], "rotation": 90},
+    {"type": "coins", "shape": "line", "from": [656, 1970], "to": [656, 2130], "count": 3},
+    {"type": "orb", "pos": [64, 2330]}
+  ]
+}

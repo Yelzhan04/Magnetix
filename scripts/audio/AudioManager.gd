@@ -59,9 +59,11 @@ const BUSES := ["Music", "SFX", "UI", "Ambient"]
 const VOLUMES := {"Master": 1.0, "Music": 0.8, "SFX": 1.0, "UI": 0.8, "Ambient": 0.6}
 const SETTING_KEYS := {"Master": "master_volume", "Music": "music_volume", "SFX": "sfx_volume",
 		"UI": "ui_volume", "Ambient": "ambient_volume"}
-## Переключатели настроек: «Звуки» — игра и кнопки, «Музыка» — музыка и фон миров.
+## Группы настроек: «Звуки» — игра и кнопки, «Музыка» — музыка и фон миров.
 const SOUND_BUSES: Array[String] = ["SFX", "UI"]
 const MUSIC_BUSES: Array[String] = ["Music", "Ambient"]
+## Ступени громкости: доля обычной громкости шины. На слух каждая примерно вдвое громче прошлой.
+const STEPS: Array[float] = [0.0, 0.25, 0.55, 1.0]
 
 var sfx_enabled := true
 var music_enabled := true
@@ -174,12 +176,31 @@ func is_on(buses: Array[String]) -> bool:
 
 
 func switch_buses(buses: Array[String], on: bool) -> void:
+	set_step(buses, STEPS.size() - 1 if on else 0)
+
+
+## Громкость группы ступенями: 0 — выключено, 3 — обычная громкость игры.
+func set_step(buses: Array[String], step: int) -> void:
 	for b in buses:
-		set_volume(b, VOLUMES[b] if on else 0.0)
+		set_volume(b, VOLUMES[b] * STEPS[clampi(step, 0, STEPS.size() - 1)])
 
 
-## Ползунков громкости больше нет, поэтому тихую громкость было бы нечем вернуть: группа, где
-## что-то слышно, один раз получает обычную громкость, а выключенная остаётся выключенной.
+## На какой ступени группа сейчас (по самой громкой шине группы).
+func step_of(buses: Array[String]) -> int:
+	var k := 0.0
+	for b in buses:
+		k = maxf(k, get_volume(b) / float(VOLUMES[b]))
+	if k <= 0.001:
+		return 0
+	var best := 1
+	for i in range(1, STEPS.size()):
+		if absf(STEPS[i] - k) < absf(STEPS[best] - k):
+			best = i
+	return best
+
+
+## Старые ползунки: группа, где что-то слышно, один раз получает обычную громкость, а выключенная
+## остаётся выключенной. Дальше игрок выбирает ступень сам.
 func _drop_sliders() -> void:
 	if bool(SaveManager.get_setting("sound_switches", false)):
 		return

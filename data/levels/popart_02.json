@@ -37,7 +37,10 @@
       "block": "color_gates"
     },
     {
-      "block": "orb_gate"
+      "block": "orb_gate",
+      "params": {
+        "need": 2
+      }
     }
   ]
 }

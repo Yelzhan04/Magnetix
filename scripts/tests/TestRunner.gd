@@ -941,11 +941,21 @@ func _test_sound_switches(e: Array[String]) -> void:
 	# окно: нажатие меняет обе шины и сохраняется
 	var p := SettingsPanel.new()
 	add_child(p)
-	var b := p.find_child("Toggle_sound", true, false) as Button
-	b.button_pressed = true
-	_check(e, on.call() == [true, false] and b.text == Loc.t("SET_ON"), "«Звуки» не включились")
+	var press := func(id: String) -> void: (p.find_child("Volume_" + id, true, false) as Button).pressed.emit()
+	press.call("sound_3")
+	_check(e, on.call() == [true, false] and is_equal_approx(AudioManager.get_volume("SFX"), 1.0), "«Звуки» не включились")
+	var last := 0.0
+	for i in range(1, AudioManager.STEPS.size()):
+		press.call("music_%d" % i)
+		var now := AudioManager.get_volume("Music")
+		_check(e, now > last and AudioManager.step_of(AudioManager.MUSIC_BUSES) == i, "ступень музыки %d не выбралась" % i)
+		last = now
+	_check(e, is_equal_approx(last, AudioManager.VOLUMES["Music"]), "верхняя ступень — не обычная громкость")
+	press.call("sound_1")
+	press.call("music_0")
 	AudioManager._drop_sliders()
-	_check(e, on.call() == [true, false] and float(SaveManager.get_setting("ui_volume", 0.0)) > 0.0, "выбор не сохранился")
+	_check(e, on.call() == [true, false] and AudioManager.step_of(AudioManager.SOUND_BUSES) == 1, "выбор не сохранился")
+	_check(e, float(SaveManager.get_setting("ui_volume", 0.0)) > 0.0, "громкость кнопок не сохранилась")
 	p._set_quality("low")
 	_check(e, SaveManager.get_setting("quality", "") == "low", "качество не сохранилось")
 	(p.find_child("Close", true, false) as Button).pressed.emit()

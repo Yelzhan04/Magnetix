@@ -34,6 +34,7 @@ var magnet_on := false
 var phase_on := false
 var invulnerable := false
 var trail_duration := 0.32
+var speed_k := 0.0            # 0..1 — насколько шар быстр: длина и яркость следа, ободок
 
 var _col := Color.WHITE
 var _t := 0.0
@@ -54,6 +55,13 @@ var _rigs: Array[CosmeticRig] = []   # аура, компаньон и дета�
 var _parts: CosmeticRig
 var _ghost := 0.0                    # эффект переключения «призрак»: шар на миг прозрачен
 var _ghost_len := 0.3
+var _speed := 0.0                    # speed_k, сглаженный
+var _surge := 0.0                    # шар разгоняется прямо сейчас: вытягивается вперёд
+var _gold := 0.0                     # новый рекорд: золотые кольцо и след, 1 → 0
+var _gate_t := -1.0                  # когда прошли прошлые ворота
+var halo: MeshInstance3D             # золотое кольцо рекорда; создаётся, когда понадобится
+const GOLD_T := 1.5
+const SURGE := 0.16
 
 
 func setup(th: Theme3D, sk: Dictionary) -> void:
@@ -254,6 +262,11 @@ func sync(pos2: Vector2, side_vel: Vector2, delta: float) -> void:
 	_flash = move_toward(_flash, 0.0, delta * 5.0)
 	_squash = move_toward(_squash, 0.0, delta * 4.5)
 	_appear = minf(1.0, _appear + delta * 2.2)
+	_gold = move_toward(_gold, 0.0, delta / GOLD_T)
+	var was := _speed
+	_speed = lerpf(_speed, speed_k, 1.0 - exp(-delta * 3.0))
+	_surge = lerpf(_surge, clampf((_speed - was) / maxf(delta, 0.001) * 0.9, 0.0, 1.0), 1.0 - exp(-delta * 9.0))
+	_tick_halo()
 
 	# Кольцо: у N наклонено в одну сторону и крутится по часовой, у S — наоборот
 	var tilt_want := 1.2 if pole == Magnetism.Pole.BLUE else -1.2
@@ -263,7 +276,7 @@ func sync(pos2: Vector2, side_vel: Vector2, delta: float) -> void:
 	ring.rotation = Vector3(_ring_tilt, 0.0, _ring_spin)
 	var rs := 1.0 + 0.52 * sin(_pulse*PI) + 0.05 * combo_level
 	ring.scale = Vector3(rs, rs, rs)
-	ring_mat.albedo_color = _col.lightened(0.15)
+	ring_mat.albedo_color = _col.lightened(0.15 + 0.45 * smoothstep(0.7, 1.0, _speed))   # на верхней скорости ободок раскалён
 	ring_mat.emission = _col
 
 	var intensity := 1.0 + 0.12 * combo_level + 0.42 * _pulse
@@ -295,6 +308,8 @@ func sync(pos2: Vector2, side_vel: Vector2, delta: float) -> void:
 		var st := clampf(_side.length() / 1500.0, 0.0, 1.0) * 0.22
 		if st > 0.01:
 			b = _axis_scale(Vector3(_side.x, -_side.y, 0).normalized(), 1.0 + st, 1.0 - st * 0.6)
+		elif _surge > 0.02:
+			b = _axis_scale(Vector3.UP, 1.0 + SURGE * _surge, 1.0 - SURGE * 0.5 * _surge)
 	var ap := _appear_scale()
 	if anim == "pulse":
 		ap *= 1.0 + 0.08 * pow(maxf(0.0, sin(_t * 3.2)), 12.0)
@@ -348,7 +363,7 @@ func _update_trail(_delta: float) -> void:
 		_trail_ts.clear()
 		return
 	var style: Dictionary = loadout.get("trail", {})
-	var dur := trail_duration * (2.0 if speed_boost else 1.0) * (CosmeticFx.trail_length(style) if not style.is_empty() else 1.0)
+	var dur := trail_duration * (2.0 if speed_boost else 1.0) * _trail_len() * (CosmeticFx.trail_length(style) if not style.is_empty() else 1.0)
 	_trail_pts.append(global_position)
 	_trail_ts.append(_t)
 	while _trail_ts.size() > 2 and _t - _trail_ts[0] > dur:
@@ -358,7 +373,7 @@ func _update_trail(_delta: float) -> void:
 	if n < 3:
 		return
 	var width := R * (1.3 if not speed_boost else 1.9)
-	var alpha := 0.65 if theme.kind not in ["toon", "plastic"] else 0.5
+	var alpha := (0.65 if theme.kind not in ["toon", "plastic"] else 0.5) * (1.0 + 0.25 * _speed)
 	if not style.is_empty():
 		if _trail_mix == null:
 			_trail_mix = trail_mat.duplicate()
@@ -380,6 +395,8 @@ func _update_trail(_delta: float) -> void:
 			"toon": dye = _col.lerp(Color("fff066"),1.0-k)
 			"deco": dye = Color("ffc055").lerp(_col,k*k)
 			"plastic": dye = Color("ff7218").lerp(_col,k)
+		if _gold > 0.0:
+			dye = dye.lerp(theme.c_gold, 0.85 * minf(1.0, _gold * 3.0))
 		var c := Color(dye.lightened(0.12), alpha * k * k)
 		var w := width * (0.15 + 0.85 * k)
 		trail_mesh.surface_set_color(c)
@@ -387,6 +404,11 @@ func _update_trail(_delta: float) -> void:
 		trail_mesh.surface_set_color(c)
 		trail_mesh.surface_add_vertex(p - side * w)
 	trail_mesh.surface_end()
+
+
+## Во сколько раз скорость удлиняет след.
+func _trail_len() -> float:
+	return 1.0 + 0.6 * _speed
 
 
 ## Ось «вверх» для ширины следа: в обычных режимах трасса лежит в плоскости XY.
@@ -444,6 +466,44 @@ func on_switch(p: int) -> void:
 				"plastic": Vfx.burst(at,Color("ffac45"),8,2.6,0.32,0.046,80.0,Vector3.UP,Vector3(0,0,-4),false)
 			if theme.kind!="space":
 				Vfx.shock(at,c,1.05,0.34,1.18)
+
+
+## Прошли ворота или луч своим полюсом: от шара расходится кольцо этого цвета. Когда ворота идут
+## подряд, кольца слабее, чтобы экран не мигал.
+func on_gate() -> void:
+	var k := 1.0 if _gate_t < 0.0 or _t - _gate_t > 0.6 else 0.45
+	_gate_t = _t
+	_pulse = maxf(_pulse, 0.7 * k)
+	if not Stage3D.reduce_motion:
+		_flash = maxf(_flash, 0.5 * k)
+	Vfx.shock(global_position, theme.pole_color(pole), (1.0 + 0.7 * k) * scale.x, 0.35, 1.2)
+
+
+## Новый рекорд прямо в забеге: полторы секунды золотого следа и кольца. Цвет полюса у ядра не меняется.
+func on_record() -> void:
+	_gold = 1.0
+	if halo == null:
+		halo = MeshInstance3D.new()
+		halo.mesh = theme.torus_mesh(R * 1.66, R * 1.92, 40)
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_color = theme.c_gold
+		halo.material_override = m
+		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(halo)
+	Vfx.shock(global_position, theme.c_gold, 1.8 * scale.x, 0.5, 1.6)
+
+
+func _tick_halo() -> void:
+	if halo == null:
+		return
+	halo.visible = _gold > 0.0 and _alive
+	if halo.visible:
+		var grow := 0.0 if Stage3D.reduce_motion else 0.25 * ease(1.0 - _gold, 0.4)
+		halo.rotation = Vector3(PI * 0.32, 0.0, _t * 2.4)
+		halo.scale = Vector3.ONE * (1.0 + grow)
+		(halo.material_override as StandardMaterial3D).albedo_color.a = minf(1.0, _gold * 2.5)
 
 
 func on_land(normal2: Vector2, impact: float) -> void:

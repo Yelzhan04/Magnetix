@@ -218,21 +218,30 @@ func reset(s: RunSim) -> void:
 	update(0.0)
 
 
+## Модели, которые нужны только в одном мире за раз: для мира, где шар, и для следующего на трассе.
+const LATE: Array[String] = ["shield", "mplate", "pcrate", "bolt", "train", "belt"]
+var _late_world := -1                 # для какого мира уже собран запас LATE
+var _late_jobs: Array[Dictionary] = []
+
+
 ## Заранее собрать всё, что встретится в забеге: модели пяти миров и по одному узлу на вид.
+## LATE собирается только для стартового мира (заодно прогреваются материалы), остальное — по пути.
 func prepare(part: int) -> void:
 	var th := themes[part]
 	var kind: String = KINDS[part]
 	for v in 3:
 		_district(part, v)
 		_district(part, v, true)
-	for ob in ["block", "wide", "mover", "spinner", "press", "riser", "laser", "ferry", "pad", "gate", "rail", "arch", "portal", "giant",
-			"shield", "mplate", "pcrate", "bolt", "train", "belt"]:
-		if BY_WORLD.has(ob) and not part in BY_WORLD[ob]:
-			continue
+	for ob in ["block", "wide", "mover", "spinner", "press", "riser", "laser", "ferry", "pad", "gate", "rail", "arch", "portal", "giant"]:
 		for v in 3:
-			var key := _key({"kind": ob, "world": part, "var": v, "pole": v % 2 if ob != "shield" else v})
+			var key := _key({"kind": ob, "world": part, "var": v, "pole": v % 2})
 			while _stock(key) < int(STOCK.get(ob, 1)):
-				_give(key, _build(key, kind, ob, _variant({"kind": ob, "var": v, "pole": v % 2 if ob != "shield" else v})))
+				_give(key, _build(key, kind, ob, _variant({"kind": ob, "var": v, "pole": v % 2})))
+	if part == _world_at_ball():
+		_late_world = part
+		_late_jobs = _late_list(part)
+		while not _late_jobs.is_empty():
+			_late_step()
 	for lf in ["board", "sign", "bridge", "set"]:
 		var lk := "%s_%d" % [lf, part]
 		while _stock(lk) < int(STOCK.get(lf, 1)):
@@ -242,6 +251,55 @@ func prepare(part: int) -> void:
 		var key2 := "item_%s_%d" % [it, part]
 		while _stock(key2) < int(STOCK.get("item_" + it, 1)):
 			_give(key2, _item_node(it, th))
+
+
+## Что собрать для мира: по записи на каждый недостающий узел.
+func _late_list(world: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for ob in LATE:
+		if BY_WORLD.has(ob) and not world in BY_WORLD[ob]:
+			continue
+		var seen := {}
+		for v in 3:
+			var o := {"kind": ob, "world": world, "var": v, "pole": v if ob == "shield" else v % 2}
+			var key := _key(o)
+			if seen.has(key):
+				continue
+			seen[key] = true
+			for i in int(STOCK.get(ob, 1)) - _stock(key):
+				out.append({"key": key, "ob": ob, "v": _variant(o), "world": world})
+	return out
+
+
+func _late_step() -> void:
+	var j: Dictionary = _late_jobs.pop_back()
+	_give(j["key"], _build(j["key"], KINDS[j["world"]], j["ob"], j["v"]))
+
+
+## Генератор уже строит следующий мир — собираем его запас по одному узлу за кадр. Когда шар въехал
+## в новый мир, запас прежних миров больше не нужен и освобождается.
+func _late_stock() -> void:
+	if _late_world < 0:   # ещё идёт загрузка
+		return
+	var next := sim.director.world
+	if next != _late_world:
+		_late_world = next
+		_late_jobs = _late_list(next)
+		_late_jobs.reverse()
+	if not _late_jobs.is_empty():
+		_late_step()
+
+
+func _late_drop(here: int) -> void:
+	for w in KINDS.size():
+		if w == here or w == _late_world:
+			continue
+		for ob in LATE:
+			for v in 3:
+				var key := "%s_%d_%d" % [ob, w, v]
+				for n: Node3D in _pool.get(key, []):
+					n.queue_free()
+				_pool.erase(key)
 
 
 func _stock(key: String) -> int:
@@ -509,6 +567,7 @@ func update(delta: float) -> void:
 	road_mat.set_shader_parameter("ball_s", sim.s)
 	RunProps.material().set_shader_parameter("clock", _t)
 	_place_chunks()
+	_late_stock()
 	_spawn()
 	_move(delta)
 	var ev := sim.event_now()
@@ -926,6 +985,7 @@ func _place_ball(delta: float) -> void:
 	holder.position.z -= _fall * _fall * 16.0
 	ball.magnet_on = sim.fx["magnet"] > 0.0
 	ball.speed_boost = sim.smashing()
+	ball.speed_k = clampf(inverse_lerp(18.0, 34.0, sim.speed), 0.0, 1.0) if sim.alive else 0.0
 	ball.phase_on = sim.fx["phase"] > 0.0
 	ball.invulnerable = sim.safe > 0.0 and not sim.smashing()
 	ball.combo_level = mini(3, sim.stage)
@@ -1068,6 +1128,7 @@ func _light_world(delta: float) -> void:
 	sky.show_worlds(w[0], w[1], t, wrapf(e.x, -PI, PI), e.y, delta, Color.WHITE.lerp(ev["sky"], ek))
 	var now := _world_at_ball()
 	if now != _world_now:
+		_late_drop(now)
 		if _world_now >= 0:   # въезд в другой мир: волна света и мягкий рывок камеры
 			pulse()
 			zoom_punch(5.0)

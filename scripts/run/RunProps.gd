@@ -166,7 +166,7 @@ static func _letter(root: Node3D, pole: int, at: Vector3, px: float, flat: bool 
 	if not _letters.has(key):
 		var tm := TextMesh.new()
 		tm.text = "N" if pole == 0 else "S"
-		tm.font = Theme3D._letter_font()
+		tm.font = Loc.sign_font("N")
 		tm.font_size = 96
 		tm.pixel_size = px
 		tm.depth = 0.05

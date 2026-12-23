@@ -281,6 +281,7 @@ func _process(delta: float) -> void:
 		_record_shown = true
 		hud.banner(Loc.t("HUD_NEW_RECORD"), Loc.t("HUD_METERS", {"n": _best}), Color("ffd34d"))
 		hud.record()
+		stage.orb.on_record()
 		AudioManager.play("run_record", -3.0)
 		AudioManager.vibrate(30)
 		Vfx.confetti(stage.holder.global_position + stage.holder.global_basis.y * 9.0 + Vector3(0, 0, 1.5), 60)
@@ -476,6 +477,7 @@ func _on_event(kind: String, info: Dictionary) -> void:
 			Vfx.burst(at, RunHud.SLOTS["over"], 40, 8.0, 0.6, 0.12)
 		"gate":
 			AudioManager.play("run_gate", -4.0)
+			stage.orb.gain(th.pole_color(stage._pole()).lightened(0.3), 0.6)
 			Vfx.shock(at, th.pole_color(stage._pole()), 2.6, 0.4)
 			Vfx.burst(at, th.pole_color(stage._pole()).lightened(0.3), 16, 6.0, 0.35, 0.09)
 			stage.zoom_punch(3.0)

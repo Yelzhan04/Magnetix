@@ -505,6 +505,7 @@ func _process(delta: float) -> void:
 		return
 	var p2 := player.interpolated_position()
 	if ball:
+		ball.speed_k = clampf(inverse_lerp(SPEED_SLOW, SPEED_FAST, player.forward_speed * player.speed_mult), 0.0, 1.0) if player.alive else 0.0
 		ball.sync(p2, player.side_velocity(), delta)
 		# Часы декора: в зоне времени шестерни идут медленнее, перед перегрузкой цеха вентиляторы разгоняются
 		_scenery_rate = move_toward(_scenery_rate, clampf(Obstacle.speed_scale, 0.35, 1.0) * (2.2 if _event_on and not reduce_motion else 1.0), delta * 1.6)

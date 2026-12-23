@@ -422,6 +422,18 @@ func _save(e: Array[String]) -> void:
 	host._fresh_save()
 
 
+## Модели событий лежат в запасе только для мира, где шар, и для следующего.
+func _late(g: RunGame, e: Array[String]) -> void:
+	var st := g.stage
+	var worlds := {}
+	for key: String in st._pool:
+		var p := key.rsplit("_", true, 2)
+		if p[0] in RunStage.LATE and not (st._pool[key] as Array).is_empty():
+			worlds[int(p[1])] = true
+	_ok(e, worlds.has(g.sim.director.world), "для мира %d нет запаса моделей событий: %s" % [g.sim.director.world, worlds.keys()])
+	_ok(e, worlds.size() <= 3, "запас моделей событий прошлых миров не освободился: %s" % [worlds.keys()])
+
+
 func _scene(e: Array[String]) -> void:
 	host._fresh_save()
 	GameManager.mode = "infinite"
@@ -436,8 +448,10 @@ func _scene(e: Array[String]) -> void:
 	_ride(g, 700.0, e)
 	var nodes := g.stage.node_total()
 	_ride(g, 2200.0, e)
-	# запас растёт, только пока в нём не хватает моделей: на сотнях километров — до 400 узлов
-	_ok(e, g.stage.node_total() <= nodes + 50, "узлы копятся: было %d, стало %d" % [nodes, g.stage.node_total()])
+	# запас растёт, только пока в нём не хватает моделей: на сотнях километров — до 400 узлов;
+	# ещё до 45 узлов — модели событий следующего мира, пока шар не въехал в него
+	_ok(e, g.stage.node_total() <= nodes + 95, "узлы копятся: было %d, стало %d" % [nodes, g.stage.node_total()])
+	_late(g, e)
 	var coins := SaveManager.coins()
 	var got := g.sim.coins
 	g.start()

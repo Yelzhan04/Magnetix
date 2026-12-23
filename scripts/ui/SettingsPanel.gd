@@ -1,6 +1,6 @@
 class_name SettingsPanel
 extends Control
-## Настройки: звуки, музыка, вибрация, «Меньше движения», счётчик FPS («Вкл/Выкл»), качество графики, язык, документы.
+## Настройки: громкость звуков и музыки (выкл и три ступени), вибрация, «Меньше движения», счётчик FPS («Вкл/Выкл»), качество графики, язык, документы.
 ## Используется в паузе и в главном меню. Всё сохраняется сразу (SaveManager).
 
 signal closed
@@ -20,11 +20,8 @@ func _ready() -> void:
 	add_child(dim)
 	var v := UIKit.center_panel(self, 600)
 	UIKit.ribbon_window(v, Loc.t("SET_TITLE"), close)
-	_toggle_row(v, "sound", Loc.t("SET_SOUND"), AudioManager.is_on(AudioManager.SOUND_BUSES), func(on: bool) -> void:
-		AudioManager.switch_buses(AudioManager.SOUND_BUSES, on)
-		AudioManager.play("coin", -6.0))
-	_toggle_row(v, "music", Loc.t("SET_MUSIC"), AudioManager.is_on(AudioManager.MUSIC_BUSES), func(on: bool) -> void:
-		AudioManager.switch_buses(AudioManager.MUSIC_BUSES, on))
+	_volume_row(v, "sound", Loc.t("SET_SOUND"), AudioManager.SOUND_BUSES, func() -> void: AudioManager.play("coin", -6.0))
+	_volume_row(v, "music", Loc.t("SET_MUSIC"), AudioManager.MUSIC_BUSES)
 	_toggle_row(v, "vibration", Loc.t("SET_VIBRATION"), bool(SaveManager.get_setting("vibration", true)), func(on: bool) -> void:
 		SaveManager.set_setting("vibration", on)
 		AudioManager.vibrate(30))
@@ -139,8 +136,8 @@ func _heading(v: VBoxContainer, text: String) -> void:
 	v.add_child(l)
 
 
-## Строка «значок — название — Вкл/Выкл».
-func _toggle_row(v: VBoxContainer, icon: String, title: String, on: bool, cb: Callable) -> void:
+## Начало строки настройки: значок и название. Кнопки справа добавляет вызывающий.
+func _row(v: VBoxContainer, icon: String, title: String) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	v.add_child(row)
@@ -153,6 +150,50 @@ func _toggle_row(v: VBoxContainer, icon: String, title: String, on: bool, cb: Ca
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	UIKit.fit_text(l)
 	row.add_child(l)
+	return row
+
+
+## Громкость ступенями: «выкл», тихо, средне, громко. Нажатие сразу слышно и сохраняется.
+func _volume_row(v: VBoxContainer, icon: String, title: String, buses: Array[String], after := Callable()) -> void:
+	var seg := HBoxContainer.new()
+	seg.add_theme_constant_override("separation", 6)
+	_row(v, icon, title).add_child(seg)
+	var all: Array[Button] = []
+	var paint := func() -> void:
+		var now := AudioManager.step_of(buses)
+		for i in all.size():
+			UIKit.paint_pill(all[i], (UIKit.PILL_ON if i > 0 else UIKit.PILL_CLOSE) if i == now else UIKit.PILL_OFF)
+	for i in AudioManager.STEPS.size():
+		var b := UIKit.pill("", 20, UIKit.PILL_OFF)
+		b.name = "Volume_%s_%d" % [icon, i]
+		b.custom_minimum_size = Vector2(68, 72)
+		b.tooltip_text = Loc.t("SET_OFF") if i == 0 else "%d / %d" % [i, AudioManager.STEPS.size() - 1]
+		b.draw.connect(_draw_step.bind(b, i))
+		b.pressed.connect(func() -> void:
+			AudioManager.set_step(buses, i)
+			paint.call()
+			if after.is_valid():
+				after.call())
+		seg.add_child(b)
+		all.append(b)
+	paint.call()
+
+
+## Знак ступени: столбики разной высоты, закрашено столько, какая громкость; «выкл» — крестик.
+func _draw_step(b: Button, step: int) -> void:
+	var c := b.size * 0.5 + Vector2(0, -3)
+	if step == 0:
+		for s in [-1.0, 1.0]:
+			b.draw_line(c + Vector2(-10, -10 * s), c + Vector2(10, 10 * s), Color.WHITE, 5.0, true)
+		return
+	for i in 3:
+		var h := 12.0 + 9.0 * i
+		b.draw_rect(Rect2(c.x - 18.0 + 13.0 * i, c.y + 15.0 - h, 9.0, h), Color(1, 1, 1, 1.0 if i < step else 0.3))
+
+
+## Строка «значок — название — Вкл/Выкл».
+func _toggle_row(v: VBoxContainer, icon: String, title: String, on: bool, cb: Callable) -> void:
+	var row := _row(v, icon, title)
 	var b := UIKit.pill("", 26, UIKit.PILL_ON)
 	b.name = "Toggle_" + icon
 	b.toggle_mode = true

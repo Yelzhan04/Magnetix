@@ -148,6 +148,8 @@ func restart() -> void:
 	_dent = 0.0
 	_gain = 0.0
 	fire = 0.0
+	_gold = 0.0
+	speed_k = 0.0
 	links.clear()
 	shell.visible = false
 	flame.visible = false
@@ -292,7 +294,7 @@ func _update_trail(_delta: float) -> void:
 		_trail_pts.clear()
 		_trail_ts.clear()
 		return
-	var dur := trail_duration * (1.5 if fire > 0.3 else 1.0)
+	var dur := trail_duration * (1.5 if fire > 0.3 else 1.0) * _trail_len()
 	_trail_pts.append(global_position)
 	_trail_ts.append(_t)
 	while _trail_ts.size() > 2 and _t - _trail_ts[0] > dur:
@@ -304,6 +306,8 @@ func _update_trail(_delta: float) -> void:
 	var up := global_basis.z.normalized()
 	var soft := 0.42 if theme.kind not in ["toon", "plastic"] else 0.36
 	var main := _col.lerp(Color("ff8a1f") if not over_on else OVER, fire)
+	if _gold > 0.0:
+		main = main.lerp(theme.c_gold, 0.85 * minf(1.0, _gold * 3.0))
 	trail_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, trail_mat)
 	var prev := []
 	for i in n:

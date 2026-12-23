@@ -422,6 +422,8 @@ func _update_endless() -> void:
 	if _endless_best > 0 and m > _endless_best and not _endless_record_shown:
 		_endless_record_shown = true
 		hud.endless_record()
+		if player.view:
+			player.view.on_record()
 		AudioManager.play("star", -4.0, 1.2)
 	if _endless_goal > 0 and m >= _endless_goal and _autoplay:
 		_endless_goal = 0
@@ -657,6 +659,8 @@ func _on_combo_changed(count: int, mult: int) -> void:
 ## Механика мира сработала в пользу игрока: очки, комбо, комикс-слово.
 func _on_mechanic(kind: String, at: Vector2) -> void:
 	combo.add(kind, at)
+	if kind == "gate_pass" and player.view:
+		player.view.on_gate()
 	var sp := _screen(at) + Vector2(0, -120)
 	# Комикс-слова встают у края экрана на высоте шара и ниже: трасса впереди остаётся открытой
 	if world.comic_words():

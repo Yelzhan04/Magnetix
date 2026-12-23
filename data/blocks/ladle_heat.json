@@ -1,1 +1,17 @@
-{"_comment": "Chaos Factory. Греющаяся стена и ковш: место перелёта выбираешь заранее.", "length": 2500, "walls": [{"side": "L", "type": "blue", "from": 0, "to": 2500}, {"side": "R", "type": "red", "from": 0, "to": 2500}], "objects": [{"type": "heat", "pos": [0, 850], "side": "L", "length": 1200}, {"type": "coins", "shape": "line", "from": [64, 350], "to": [64, 700], "count": 4}, {"type": "ladle", "pos": [624, 1050]}, {"type": "coins", "shape": "line", "from": [656, 1350], "to": [656, 1600], "count": 3}, {"type": "heat", "pos": [0, 1950], "side": "R", "length": 1000}, {"type": "coins", "shape": "line", "from": [64, 1900], "to": [64, 2150], "count": 3}, {"type": "crystal", "pos": [360, 2420]}]}
+{
+  "_comment": "Chaos Factory. Греющаяся стена и ковш: место перелёта выбираешь заранее.",
+  "length": 2500,
+  "walls": [
+    {"side": "L", "type": "blue", "from": 0, "to": 2500},
+    {"side": "R", "type": "red", "from": 0, "to": 2500}
+  ],
+  "objects": [
+    {"type": "heat", "pos": [0, 850], "side": "L", "length": 1200},
+    {"type": "coins", "shape": "line", "from": [64, 350], "to": [64, 700], "count": 4},
+    {"type": "ladle", "pos": [624, 1280]},
+    {"type": "coins", "shape": "line", "from": [656, 1500], "to": [656, 1750], "count": 3},
+    {"type": "heat", "pos": [0, 1950], "side": "R", "length": 1000},
+    {"type": "coins", "shape": "line", "from": [64, 1900], "to": [64, 2150], "count": 3},
+    {"type": "crystal", "pos": [360, 2420]}
+  ]
+}

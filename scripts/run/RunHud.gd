@@ -27,6 +27,7 @@ var _coin_pop := 0.0
 var _caps: Array[Label] = []
 var _intro := 9.0
 var _record_k := 0.0
+var _gold_a := 0.55           # сила золотой вспышки: на трассе едва заметна, на экране итогов полная
 var _record: Label
 var _bar: ProgressBar
 var _coins: Label
@@ -299,9 +300,10 @@ func defeat(world: int, at: Vector2) -> void:
 	_defeat.open(world, at)
 
 
-## Новый рекорд: золотая вспышка, счётчик вздрагивает и остаётся золотым.
+## Новый рекорд: лёгкая золотая вспышка (препятствия под ней видны), счётчик вздрагивает и остаётся золотым.
 func record() -> void:
 	_record_k = 1.0
+	_gold_a = 0.1
 	_dist.punch = 1.0
 
 
@@ -323,7 +325,7 @@ func animate(real: float) -> void:
 	_coins.scale = Vector2.ONE * (1.0 + 0.12 * sin(_coin_pop * PI))
 	_record_k = move_toward(_record_k, 0.0, real * 1.1)
 	_gold.visible = _record_k > 0.0
-	_gold.modulate.a = 0.55 * _record_k * _record_k
+	_gold.modulate.a = _gold_a * _record_k * _record_k
 	if _intro < 3.6:   # цифры съезжают сверху, подписи печатаются по букве
 		_intro += real
 		var drop := 1.0 - pow(1.0 - clampf(_intro / 0.45, 0.0, 1.0), 3.0)
@@ -596,6 +598,7 @@ func show_over(res: Dictionary, offer: Button = null) -> void:
 	_real(m).tween_method(func(q: float) -> void: m.text = Loc.t("HUD_METERS", {"n": int(q)}), 0.0, float(full), 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	if rec:
 		_record_k = 1.0
+		_gold_a = 0.55
 	_title(v, Loc.t("ENDLESS_BEST", {"n": int(SaveManager.infinite()["best_m"])}), Color("ffe195"), 28)
 	if res.has("weekly_record"):   # испытание недели: свой лучший результат этой трассы
 		_title(v, Loc.t("WEEKLY_BEST", {"n": int(WeeklyRun.state()["best_m"])}), Color("29ffd1") if res["weekly_record"] else Color("ffb066"), 26)
