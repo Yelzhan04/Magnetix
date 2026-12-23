@@ -30,6 +30,12 @@
    "block": "cargo_rain"
   },
   {
+   "block": "coin_arc_bonus",
+   "params": {
+    "bonus": "shield"
+   }
+  },
+  {
    "block": "event_zone",
    "events": [
     {
@@ -38,12 +44,6 @@
      "to": 1850
     }
    ]
-  },
-  {
-   "block": "coin_arc_bonus",
-   "params": {
-    "bonus": "shield"
-   }
   },
   {
    "block": "ladle_heat",

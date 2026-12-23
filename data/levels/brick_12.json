@@ -19,16 +19,13 @@
    "block": "start_runway"
   },
   {
-   "block": "brick_finale"
+   "block": "sorter_line"
   },
   {
    "block": "safe_zone",
    "params": {
     "bonus": "health"
    }
-  },
-  {
-   "block": "sorter_line"
   },
   {
    "block": "cargo_rain",
@@ -52,6 +49,13 @@
    "mirror": true
   },
   {
+   "block": "orb_gate",
+   "swap": true,
+   "params": {
+    "need": 2
+   }
+  },
+  {
    "block": "crane_wall"
   },
   {
@@ -59,8 +63,7 @@
    "mirror": true
   },
   {
-   "block": "orb_gate",
-   "swap": true
+   "block": "brick_finale"
   }
  ],
  "events": []

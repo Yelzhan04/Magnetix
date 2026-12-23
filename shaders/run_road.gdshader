@@ -26,6 +26,9 @@ uniform vec4 event_c : source_color = vec4(1.0);
 uniform float pulse_s = -100.0;                      // где сейчас волна света от отметки 500 м
 uniform vec4 pulse_c : source_color = vec4(1.0);
 uniform vec4 sheen : source_color = vec4(0.4, 0.6, 1.0, 1.0);
+uniform float door_s = 1e9;                          // где стоит портал следующего мира
+uniform float front_s = 1e9;                         // докуда дорога за ним уже сменила материал
+uniform int door_a = 0;                              // какой мир был до портала
 uniform float gloss = 1.0;                           // 0 на низком качестве: без отражений
 
 varying vec3 wp;
@@ -104,17 +107,15 @@ void fragment() {
 		}
 	}
 
-	// какой мир под этой точкой: смена идёт сотами, а не сразу
-	int mode = int(look.x + 0.5);
+	// какой мир под этой точкой: за порталом дорога меняет материал следом за волной света
+	int mode = int((look.z > 0.5 ? look.y : look.x) + 0.5);
 	float seam = 0.0;
-	if (look.y != look.x) {
-		vec2 hc = floor(road * 1.15);
-		float edge = look.z * 1.3 - 0.15 - hash2(hc) * 0.3 - 0.0;
-		float pick = edge + (vn(road * 0.4) - 0.5) * 0.35 - 0.35;
-		if (pick > 0.0) {
-			mode = int(look.y + 0.5);
+	if (s > door_s) {
+		float ahead = s - front_s + (vn(road * 0.7) - 0.5) * 3.0 + hash2(floor(road * 1.15)) * 1.2;
+		if (ahead > 0.0) {
+			mode = door_a;
 		}
-		seam = 1.0 - smoothstep(0.0, 0.07, abs(pick));
+		seam = (1.0 - smoothstep(0.0, 1.1, abs(ahead))) * step(door_s + 0.01, front_s);
 	}
 	vec3 base = base_c[mode].rgb;
 	vec3 line = line_c[mode].rgb;

@@ -35,6 +35,7 @@ func _ready() -> void:
 	if "--only=screens" in OS.get_cmdline_user_args():
 		await _run("камера уровней: шар внизу экрана, обзор вперёд, наклон, портал, «Меньше движения»", _test_camera)
 		await _run("звук: предупреждения не обрываются, у опасностей и событий свои звуки", _test_sound_ranks)
+		await _run("звук: далёкий голос мира уступает предупреждению, слой событий есть у всех миров", _test_world_sounds)
 		await _run("итоги уровня: «Подробнее», «осталось N%» и совет для каждой причины", _test_results)
 		_finish()
 		return
@@ -60,7 +61,10 @@ func _ready() -> void:
 	await _run("настройки: переключатели звука и перенос старой громкости", _test_sound_switches)
 	await _run("камера уровней: шар внизу экрана, обзор вперёд, наклон, портал, «Меньше движения»", _test_camera)
 	await _run("звук: предупреждения не обрываются, у опасностей и событий свои звуки", _test_sound_ranks)
+	await _run("звук: далёкий голос мира уступает предупреждению, слой событий есть у всех миров", _test_world_sounds)
 	await _run("итоги уровня: «Подробнее», «осталось N%» и совет для каждой причины", _test_results)
+	await _run("миры: появление нового мира один раз", _test_arrival)
+	await _run("уровни 5–12: без повторов блоков, финалы разные", _test_level_variety)
 	await _run("3D-модели предметов: у каждой фигуры есть лицевая грань", _test_models)
 	await _run("качество графики: ступени, ручной выбор, перенос старых настроек", _test_quality)
 	await _run("пул эффектов: узлы переиспользуются, лимит соблюдается", _test_vfx_pool)
@@ -1047,7 +1051,7 @@ func _test_sound_ranks(e: Array[String]) -> void:
 	# все плееры заняты: предупреждение вытесняет фон, потом действие; действие не трогает предупреждения
 	var ranks: Array[int] = AudioManager._ranks.duplicate()
 	for p in AudioManager._pool:
-		p.stream = AudioManager.sfx_stream("run_wind")
+		p.stream = AudioManager._sfx["run_wind"]
 		p.volume_db = -80.0
 		p.play()
 	AudioManager._ranks.fill(2)
@@ -1061,6 +1065,57 @@ func _test_sound_ranks(e: Array[String]) -> void:
 	AudioManager._ranks.assign(ranks)
 	for p in AudioManager._pool:
 		p.stop()
+
+
+func _test_world_sounds(e: Array[String]) -> void:
+	for id: String in TrackStyles.IDS:
+		_check(e, AudioManager.has_sfx("far_" + id) and AudioManager.has_sfx("world_" + id), "у мира %s нет своего голоса" % id)
+		var len0 := (load("res://assets/audio/music/music_%s.ogg" % id) as AudioStream).get_length()
+		for layer: String in ["drive", "peak"]:
+			var path := "res://assets/audio/music/%s_%s.ogg" % [layer, id]
+			_check(e, ResourceLoader.exists(path) and absf((load(path) as AudioStream).get_length() - len0) < 0.001, "слой %s мира %s разойдётся с музыкой" % [layer, id])
+	AudioManager._far.stop()
+	AudioManager._far_t = 0.0
+	AudioManager._warned_ms = Time.get_ticks_msec()
+	AudioManager.world_life(0.1)
+	_check(e, not AudioManager._far.playing, "далёкий звук начался во время предупреждения")
+	AudioManager._warned_ms = -100000
+	AudioManager.world_life(0.1)
+	_check(e, AudioManager._far.playing and AudioManager._far_t > 5.0, "далёкий звук не прозвучал")
+	AudioManager._last_played.erase("warn_mine")
+	AudioManager.play("warn_mine", -60.0)
+	for i in 90:
+		AudioManager._process(1.0 / 60.0)
+	_check(e, not AudioManager._far.playing, "далёкий звук не уступил предупреждению")
+
+
+## Появление мира показываем один раз и только тем, кто в нём ещё не играл.
+func _test_arrival(e: Array[String]) -> void:
+	var data: Dictionary = SaveManager.data.duplicate(true)
+	SaveManager.data = SaveManager.defaults()
+	_check(e, WorldArrival.wanted("scifi"), "новый мир не показывается")
+	WorldArrival.mark("scifi")
+	_check(e, not WorldArrival.wanted("scifi") and WorldArrival.wanted("brick"), "появление мира повторяется")
+	SaveManager.data["levels"][GameManager.levels_of("brick")[0]["id"]] = {"completed": true}
+	SaveManager.data["endless"]["popart"] = {"best_m": 10}
+	_check(e, not WorldArrival.wanted("brick") and not WorldArrival.wanted("popart"), "старому сохранению показывают знакомый мир")
+	_check(e, WorldArrival.DURATION <= 1.5, "сцена длиннее полутора секунд")
+	SaveManager.data = data
+	SaveManager.save_game()
+
+
+## Уровни 5–12: ни один блок не повторяется внутри уровня, а финалы в мире разные.
+func _test_level_variety(e: Array[String]) -> void:
+	for style: String in TrackStyles.IDS:
+		var gates := 0
+		for i in GameManager.level_count(style):
+			var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/levels/" + str(GameManager.level_info(style, i)["file"])))
+			var names: Array = (d["blocks"] as Array).map(func(b: Dictionary) -> String: return str(b["block"]))
+			if i >= 4:
+				for n: String in names:
+					_check(e, names.count(n) == 1, "%s %d: блок %s стоит дважды" % [style, i + 1, n])
+				gates += int(names.back() == "orb_gate")
+		_check(e, gates <= 4, "%s: %d из 8 уровней кончаются одинаково" % [style, gates])
 
 
 func _test_results(e: Array[String]) -> void:

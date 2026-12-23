@@ -34,17 +34,17 @@
    "block": "slide_spikes"
   },
   {
-   "block": "overload_wave"
+   "block": "orb_gate",
+   "swap": true
   },
   {
-   "block": "drone_hunt"
+   "block": "overload_wave"
   },
   {
    "block": "gravity_tunnel"
   },
   {
-   "block": "orb_gate",
-   "swap": true
+   "block": "drone_hunt"
   }
  ],
  "events": []

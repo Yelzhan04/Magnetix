@@ -22,21 +22,24 @@
    "block": "turret_storm"
   },
   {
-   "block": "heat_run",
-   "mirror": true
-  },
-  {
-   "block": "crusher_alley"
-  },
-  {
    "block": "safe_zone",
    "params": {
     "bonus": "shield"
    }
   },
   {
+   "block": "heat_run",
+   "mirror": true
+  },
+  {
    "block": "echo_turrets",
    "mirror": true
+  },
+  {
+   "block": "orb_gate",
+   "params": {
+    "need": 2
+   }
   },
   {
    "block": "neon_slalom",
@@ -60,7 +63,7 @@
    "block": "overload_alternate"
   },
   {
-   "block": "orb_gate"
+   "block": "crusher_alley"
   }
  ],
  "events": []

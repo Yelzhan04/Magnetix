@@ -18,6 +18,7 @@ func all() -> void:
 	await host._run("INFINITE RUN: автопилот проходит трассу без бонусов", _bot)
 	await host._run("INFINITE RUN: удары, щит, ворота, дыры, развилка", _rules)
 	await host._run("INFINITE RUN: щиты, мост, ящики и события версии 2", _polar)
+	await host._run("INFINITE RUN: у портала между мирами нет опасностей", _doors)
 	await host._run("INFINITE RUN: бонусы и монеты", _bonuses)
 	await host._run("INFINITE RUN: редкие события, спираль и хрупкие предметы", _events)
 	await host._run("INFINITE RUN: рекорды отдельно от остальных режимов", _save)
@@ -40,6 +41,19 @@ static func build(seed_v: int, to: float, world: int = 0) -> RunDirector:
 				f["chosen"] = seed_v % 2
 		s += 4.0
 	return d
+
+
+## Все пары миров: на участке перехода (по 27 м до и после портала) нет ни одного ряда препятствий.
+func _doors(e: Array[String]) -> void:
+	var pairs := {}
+	for sd in 40:
+		var d := build(sd, 6000.0, sd % 5)
+		for m in d.mixes:
+			pairs[Vector2i(m["wa"], m["wb"])] = true
+			for r in d.log_rows:
+				var s := float(r["s"])
+				_ok(e, float(r["end"]) <= float(m["a"]) or s >= float(m["b"]), "зерно %d: препятствие на переходе, %.0f м" % [sd, s])
+	_ok(e, pairs.size() == 20, "встретились не все пары миров: %d из 20" % pairs.size())
 
 
 func _track(e: Array[String]) -> void:

@@ -51,12 +51,15 @@
       "mirror": true
     },
     {
-      "block": "brick_challenge",
+      "block": "crusher_alley",
       "mirror": true
     },
     {
       "block": "orb_gate",
-      "swap": true
+      "swap": true,
+      "params": {
+        "need": 2
+      }
     }
   ]
 }

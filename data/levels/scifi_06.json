@@ -25,6 +25,9 @@
    "block": "polar_beams"
   },
   {
+   "block": "portal_skip"
+  },
+  {
    "block": "coin_arc_bonus",
    "params": {
     "bonus": "shield"
@@ -34,7 +37,7 @@
    "block": "zero_g"
   },
   {
-   "block": "portal_skip"
+   "block": "laser_gate"
   },
   {
    "block": "crumble_run"
@@ -42,9 +45,6 @@
   {
    "block": "magnet_cross",
    "mirror": true
-  },
-  {
-   "block": "gravity_drift"
   },
   {
    "block": "orb_gate"

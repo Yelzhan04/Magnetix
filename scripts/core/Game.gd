@@ -164,6 +164,7 @@ func _ready() -> void:
 	_step("warmup")
 	AudioManager.duck_music(false)
 	AudioManager.set_intensity(0.0)
+	AudioManager.set_event(false)
 	AudioManager.set_danger(false)
 
 	_connect_game()
@@ -185,9 +186,15 @@ func _ready() -> void:
 		hud.visible = false
 	# Забег начинается, когда экран загрузки начал открываться: раньше шар уже летел
 	# под закрытым экраном (до 0,4 с вслепую), а звук появления звучал, пока шара не видно.
+	var arrival := _world_arrival()
 	await Loading.finish()
 	if not is_inside_tree():
 		return
+	if arrival:
+		add_child(arrival)
+		await arrival.finished
+		if not is_inside_tree():
+			return
 	get_tree().paused = false
 	player.view.appear()
 	AudioManager.play("respawn", -8.0)
@@ -206,6 +213,21 @@ func _ready() -> void:
 		bot.process_mode = Node.PROCESS_MODE_ALWAYS
 		add_child(bot)
 		_bot = bot
+
+
+## Самый первый забег в мире: его дома вырастают у игрока на глазах (WorldArrival, один раз).
+func _world_arrival() -> WorldArrival:
+	var id := TrackStyles.current().id
+	var args := OS.get_cmdline_user_args()
+	if not "--qa-arrival" in args:
+		var first := WorldArrival.wanted(id)
+		WorldArrival.mark(id)
+		if not first or _autoplay or "--qa-journey" in args:
+			return null
+	var a := WorldArrival.new()
+	a.stage = stage
+	a.prepare()
+	return a
 
 
 ## Обучение на первой трассе или стрелки «тянет/отталкивает» в первых забегах.
@@ -392,6 +414,10 @@ func _physics_process(delta: float) -> void:
 		_update_daily_goal()
 	if Engine.get_physics_frames() % 10 == 0:
 		_update_music()
+	# Тихий гул скорости и далёкие звуки мира
+	var fast := clampf(inverse_lerp(Stage3D.SPEED_SLOW, Stage3D.SPEED_FAST, player.forward_speed * player.speed_mult), 0.0, 1.3)
+	AudioManager.set_wind(0.04 + 0.09 * fast if player.alive else 0.0, fast * 0.7)
+	AudioManager.world_life(delta)
 	hud.update_bonus_timers(powerups)
 	hud.combo_window = combo.window
 	var inv := player.field_invert or player.zone_invert
@@ -495,6 +521,7 @@ func _update_music() -> void:
 	var k: float = [0.0, 0.35, 0.6, 1.0][combo.level()]
 	if not events.active_types().is_empty():
 		k = maxf(k, 0.85)
+	AudioManager.set_event(not events.active_types().is_empty())
 	AudioManager.set_intensity(k)
 	stage.set_combo([0.0, 0.35, 0.6, 1.0][combo.level()])
 	AudioManager.set_danger(player.health.hp == 1 and player.health.max_hp > 1)
@@ -743,6 +770,7 @@ func _on_player_died(reason: String) -> void:
 	hud.damage_flash()
 	AudioManager.duck_music(true)
 	AudioManager.set_intensity(0.0)
+	AudioManager.set_event(false)
 	AudioManager.set_danger(false)
 	_result = _stats()
 	if _mode == "endless":

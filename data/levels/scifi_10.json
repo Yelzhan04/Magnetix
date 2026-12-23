@@ -40,6 +40,9 @@
    "swap": true
   },
   {
+   "block": "flip_walls"
+  },
+  {
    "block": "coin_arc_bonus",
    "params": {
     "bonus": "shield"

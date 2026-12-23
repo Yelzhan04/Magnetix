@@ -42,15 +42,15 @@
    "block": "trap_spikes"
   },
   {
-   "block": "polar_patrol",
-   "mirror": true
+   "block": "orb_gate"
   },
   {
    "block": "gravity_slalom",
    "swap": true
   },
   {
-   "block": "orb_gate"
+   "block": "polar_patrol",
+   "mirror": true
   }
  ],
  "events": []

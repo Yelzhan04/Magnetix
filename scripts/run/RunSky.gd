@@ -50,14 +50,14 @@ func _resize() -> void:
 		v.size = Vector2i(maxi(64, int(px.x * _scale)), maxi(64, int(px.y * _scale)))
 
 
-func show_worlds(a: int, b: int, t: float, yaw: float, pitch: float, delta: float, tint := Color.WHITE) -> void:
+func show_worlds(a: int, b: int, t: float, yaw: float, pitch: float, delta: float, tint := Color.WHITE, ahead := false) -> void:
 	for i in 2:
 		var w: int = [a, b][i]
 		if _worlds[i] != w:
 			_worlds[i] = w
 			_paint(_mats[i], TrackStyles.by_id(TrackStyles.IDS[w]))
 	var mixing := a != b and t > 0.001
-	_views[1].render_target_update_mode = SubViewport.UPDATE_ALWAYS if mixing else SubViewport.UPDATE_DISABLED
+	_views[1].render_target_update_mode = SubViewport.UPDATE_ALWAYS if mixing or ahead else SubViewport.UPDATE_DISABLED
 	_views[0].render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_rects[1].visible = mixing
 	_rects[0].modulate = tint
@@ -70,6 +70,17 @@ func show_worlds(a: int, b: int, t: float, yaw: float, pitch: float, delta: floa
 		_mats[i].set_shader_parameter("aspect", vs.x / vs.y)
 		_rects[i].size = Vector2(wide, vs.y * 1.1)
 		_rects[i].position = Vector2(-(wide - vs.x) * (0.5 + 0.5 * clampf(yaw / 1.8, -1.0, 1.0)), clampf(pitch * 260.0, -vs.y * 0.05, vs.y * 0.05) - vs.y * 0.05)
+
+
+## Небо следующего мира для окна в портале: картинка и её место на экране (в долях).
+func next_texture() -> Texture2D:
+	return _views[1].get_texture()
+
+
+func next_rect() -> Vector4:
+	var vs := get_viewport().get_visible_rect().size
+	var r := _rects[1]
+	return Vector4(r.position.x / vs.x, r.position.y / vs.y, r.size.x / vs.x, r.size.y / vs.y)
 
 
 ## Те же краски, что у фона уровней (Background.apply_style).

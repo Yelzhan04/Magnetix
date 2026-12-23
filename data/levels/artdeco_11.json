@@ -50,17 +50,20 @@
    ]
   },
   {
-   "block": "pendulum_duo"
+   "block": "orb_gate",
+   "params": {
+    "need": 2
+   }
   },
   {
-   "block": "spike_wall_squeeze",
-   "mirror": true
+   "block": "pendulum_duo"
   },
   {
    "block": "gear_clock"
   },
   {
-   "block": "orb_gate"
+   "block": "spike_wall_squeeze",
+   "mirror": true
   }
  ],
  "events": []

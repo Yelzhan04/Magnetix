@@ -22,7 +22,7 @@
    "block": "portal_maze"
   },
   {
-   "block": "portal_choice"
+   "block": "blade_garden"
   },
   {
    "block": "safe_zone",
@@ -31,10 +31,14 @@
    }
   },
   {
-   "block": "blade_garden"
+   "block": "beam_drift"
   },
   {
-   "block": "beam_drift"
+   "block": "orb_gate",
+   "swap": true,
+   "params": {
+    "need": 2
+   }
   },
   {
    "block": "gravity_tunnel"
@@ -44,8 +48,7 @@
    "mirror": true
   },
   {
-   "block": "orb_gate",
-   "swap": true
+   "block": "portal_choice"
   }
  ],
  "events": []

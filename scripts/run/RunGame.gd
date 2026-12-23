@@ -29,7 +29,6 @@ var _result := {}
 var _continued := false      # забег продолжен за рекламу
 var _continue_coins := 0     # монет на момент первого поражения
 var _extra_done := false
-var _wind := AudioStreamPlayer.new()
 var _turn_s := -99.0
 var _press := Vector2.ZERO
 var _pressed := false
@@ -69,9 +68,6 @@ func _ready() -> void:
 	hud.resume_pressed.connect(resume)
 	hud.restart_pressed.connect(start)
 	hud.menu_pressed.connect(leave)
-	_wind.bus = &"SFX"
-	_wind.volume_db = -60.0
-	add_child(_wind)
 	_new_sim(_seed(), 0)
 	stage.setup(sim, Skins.by_id(SaveManager.current_skin()))
 	for i in RunStage.KINDS.size():
@@ -98,6 +94,7 @@ func _exit_tree() -> void:
 	Engine.time_scale = 1.0
 	AudioManager.set_tempo(1.0)
 	AudioManager.set_intensity(0.0)
+	AudioManager.set_event(false)
 	AudioManager.duck_music(false)
 
 
@@ -246,7 +243,6 @@ func _commit() -> void:
 
 func _process(delta: float) -> void:
 	if not _ready_done or get_tree().paused:
-		_wind.volume_db = -60.0
 		return
 	delta = minf(delta, 0.1)
 	if mode == Mode.HOLD:
@@ -398,27 +394,18 @@ func _sound(delta: float, k: float) -> void:
 	var fast := clampf((sim.speed - RunDirector.V0) / (RunDirector.V1 - RunDirector.V0), 0.0, 1.3) if sim.alive else 0.0
 	AudioManager.set_intensity(0.15 + 0.85 * minf(1.0, fast + (0.4 if sim.smashing() else 0.0)) if sim.alive else 0.0)
 	AudioManager.set_tempo(lerpf(1.0, 1.06, minf(1.0, fast)))
-	if _wind.stream == null:
-		var w := AudioManager.sfx_stream("run_wind") as AudioStreamWAV
-		if w:
-			w = w.duplicate()
-			w.loop_mode = AudioStreamWAV.LOOP_FORWARD
-			w.loop_end = int(w.get_length() * w.mix_rate)
-			_wind.stream = w
-	if _wind.stream and not _wind.playing:
-		_wind.play()
-	var want := linear_to_db(maxf(0.0015, k * fast * 0.42)) if AudioManager.sfx_enabled else -60.0
-	_wind.volume_db = move_toward(_wind.volume_db, want, delta * 60.0)
-	_wind.pitch_scale = 0.8 + 0.6 * fast
-	var w3 := sim.path.world(sim.s + 10.0)
-	var world: int = w3[1] if float(w3[2]) > 0.3 else w3[0]
+	AudioManager.set_wind(k * fast * 0.42, fast)
+	AudioManager.set_event(_event_i >= 0 and k > 0.0 and sim.alive)
+	if k > 0.0 and sim.alive:
+		AudioManager.world_life(delta)
+	var world := stage._world_at_ball()   # музыка меняется ровно в портале
 	if world != _world:
 		var first := _world < 0
 		_world = world
 		var st := TrackStyles.by_id(TrackStyles.IDS[world])
-		AudioManager.play_music(st.music_path, 0.8 if first else 2.6)
+		AudioManager.play_music(st.music_path, 0.8 if first else 1.2)
 		if not first and k > 0.0:
-			AudioManager.play("run_world", -4.0)
+			AudioManager.play("world_" + st.id, -4.0)
 			hud.banner(st.title, "", st.ui_accent)
 	if k > 0.0 and sim.alive:
 		var a := sim.path.ang[sim.path._i(sim.s) % RunPath.N]
@@ -595,6 +582,7 @@ func _on_death(info: Dictionary, at: Vector3) -> void:
 	hud.defeat(stage._world_at_ball(), _on_screen(at))
 	Engine.time_scale = 0.35
 	AudioManager.set_intensity(0.0)
+	AudioManager.set_event(false)
 	AudioManager.duck_music(true, 7.0)
 	AudioManager.vibrate(90)
 	hud.hide_tip()

@@ -41,14 +41,14 @@
    "mirror": true
   },
   {
+   "block": "orb_gate",
+   "swap": true
+  },
+  {
    "block": "gravity_tunnel"
   },
   {
    "block": "secret_route"
-  },
-  {
-   "block": "orb_gate",
-   "swap": true
   }
  ],
  "events": []

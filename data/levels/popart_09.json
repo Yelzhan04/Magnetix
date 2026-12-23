@@ -33,11 +33,17 @@
    }
   },
   {
+   "block": "bumper_letters",
+   "mirror": true
+  },
+  {
    "block": "moving_platforms"
   },
   {
-   "block": "bumper_letters",
-   "mirror": true
+   "block": "orb_gate",
+   "params": {
+    "need": 2
+   }
   },
   {
    "block": "gate_rush",
@@ -49,9 +55,6 @@
   {
    "block": "tnt_zigzag",
    "mirror": true
-  },
-  {
-   "block": "orb_gate"
   }
  ],
  "events": []

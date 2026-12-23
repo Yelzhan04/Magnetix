@@ -43,13 +43,13 @@
    "mirror": true
   },
   {
+   "block": "conveyor_line"
+  },
+  {
    "block": "coin_arc_bonus",
    "params": {
     "bonus": "health"
    }
-  },
-  {
-   "block": "conveyor_line"
   },
   {
    "block": "electric_fence"

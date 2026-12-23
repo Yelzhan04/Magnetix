@@ -25,31 +25,31 @@
    "block": "ladle_heat"
   },
   {
+   "block": "demolition",
+   "mirror": true
+  },
+  {
    "block": "safe_zone",
    "params": {
     "bonus": "health"
    }
   },
   {
-   "block": "demolition",
+   "block": "sorter_press",
    "mirror": true
   },
   {
-   "block": "sorter_press",
-   "mirror": true
+   "block": "orb_gate"
   },
   {
    "block": "cargo_rain",
    "mirror": true
   },
   {
-   "block": "crusher_alley"
-  },
-  {
    "block": "laser_sweeper"
   },
   {
-   "block": "orb_gate"
+   "block": "crusher_alley"
   }
  ],
  "events": []

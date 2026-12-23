@@ -19,16 +19,13 @@
    "block": "start_runway"
   },
   {
-   "block": "neon_finale"
+   "block": "classic_challenge"
   },
   {
    "block": "safe_zone",
    "params": {
     "bonus": "health"
    }
-  },
-  {
-   "block": "classic_challenge"
   },
   {
    "block": "drone_spikes"
@@ -51,6 +48,10 @@
    "block": "polar_patrol"
   },
   {
+   "block": "orb_gate",
+   "swap": true
+  },
+  {
    "block": "echo_walk"
   },
   {
@@ -58,8 +59,7 @@
    "swap": true
   },
   {
-   "block": "orb_gate",
-   "swap": true
+   "block": "neon_finale"
   }
  ],
  "events": []

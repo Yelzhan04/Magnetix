@@ -25,19 +25,19 @@
    "block": "ladle_line"
   },
   {
+   "block": "press_line"
+  },
+  {
    "block": "coin_arc_bonus",
    "params": {
     "bonus": "shield"
    }
   },
   {
-   "block": "press_line"
-  },
-  {
    "block": "sorter_line"
   },
   {
-   "block": "flip_walls"
+   "block": "crusher_alley"
   },
   {
    "block": "trap_spikes"

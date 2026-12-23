@@ -35,12 +35,11 @@
    }
   },
   {
-   "block": "ladle_line",
-   "swap": true
-  },
-  {
    "block": "demolition_run",
    "mirror": true
+  },
+  {
+   "block": "orb_gate"
   },
   {
    "block": "event_zone",
@@ -60,7 +59,7 @@
    "block": "press_conveyor"
   },
   {
-   "block": "orb_gate"
+   "block": "spike_wall_squeeze"
   }
  ],
  "events": []

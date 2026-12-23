@@ -26,16 +26,23 @@
    "mirror": true
   },
   {
+   "block": "bounce_course"
+  },
+  {
    "block": "safe_zone",
    "params": {
     "bonus": "slowmo"
    }
   },
   {
-   "block": "bounce_course"
+   "block": "letter_gates"
   },
   {
-   "block": "letter_gates"
+   "block": "orb_gate",
+   "swap": true,
+   "params": {
+    "need": 2
+   }
   },
   {
    "block": "flip_walls"
@@ -45,10 +52,6 @@
   },
   {
    "block": "platform_party"
-  },
-  {
-   "block": "orb_gate",
-   "swap": true
   }
  ],
  "events": []

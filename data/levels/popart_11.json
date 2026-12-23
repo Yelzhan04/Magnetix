@@ -25,14 +25,14 @@
    "block": "letter_gates"
   },
   {
+   "block": "bumper_letters",
+   "swap": true
+  },
+  {
    "block": "safe_zone",
    "params": {
     "bonus": "shield"
    }
-  },
-  {
-   "block": "bumper_letters",
-   "swap": true
   },
   {
    "block": "platform_party"
@@ -48,18 +48,18 @@
    ]
   },
   {
-   "block": "crusher_alley",
-   "mirror": true
+   "block": "orb_gate"
   },
   {
-   "block": "bounce_combo"
+   "block": "crusher_alley",
+   "mirror": true
   },
   {
    "block": "color_gates",
    "mirror": true
   },
   {
-   "block": "orb_gate"
+   "block": "bounce_combo"
   }
  ],
  "events": []

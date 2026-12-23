@@ -25,20 +25,20 @@
    "block": "magnet_island"
   },
   {
+   "block": "secret_route"
+  },
+  {
    "block": "drone_hunt",
    "mirror": true
+  },
+  {
+   "block": "crusher_alley"
   },
   {
    "block": "coin_arc_bonus",
    "params": {
     "bonus": "magnet"
    }
-  },
-  {
-   "block": "secret_route"
-  },
-  {
-   "block": "crusher_alley"
   },
   {
    "block": "echo_walk",

@@ -14,6 +14,7 @@ uniform float energy = 0.0;        // 0..1 — редкое событие: вс
 uniform float warp = 0.0;          // 0..1 — квантовый сдвиг: пространство у обочин плывёт
 uniform float pulse_s = -100.0;    // волна света от отметки 500 м
 uniform float flip_s = -100.0;     // волна цвета полюса, бежит вперёд от шара
+uniform float front_s = 1e9;       // новый мир за порталом: дома встают там, где волна света уже прошла
 uniform vec4 glow_tint : source_color = vec4(1.0);
 uniform vec4 haze : source_color = vec4(0.02, 0.04, 0.1, 1.0);
 varying vec3 pos;
@@ -114,8 +115,31 @@ void vertex() {
 	RunFrame r = run_frame(v.y);
 	float side = sign(v.x);
 	float x = v.x + side * (r.hw + r.gap - 2.6);
+	float grow = clamp((front_s - v.y) / 26.0, 0.0, 1.0);
+	if (grow < 1.0) {   // каждый мир появляется по-своему
+		float g = grow * grow * (3.0 - 2.0 * grow);
+		if (city_type == 0) {          // неон: растут от земли этажами, верхний край горит
+			float top = g * 30.0;
+			lamp += (1.0 - smoothstep(0.0, 1.2, abs(v.z - top))) * 1.2 + step(top, v.z) * 0.8;
+			v.z = min(v.z, top);
+		} else if (city_type == 1) {   // квант: пространство сжимается к дороге
+			x += side * (1.0 - g) * 26.0;
+			v.z *= 0.35 + 0.65 * g;
+		} else if (city_type == 2) {   // комикс: выпрыгивают, как в книжке-раскладушке
+			v.z *= g * (1.0 + 0.45 * sin(grow * 9.0) * (1.0 - grow));
+		} else if (city_type == 3) {   // золото: поднимаются ярусами
+			float step_k = (floor(grow * 5.0) + smoothstep(0.35, 1.0, fract(grow * 5.0))) / 5.0;
+			v.z -= (1.0 - step_k) * 24.0;
+		} else {                       // завод: секции съезжаются с двух сторон, верхние позже
+			float late = clamp(grow * 1.7 - clamp(v.z * 0.05, 0.0, 0.7), 0.0, 1.0);
+			x += side * (1.0 - late * late * (3.0 - 2.0 * late)) * 22.0;
+		}
+	}
 	vec3 w = r.origin + r.flat_right * x + vec3(0.0, 0.0, v.z + run_rise(v.y) * 1.3);
 	dist_s = v.y - ball_s;
+	if (grow <= 0.0) {   // ещё не появился: треугольники схлопнуты в точку под дорогой
+		w = r.origin - vec3(0.0, 0.0, 30.0);
+	}
 	if (warp > 0.0) {
 		float d = max(0.0, abs(x) - r.hw - 1.0);
 		w += r.flat_right * side * warp * d * 0.22 * sin(v.y * 0.22 - t * 3.2 + v.z * 0.3);

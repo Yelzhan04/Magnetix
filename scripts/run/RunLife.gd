@@ -211,6 +211,10 @@ func _pose(e: Dictionary) -> void:
 		"set":
 			var k := maxf(1.0, (wide + 1.6) / 6.0) * smoothstep(FAR, FAR - 22.0, ds)
 			f.basis = f.basis.scaled_local(Vector3.ONE * maxf(0.05, k))
+	var up := stage.grown(s)
+	node.visible = up > 0.0
+	if up < 1.0:
+		f.basis = f.basis.scaled_local(Vector3.ONE * maxf(0.01, up))
 	node.transform = f
 	stage.animate(e["an"], s, ds)
 
@@ -242,7 +246,7 @@ func _place_cars(delta: float) -> void:
 		at.z += float(c["z"]) + 0.25 * sin(stage._t * 2.3 + float(c["ph"])) + RunStage.rise(ds) * 0.3
 		var w := path.world(float(c["s"]))
 		var world: int = w[1] if float(w[2]) > 0.5 else w[0]
-		var k := smoothstep(FAR, FAR - 24.0, ds) * minf(1.0, float(c["age"]) * 1.6) * 0.92
+		var k := smoothstep(FAR, FAR - 24.0, ds) * minf(1.0, float(c["age"]) * 1.6) * 0.92 * stage.grown(float(c["s"]))
 		_car_mm[world].multimesh.set_instance_transform(n[world], Transform3D(b.scaled(Vector3.ONE * maxf(0.02, k)), at))
 		n[world] += 1
 	for w in n.size():
@@ -275,7 +279,7 @@ func _place_beams() -> void:
 		mm.set_instance_transform(n, Transform3D(Basis(right * 3.4, up * tall, f.basis.y), at + up * tall * 0.5))
 		var w := sim.path.world(s)
 		var c := Color(BEAM_C[w[1] if float(w[2]) > 0.5 else w[0]])
-		mm.set_instance_color(n, c * (0.30 + 0.35 * stage.energy))
+		mm.set_instance_color(n, c * (0.30 + 0.35 * stage.energy) * stage.grown(s))
 		n += 1
 	mm.visible_instance_count = n
 

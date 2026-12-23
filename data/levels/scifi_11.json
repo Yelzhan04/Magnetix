@@ -39,6 +39,12 @@
    "mirror": true
   },
   {
+   "block": "orb_gate",
+   "params": {
+    "need": 2
+   }
+  },
+  {
    "block": "event_zone",
    "events": [
     {
@@ -49,9 +55,6 @@
    ]
   },
   {
-   "block": "spike_wall_squeeze"
-  },
-  {
    "block": "polar_patrol",
    "swap": true
   },
@@ -60,7 +63,7 @@
    "mirror": true
   },
   {
-   "block": "orb_gate"
+   "block": "spike_wall_squeeze"
   }
  ],
  "events": []

@@ -25,13 +25,13 @@
    "block": "scales_hall"
   },
   {
+   "block": "rhythm_gates"
+  },
+  {
    "block": "coin_arc_bonus",
    "params": {
     "bonus": "shield"
    }
-  },
-  {
-   "block": "rhythm_gates"
   },
   {
    "block": "slide_spikes"

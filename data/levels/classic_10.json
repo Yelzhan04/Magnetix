@@ -22,14 +22,14 @@
    "block": "laser_cross"
   },
   {
-   "block": "polar_patrol",
-   "mirror": true
-  },
-  {
    "block": "coin_arc_bonus",
    "params": {
     "bonus": "shield"
    }
+  },
+  {
+   "block": "polar_patrol",
+   "mirror": true
   },
   {
    "block": "laser_sweeper"

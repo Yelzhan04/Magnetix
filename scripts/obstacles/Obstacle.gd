@@ -43,6 +43,7 @@ var cfg: Dictionary = {}
 var hint_kind := ""
 var _was_visible := true
 var _hinted := false
+var _woken := false
 
 
 func configure(d: Dictionary) -> void:
@@ -128,6 +129,8 @@ func _process(delta: float) -> void:
 		view.visible = vis
 		_was_visible = vis
 	if vis:
+		if not _woken:
+			_wake_ahead()
 		# Плавность: вид рисуем во «времени кадра» между двумя шагами физики (как и шар),
 		# иначе на 90/120 Гц и при неровном FPS механизмы двигаются рывками.
 		var real_t := t
@@ -135,6 +138,20 @@ func _process(delta: float) -> void:
 			t -= (1.0 - Engine.get_physics_interpolation_fraction()) * get_physics_process_delta_time() * speed_scale
 		_update_view(delta)
 		t = real_t
+
+
+## Скоро встреча с крупным механизмом: у дороги один раз загораются маяки (WakeLights).
+func _wake_ahead() -> void:
+	if not hint_kind in WakeLights.KINDS:
+		_woken = true
+		return
+	var pl := near.player(self)
+	if pl == null:
+		return
+	var ahead := pl.global_position.y - global_position.y
+	if ahead > 0.0 and ahead < pl.forward_speed * pl.speed_mult * WakeLights.LEAD:
+		_woken = true
+		Stage3D.current.wake_at(Theme3D.to3d(global_position).y)
 
 
 # --- Переопределяемое -------------------------------------------------------------

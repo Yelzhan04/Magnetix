@@ -1,4 +1,5 @@
 """Предупреждения об опасностях, свои звуки событий уровня и тихие механизмы.
+Все предупреждения сведены к близкой громкости (loud), чтобы ни одно не терялось в музыке.
 Каждая опасность узнаётся на слух: лазер — ровный писк (laser_warn, gen_sfx2.py), мина — три быстрых
 сигнала вверх, динамит — шипящий фитиль, электричество — треск с гудением, груз — свист сверху вниз.
 Запуск: python3 gen_warn_sfx.py sfx"""
@@ -35,8 +36,17 @@ def mix(*parts):
         i = int(off*SR); out[i:i+len(x)] += x
     return out
 def hit(f, d, curve=6.0, shape='sine', f1=None): return tone(f, f1 or f, d, shape)*env(int(SR*d), .002, curve)
-def save(name, x, gain):
+def loudness(x):
+    """Громкость самого громкого места на средних частотах, дБ (окно 80 мс, 22 кГц)."""
+    y = band(np.concatenate([x, np.zeros(2000)]), 350, 6500); n = int(SR/2*.08)
+    return 10*np.log10(np.convolve(y*y, np.ones(n)/n, 'same').max()+1e-12)
+def save(name, x, gain, loud=None):
     x = lp(x, 9500.0)[::2]                               # 22 кГц: вдвое меньше файл
+    if loud is not None:                                 # предупреждение: плотнее, но не выше gain
+        x = x/np.max(np.abs(x)); src = x
+        for g in np.geomspace(1, 60, 60):
+            x = np.tanh(g*src)*gain
+            if loudness(x) >= loud: break
     x = x/(np.max(np.abs(x))+1e-9)*gain
     x[-120:] *= np.linspace(1, 0, 120)
     with wave.open(os.path.join(OUT, name+'.wav'), 'wb') as w:
@@ -46,16 +56,16 @@ def save(name, x, gain):
 # --- Предупреждения: короткие, на середине частот, слышны поверх музыки ---
 save('warn_mine', mix(*[(i*.075, hit(f, .07, 3, 'soft')) for i, f in enumerate([880, 1109, 1397])]), .42)
 d = .42; n = int(SR*d)
-save('warn_tnt', band(noise(d), 2600, 8000)*bell(n, .75)*(.7+.3*np.sign(np.sin(2*np.pi*31*t_(d))))*1.3 + mix((0, hit(196, .1, 5, 'tri')), (.2, hit(196, .1, 5, 'tri')), (d-.01, np.zeros(441)))[:n]*.8, .5)
+save('warn_tnt', band(noise(d), 2600, 8000)*bell(n, .75)*(.7+.3*np.sign(np.sin(2*np.pi*31*t_(d))))*1.3 + mix((0, hit(196, .1, 5, 'tri')), (.2, hit(196, .1, 5, 'tri')), (d-.01, np.zeros(441)))[:n]*.8, .5, -17)
 d = .36; n = int(SR*d); crack = (rng.random(n) < .004)*rng.uniform(-1, 1, n)
-save('warn_electric', tone(100, 100, d, 'soft')*(.6+.4*np.sin(2*np.pi*23*t_(d)))*bell(n, .5)*.5 + band(np.convolve(crack, np.exp(-np.arange(200)/40), 'same'), 1200, 7000)*bell(n, .6)*2.4, .46)
-save('warn_flip', mix((0, hit(587, .1, 4, 'tri')), (.1, hit(392, .14, 4, 'tri'))), .4)     # стена сейчас сменит полюс
+save('warn_electric', tone(100, 100, d, 'soft')*(.6+.4*np.sin(2*np.pi*23*t_(d)))*bell(n, .5)*.5 + band(np.convolve(crack, np.exp(-np.arange(200)/40), 'same'), 1200, 7000)*bell(n, .6)*2.4, .46, -13)
+save('warn_flip', mix((0, hit(587, .1, 4, 'tri')), (.1, hit(392, .14, 4, 'tri'))), .4, -18)     # стена сейчас сменит полюс
 d = .5; n = int(SR*d)
 save('warn_cargo', tone(1500, 520, d)*bell(n, .25) + tone(1510, 523, d, 'tri')*bell(n, .25)*.4, .42)
 
 # --- Механизмы: тихие щелчки и ход, в игре звучат только рядом с шаром ---
 save('mech_tick', mix((0, hit(1900, .035, 7)*.7), (0, band(noise(.03), 1500, 6000)*env(int(SR*.03), .0005, 7)*1.2), (.002, hit(620, .06, 7)*.5)), .4)
-save('mech_gear', mix(*[(i*.045, band(noise(.04), 700, 3600)*env(int(SR*.04), .0005, 7)*1.3 + hit(430-30*i, .04, 6)*.5) for i in range(4)]), .42)
+save('mech_gear', mix(*[(i*.045, band(noise(.04), 700, 3600)*env(int(SR*.04), .0005, 7)*1.3 + hit(430-30*i, .04, 6)*.5) for i in range(4)]), .42, -20)
 save('mech_crane', mix((0, (tone(233, 233, .3, 'soft')+tone(294, 294, .3, 'soft'))*bell(int(SR*.3), .3))), .34)
 d = .34; n = int(SR*d)
 save('mech_slide', band(noise(d), 260, 1300)*bell(n, .5)*1.3 + tone(84, 120, d, 'tri')*bell(n, .5)*.6, .34)

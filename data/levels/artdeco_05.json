@@ -25,9 +25,6 @@
       "block": "time_chamber"
     },
     {
-      "block": "secret_route"
-    },
-    {
       "block": "event_zone",
       "events": [
         {
@@ -36,6 +33,9 @@
           "to": 1850
         }
       ]
+    },
+    {
+      "block": "secret_route"
     },
     {
       "block": "clockwork",
@@ -52,8 +52,7 @@
       "mirror": true
     },
     {
-      "block": "artdeco_challenge",
-      "mirror": true
+      "block": "flip_walls"
     },
     {
       "block": "orb_gate",

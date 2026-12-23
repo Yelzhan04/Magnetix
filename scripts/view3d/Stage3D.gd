@@ -234,6 +234,9 @@ func build_track(y_start_2d: float, y_finish_2d: float) -> void:
 	_decor_idx = WorldDecor.build(theme, views, y0, y1)
 	_floor_y0 = y0
 	_floor_y1 = y1
+	wake = WakeLights.new()
+	views.add_child(wake)
+	wake.setup(theme)
 	_follow = Vector3(0, -y_start_2d * Theme3D.U + lead, 0)
 
 
@@ -241,6 +244,7 @@ func build_track(y_start_2d: float, y_finish_2d: float) -> void:
 ## (координаты трассы 2D). Пол один: его плоскость растягивается, шейдер рисует по мировым
 ## координатам, поэтому шва нет.
 var _decor_idx := 0
+var wake: WakeLights
 var _floor_y0 := 0.0
 var _floor_y1 := 0.0
 
@@ -259,6 +263,13 @@ func extend_track(y_keep_2d: float, y_to_2d: float) -> void:
 	for c in views.get_children():
 		if c.has_meta("y1") and float(c.get_meta("y1")) < y0:
 			c.queue_free()
+
+
+## Впереди крупный механизм: у дороги в точке y (м) загораются маяки. Препятствия зовут эту функцию,
+## а не WakeLights напрямую: иначе меню вместе с ними загружает всю сцену уровня (+20 МБ в отладке).
+func wake_at(y: float) -> void:
+	if wake:
+		wake.wake(y)
 
 
 func add_view(v: Node3D) -> void:
@@ -473,6 +484,16 @@ func set_combo(k: float) -> void:
 	_combo_k = clampf(k, 0.0, 1.0)
 
 
+## Появление мира (WorldArrival): дома стоят не дальше y м от шара, дальше ещё не выросли.
+func set_rise(y: float) -> void:
+	theme.scenery.set_shader_parameter("rise", ball.position.y + y)
+
+
+## Кадр сцены, пока игра стоит на паузе: камера у шара, огни и механизмы домов живут.
+func still_frame(delta: float) -> void:
+	_process(delta)
+
+
 ## Идёт событие уровня: камера плавно встаёт отвеснее.
 func set_event(on: bool) -> void:
 	_event_on = on
@@ -522,6 +543,8 @@ func _process(delta: float) -> void:
 			m.set_shader_parameter("flip_age", _flip_age)
 			m.set_shader_parameter("combo", _mood)
 			m.set_shader_parameter("alive", 0.0 if reduce_motion else 1.0)
+		if wake:
+			wake.step(delta, ball.position.y)
 		if floor_mat:
 			floor_mat.set_shader_parameter("ball_pos", ball.position)
 			if not real_lights:

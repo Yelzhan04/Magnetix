@@ -43,13 +43,13 @@
    "swap": true
   },
   {
-   "block": "time_chamber"
+   "block": "orb_gate"
   },
   {
    "block": "blade_garden"
   },
   {
-   "block": "orb_gate"
+   "block": "time_chamber"
   }
  ],
  "events": []

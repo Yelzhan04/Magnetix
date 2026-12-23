@@ -19,17 +19,14 @@
    "block": "start_runway"
   },
   {
-   "block": "scifi_finale"
+   "block": "gravity_mixed",
+   "mirror": true
   },
   {
    "block": "safe_zone",
    "params": {
     "bonus": "health"
    }
-  },
-  {
-   "block": "gravity_mixed",
-   "mirror": true
   },
   {
    "block": "beam_drift",
@@ -52,14 +49,17 @@
    "block": "blade_orbit"
   },
   {
+   "block": "orb_gate",
+   "swap": true
+  },
+  {
    "block": "polar_patrol"
   },
   {
    "block": "laser_sweeper"
   },
   {
-   "block": "orb_gate",
-   "swap": true
+   "block": "scifi_finale"
   }
  ],
  "events": []

@@ -19,19 +19,16 @@
    "block": "start_runway"
   },
   {
-   "block": "artdeco_finale"
+   "block": "rhythm_pendulum"
+  },
+  {
+   "block": "scales_hall"
   },
   {
    "block": "safe_zone",
    "params": {
     "bonus": "health"
    }
-  },
-  {
-   "block": "rhythm_pendulum"
-  },
-  {
-   "block": "scales_hall"
   },
   {
    "block": "event_zone",
@@ -51,6 +48,10 @@
    "mirror": true
   },
   {
+   "block": "orb_gate",
+   "swap": true
+  },
+  {
    "block": "clock_tower"
   },
   {
@@ -58,8 +59,7 @@
    "mirror": true
   },
   {
-   "block": "orb_gate",
-   "swap": true
+   "block": "artdeco_finale"
   }
  ],
  "events": []

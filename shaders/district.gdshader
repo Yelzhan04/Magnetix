@@ -9,12 +9,17 @@ uniform int city_type = 0;
 uniform float flip_age = 9.;
 uniform float combo = 0.;
 uniform float alive = 1.;
+uniform float rise = 100000.;   // появление мира: до какого места дороги дома уже выросли
+uniform vec3 wake_y = vec3(-1000.);   // у каких мест дороги проснулись механизмы (WakeLights)
+uniform vec3 wake_k = vec3(0.);
+uniform vec3 wake_up = vec3(0.);           // насколько поднялись их маяки (mode 9)
 uniform bool backdrop = true;   // false — арки ворот на трассе: они остаются яркими
 varying vec3 pos;
 varying float lamp;
 varying float windows;
 varying float plane;
 varying float ripple;
+varying float beacon;                      // 0 — дома, 1 — корпус маяка, 2 — его лампа
 
 void vertex(){
 	float mode=UV2.x;
@@ -22,8 +27,10 @@ void vertex(){
 	float phase=MODEL_MATRIX[3].y+UV.y;
 	lamp=UV2.y;
 	windows=0.;
+	vec3 near_mech=MODEL_MATRIX[3].y+UV.yyy-wake_y;
+	float turn=dot(wake_k,exp(-near_mech*near_mech*0.03));
 	if(mode==1. || mode==7.){
-		float a=t*(mode==1.?1.:-1.)*(city_type==4?2.3:0.54);
+		float a=t*(mode==1.?1.:-1.)*(city_type==4?2.3:0.54)+turn*2.6*alive;
 		mat2 m=mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)));
 		VERTEX.xy=UV+m*(VERTEX.xy-UV);
 		NORMAL.xy=m*NORMAL.xy;
@@ -43,6 +50,19 @@ void vertex(){
 		VERTEX.z=0.1+k*1.95;
 		VERTEX.x+=0.23*sin(k*5.);
 	}else if(mode==8.){windows=1.;}
+	vec3 slot=step(abs(MODEL_MATRIX[3].yyy-wake_y),vec3(0.05));
+	beacon=mode==9.?1.+step(0.5,lamp):0.;
+	if(mode==9.){VERTEX.z-=(1.-dot(slot,wake_up))*1.5;}
+	if(rise<90000. && backdrop){   // у каждого мира дома появляются по-своему
+		float wy=MODEL_MATRIX[3].y+VERTEX.y;
+		float g=clamp((rise-wy)/7.,0.,1.);
+		float sx=sign(VERTEX.x);
+		if(city_type==0){VERTEX.z=min(VERTEX.z,mix(-6.,5.,g));}                              // город строится по этажам
+		else if(city_type==1){VERTEX.x+=sx*7.*(1.-g)*(1.-g);VERTEX.z-=2.*(1.-g);}            // кристаллы приплывают с боков
+		else if(city_type==2){VERTEX.z=mix(-7.,VERTEX.z,g*(1.+0.55*sin(g*3.14159)*(1.-g)*2.));} // выпрыгивают, как в книжке-раскладушке
+		else if(city_type==3){float s=g*5.;VERTEX.z=mix(-6.,VERTEX.z,(floor(s)+smoothstep(0.4,1.,fract(s)))/5.);} // поднимаются ступенями
+		else{float o=step(1.,mod(floor(wy/4.),2.));VERTEX.x+=sx*9.*(1.-smoothstep(o*0.4,0.6+o*0.4,g));}          // секции цеха въезжают по очереди
+	}
 	pos=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	plane=abs(NORMAL.y);
 	float power=max(0.,1.-abs(field_pos.y-pos.y)*0.42);
@@ -66,10 +86,19 @@ void vertex(){
 	float k=city_type==2 ? 0.46+step(0.5,diffuse)*0.35 : 0.29+0.64*diffuse;
 	float gleam=0.5+0.5*sin(pos.x*3.3+pos.y*1.6+t*0.7);
 	if(city_type==3 || city_type==4){k+=0.4*pow(gleam,6.)*diffuse;}
-	COLOR.rgb=COLOR.rgb*(k+lamp*0.67)+charge.rgb*(wave*(0.08+lamp*0.25)+ripple*(0.10+lamp*0.35));
+	vec3 mech=pos.yyy-wake_y;
+	float awake=backdrop?dot(wake_k,exp(-mech*mech*0.05)):0.;
+	if(beacon>1.5){   // лампа: луч ходит по кругу, рядом с шаром она притухает
+		float a=atan(VERTEX.y-UV.y,VERTEX.x-UV.x)-t*5.*alive;
+		float near_ball=smoothstep(5.,1.5,abs(field_pos.y-pos.y));
+		COLOR.rgb*=mix(0.12,(0.62+0.38*pow(0.5+0.5*cos(a),3.))*(1.-0.6*near_ball),dot(slot,wake_k));
+	}else if(beacon>0.5){COLOR.rgb*=0.34+0.6*diffuse;}
+	else COLOR.rgb=COLOR.rgb*(k+awake*0.35+lamp*(0.67+awake*0.5))+charge.rgb*(wave*(0.08+lamp*0.25)+ripple*(0.10+lamp*0.35));
 }
 void fragment(){
 	vec3 col=COLOR.rgb;
+	if(beacon>0.5){ALBEDO=col;}
+	else{
 	if(windows>0.5){
 		vec2 grid=vec2((plane>0.5?pos.x:pos.y)*4.5,pos.z*3.8);
 		vec2 cell=fract(grid);
@@ -79,4 +108,5 @@ void fragment(){
 	}
 	col*=mix(0.38,0.81,smoothstep(-5.,1.,pos.z));
 	ALBEDO=backdrop?calm(col,city_type,1.0):col;
+	}
 }

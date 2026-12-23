@@ -37,6 +37,12 @@
    "block": "electric_fence"
   },
   {
+   "block": "orb_gate",
+   "params": {
+    "need": 2
+   }
+  },
+  {
    "block": "heat_run"
   },
   {
@@ -45,9 +51,6 @@
   },
   {
    "block": "polar_patrol"
-  },
-  {
-   "block": "orb_gate"
   }
  ],
  "events": []

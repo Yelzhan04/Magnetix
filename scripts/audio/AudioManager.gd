@@ -2,9 +2,10 @@ extends Node
 ## Autoload: звук игры.
 ## Шины: Master → Music / SFX / UI / Ambient, у каждой своя громкость (сохраняется в SaveManager).
 ##
-## Музыка мира — AudioStreamSynchronized из двух петель одинаковой длины: основная
-## (music_<мир>.ogg) и слой «напряжения» (drive_<мир>.ogg). Громкость слоя меняется
-## в игре (set_intensity: комбо, события), поэтому музыка «разгоняется» без перезапуска.
+## Музыка мира — AudioStreamSynchronized из трёх петель одинаковой длины: основная
+## (music_<мир>.ogg), слой «напряжения» (drive_<мир>.ogg) и слой событий (peak_<мир>.ogg).
+## Громкость слоёв меняется в игре (set_intensity: комбо; set_event: события), поэтому музыка
+## «разгоняется» без перезапуска. Изредка слышен далёкий голос мира (world_life).
 ## Опасность (последнее сердце) — фильтр низких частот на шине Music (set_danger).
 ## Смена мира — перекрёстное затухание двух плееров; повторный запуск того же мира
 ## (быстрый рестарт) музыку не перезапускает. Фон мира (ambient/amb_<мир>.ogg) — своя шина.
@@ -33,27 +34,35 @@ const SFX_NAMES := [
 	"switch_n_artdeco", "switch_s_artdeco", "switch_n_brick", "switch_s_brick",
 	# предупреждения, события уровня и механизмы (assets/audio/gen_warn_sfx.py)
 	"warn_mine", "warn_tnt", "warn_electric", "warn_cargo", "warn_flip",
-	"mech_tick", "mech_gear", "mech_crane", "mech_slide", "mech_clank",
+	"mech_wake", "mech_tick", "mech_gear", "mech_crane", "mech_slide", "mech_clank",
 	"ev_storm", "ev_laser", "ev_chaos", "ev_gravity", "ev_time", "ev_overload", "ev_bonus", "ev_end",
 	# INFINITE RUN (assets/audio/gen_run_sfx.py)
-	"run_lane", "run_turn", "run_jump", "run_stage", "run_world", "run_gate", "run_over",
+	"run_lane", "run_turn", "run_jump", "run_stage", "run_gate", "run_over",
 	"run_record", "run_crash", "run_fall", "run_bump", "run_wind", "run_check", "run_stamp",
 	"run_break_neon", "run_break_space", "run_break_toon", "run_break_deco", "run_break_plastic",
+	# голоса миров: далёкие звуки и знак перехода (assets/audio/gen_world_sfx.py)
+	"far_classic", "far_scifi", "far_popart", "far_artdeco", "far_brick",
+	"world_classic", "world_scifi", "world_popart", "world_artdeco", "world_brick",
 	"run_event_neon", "run_event_space", "run_event_toon", "run_event_deco", "run_event_plastic",
 ]
 ## Эти звуки идут в шину UI (своя громкость «Интерфейс»).
 const UI_SOUNDS := ["ui_tap", "ui_open", "pause", "resume", "star"]
 const POOL_SIZE := 16
 const UI_POOL := 4
-const MIN_GAP := {"coin": 45, "zap": 60, "crumble": 50, "explosion": 50, "land": 60}
+const MIN_GAP := {"coin": 45, "zap": 60, "crumble": 50, "explosion": 50, "land": 60,
+		"repel": 170, "attract": 120, "mech_wake": 900}   # частые смены полюса и частые механизмы сливаются в один звук
 const MAX_VOICES := 3
 ## Важность звука, когда все плееры заняты: предупреждение об опасности не обрывается никогда
 ## менее важным, а фоновый механизм уступает место всему. Остальные звуки — действия игрока (1).
 const DANGER_SOUNDS: Array[String] = ["laser_warn", "warn_mine", "warn_tnt", "warn_electric", "warn_cargo", "warn_flip",
 	"mech_gear", "damage", "heart_break", "shield_break", "death", "game_over", "run_crash", "run_fall"]
-const DECOR_SOUNDS: Array[String] = ["mech_slide", "mech_clank", "crumble", "run_stamp"]
+const DECOR_SOUNDS: Array[String] = ["mech_slide", "mech_clank", "mech_wake", "crumble", "run_stamp"]
 const MUSIC_BASE_DB := -7.0
 const AMB_BASE_DB := -14.0
+## Далёкий голос мира: пауза между звуками, с, и громкость; после предупреждения молчит FAR_QUIET с.
+const FAR_GAP := Vector2(11.0, 21.0)
+const FAR_DB := -11.0
+const FAR_QUIET := 1.5
 const BUSES := ["Music", "SFX", "UI", "Ambient"]
 ## Громкости по умолчанию (0..1) и ключи настроек.
 const VOLUMES := {"Master": 1.0, "Music": 0.8, "SFX": 1.0, "UI": 0.8, "Ambient": 0.6}
@@ -87,6 +96,8 @@ var _duck_target := 0.0
 var _last_played := {}
 var _intensity := 0.0
 var _intensity_target := 0.0
+var _event := 0.0
+var _event_target := 0.0
 var _danger := 0.0
 var _danger_target := 0.0
 var _lowpass: AudioEffectLowPassFilter
@@ -121,6 +132,9 @@ func _ready() -> void:
 		_music.append(m)
 	_amb = _player(&"Ambient")
 	_amb.volume_db = -60.0
+	_far = _player(&"Ambient")
+	_wind = _player(&"SFX")
+	_wind.volume_db = -60.0
 	_drop_sliders()
 	for bus in VOLUMES:
 		set_volume(bus, float(SaveManager.get_setting(SETTING_KEYS[bus], VOLUMES[bus])), false)
@@ -249,6 +263,11 @@ func play_music(path: String, fade: float = 0.8) -> void:
 		sync.set_sync_stream(0, stream)
 		sync.set_sync_stream(1, _with_loop(load(drive_path)))
 		sync.set_sync_stream_volume(1, linear_to_db(maxf(_intensity, 0.001)))
+		var peak_path := path.get_base_dir().path_join("peak_%s.ogg" % world)
+		if ResourceLoader.exists(peak_path):
+			sync.stream_count = 3
+			sync.set_sync_stream(2, _with_loop(load(peak_path)))
+			sync.set_sync_stream_volume(2, linear_to_db(maxf(_event * 1.4, 0.001)))
 		stream = sync
 	# Перекрёстное затухание: старый плеер гаснет, новый разгорается
 	var old := _music[_cur]
@@ -305,6 +324,11 @@ func set_intensity(k: float) -> void:
 	_intensity_target = clampf(k, 0.0, 1.0)
 
 
+## Идёт событие уровня или забега: вступает третий слой музыки.
+func set_event(on: bool) -> void:
+	_event_target = 1.0 if on else 0.0
+
+
 ## Темп музыки: 1 — как записана. INFINITE RUN чуть поднимает его вместе со скоростью.
 var _tempo := 1.0
 
@@ -315,9 +339,52 @@ func set_tempo(k: float) -> void:
 		m.pitch_scale = _tempo
 
 
-## Поток звука по имени — для петель, которыми управляет сама сцена (ветер скорости).
-func sfx_stream(sfx_name: String) -> AudioStream:
-	return _sfx.get(sfx_name)
+## Ветер скорости: k — громкость 0..1, fast — высота. Вызывать каждый кадр; без вызовов стихает.
+var _wind: AudioStreamPlayer
+var _wind_db := -60.0
+
+
+func set_wind(k: float, fast: float) -> void:
+	if not _wind.playing:
+		if k <= 0.0 or not _sfx.has("run_wind"):
+			return
+		if _wind.stream == null:
+			var w := (_sfx["run_wind"] as AudioStreamWAV).duplicate() as AudioStreamWAV
+			w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			w.loop_end = int(w.get_length() * w.mix_rate)
+			_wind.stream = w
+		_wind.play()
+	_wind_db = linear_to_db(maxf(0.0015, k)) if sfx_enabled else -60.0
+	_wind.pitch_scale = 0.8 + 0.6 * fast
+
+
+## Далёкий голос мира: поезд за домами, эхо портала, трибуны, колокол, пресс в соседнем цехе.
+## Звучит редко, на своём плеере в шине фона, и замолкает, как только рядом звучит предупреждение:
+## спутать его с опасностью нельзя. Вызывать каждый кадр, пока идёт забег.
+var _far: AudioStreamPlayer
+var _far_t := 7.0
+
+
+func world_life(delta: float) -> void:
+	_far_t -= delta
+	if _far_t > 0.0 or _far.playing or _warned_ago() < FAR_QUIET:
+		return
+	_far_t = randf_range(FAR_GAP.x, FAR_GAP.y)
+	var s: AudioStream = _sfx.get("far_" + _music_path.get_file().get_basename().trim_prefix("music_"))
+	if s == null:
+		return
+	_far.stream = s
+	_far.volume_db = FAR_DB + randf_range(-3.0, 0.0)
+	_far.pitch_scale = randf_range(0.92, 1.06)
+	_far.play()
+
+
+## Сколько секунд назад прозвучало последнее предупреждение об опасности.
+var _warned_ms := -100000
+
+
+func _warned_ago() -> float:
+	return (Time.get_ticks_msec() - _warned_ms) / 1000.0
 
 
 ## Опасность (последнее сердце): музыка «глохнет» фильтром, звуки остаются чёткими.
@@ -328,6 +395,7 @@ func set_danger(on: bool) -> void:
 ## Победа: музыка затихает под фанфару и через пару секунд возвращается.
 func victory_sting(perfect: bool) -> void:
 	set_intensity(0.0)
+	set_event(false)
 	set_danger(false)
 	play("victory", -1.0)
 	if perfect:
@@ -354,6 +422,20 @@ func _process(delta: float) -> void:
 		var s := _music[_cur].stream as AudioStreamSynchronized
 		if s:
 			s.set_sync_stream_volume(1, linear_to_db(maxf(_intensity, 0.001)))
+	if not is_equal_approx(_event, _event_target):
+		_event = move_toward(_event, _event_target, delta * (1.4 if _event_target > _event else 0.7))
+		var s3 := _music[_cur].stream as AudioStreamSynchronized
+		if s3 and s3.stream_count > 2:
+			s3.set_sync_stream_volume(2, linear_to_db(maxf(_event * 1.4, 0.001)))
+	if _far.playing and _warned_ago() < FAR_QUIET:   # рядом опасность: далёкий звук уступает
+		_far.volume_db -= 60.0 * delta
+		if _far.volume_db < -45.0:
+			_far.stop()
+	if _wind.playing:
+		_wind.volume_db = move_toward(_wind.volume_db, -60.0 if get_tree().paused else _wind_db, delta * 60.0)
+		_wind_db = move_toward(_wind_db, -60.0, delta * 60.0)   # сцена ушла и больше не зовёт set_wind
+		if _wind.volume_db <= -59.0 and _wind_db <= -59.0:
+			_wind.stop()
 	if not is_equal_approx(_danger, _danger_target):
 		_danger = move_toward(_danger, _danger_target, delta * 1.5)
 		var mi := AudioServer.get_bus_index("Music")
@@ -426,6 +508,8 @@ func play(sfx_name: String, volume_db: float = 0.0, pitch: float = 1.0, pitch_ji
 	if not ui and get_tree().paused:
 		_count(sfx_name, "paused")
 	_last_played[sfx_name] = now
+	if sfx_name in DANGER_SOUNDS:
+		_warned_ms = now
 	var p: AudioStreamPlayer
 	if ui:
 		p = _ui_pool[_ui_next]
@@ -526,9 +610,10 @@ func stop_all() -> void:
 	for m in _music:
 		m.stop()
 		m.stream = null
-	if _amb:
-		_amb.stop()
-		_amb.stream = null
+	for q in [_amb, _far, _wind]:
+		if q:
+			q.stop()
+			q.stream = null
 
 
 func _exit_tree() -> void:

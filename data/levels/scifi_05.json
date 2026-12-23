@@ -25,6 +25,10 @@
       "block": "gravity_mixed"
     },
     {
+      "block": "portal_skip",
+      "mirror": true
+    },
+    {
       "block": "secret_route"
     },
     {
@@ -48,10 +52,6 @@
     },
     {
       "block": "gravity_flip"
-    },
-    {
-      "block": "scifi_challenge",
-      "mirror": true
     },
     {
       "block": "orb_gate",

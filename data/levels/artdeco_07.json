@@ -22,14 +22,14 @@
    "block": "gear_clock"
   },
   {
-   "block": "clock_tower",
-   "mirror": true
-  },
-  {
    "block": "safe_zone",
    "params": {
     "bonus": "slowmo"
    }
+  },
+  {
+   "block": "clock_tower",
+   "mirror": true
   },
   {
    "block": "clockwork"
@@ -39,17 +39,20 @@
    "mirror": true
   },
   {
-   "block": "laser_gate"
+   "block": "secret_route"
+  },
+  {
+   "block": "orb_gate",
+   "swap": true,
+   "params": {
+    "need": 2
+   }
   },
   {
    "block": "gravity_tunnel"
   },
   {
-   "block": "secret_route"
-  },
-  {
-   "block": "orb_gate",
-   "swap": true
+   "block": "laser_gate"
   }
  ],
  "events": []

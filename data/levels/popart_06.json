@@ -25,13 +25,13 @@
    "block": "letter_rain"
   },
   {
+   "block": "crate_alley"
+  },
+  {
    "block": "coin_arc_bonus",
    "params": {
     "bonus": "shield"
    }
-  },
-  {
-   "block": "crate_alley"
   },
   {
    "block": "bumper_lane"

@@ -61,6 +61,7 @@ static func defaults() -> Dictionary:
 		"tutorial_done": false,
 		"mech_seen": [],
 		"bonus_seen": [],
+		"worlds_met": [],   # миры, появление которых уже показали (WorldArrival)
 		# v8: рекорды бесконечного забега по мирам {мир: {"best_m", "best_score"}} и задание дня
 		"endless": {},
 		"daily": {},

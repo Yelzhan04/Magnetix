@@ -19,17 +19,14 @@
    "block": "start_runway"
   },
   {
-   "block": "popart_finale"
+   "block": "gate_rush",
+   "swap": true
   },
   {
    "block": "safe_zone",
    "params": {
     "bonus": "health"
    }
-  },
-  {
-   "block": "gate_rush",
-   "swap": true
   },
   {
    "block": "letter_gates",
@@ -53,6 +50,13 @@
    "mirror": true
   },
   {
+   "block": "orb_gate",
+   "swap": true,
+   "params": {
+    "need": 2
+   }
+  },
+  {
    "block": "platform_party",
    "mirror": true
   },
@@ -60,8 +64,7 @@
    "block": "letter_rain"
   },
   {
-   "block": "orb_gate",
-   "swap": true
+   "block": "popart_finale"
   }
  ],
  "events": []

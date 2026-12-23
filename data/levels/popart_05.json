@@ -53,8 +53,7 @@
       "swap": true
     },
     {
-      "block": "popart_challenge",
-      "mirror": true
+      "block": "slide_spikes"
     },
     {
       "block": "orb_gate",

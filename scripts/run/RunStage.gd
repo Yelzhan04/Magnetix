@@ -109,6 +109,7 @@ func _ready() -> void:
 	views.add_child(holder)
 	sky = RunSky.new()
 	add_child(sky)
+	_make_pane()
 	add_child(life)
 	life.setup(self)
 	debris = RunDebris.new()
@@ -199,6 +200,7 @@ func reset(s: RunSim) -> void:
 	life.reset()
 	debris.clear()
 	energy = 0.0
+	_door = {}
 	_world_now = -1
 	_cam_x = 0.0
 	_cam_z = 0.0
@@ -566,6 +568,7 @@ func update(delta: float) -> void:
 	road_mat.set_shader_parameter("path_tex", sim.path.tex)
 	road_mat.set_shader_parameter("ball_s", sim.s)
 	RunProps.material().set_shader_parameter("clock", _t)
+	_track_door(delta)
 	_place_chunks()
 	_late_stock()
 	_spawn()
@@ -583,6 +586,94 @@ func update(delta: float) -> void:
 	_light_world(delta)
 	if _adaptive:
 		_watch_perf()
+
+
+# --- Переход в следующий мир ---------------------------------------------------------------
+
+const DOOR_SEE := 72.0         # с какого расстояния в портале видно небо следующего мира
+const FRONT_V := 50.0          # насколько волна света обгоняет шар, м/с
+
+var _door := {}                # портал: s, wa, wb; passed — шар уже прошёл
+var _front := 0.0              # докуда новый мир уже появился
+var _pane: MeshInstance3D      # окно в портале
+
+
+## Ближайший портал впереди. За ним мир появляется следом за волной света, которая уходит вперёд,
+## когда шар проходит портал. На правила забега это не влияет: препятствия и монеты видны всегда.
+func _track_door(delta: float) -> void:
+	if not _door.is_empty() and _door["passed"]:
+		_front += delta * (sim.speed + FRONT_V)
+		if _front > sim.s + FRONT + 24.0:
+			_door = {}
+	if _door.is_empty():
+		for m in sim.director.mixes:
+			var at := (float(m["a"]) + float(m["b"])) * 0.5
+			if at > sim.s:
+				_door = {"s": at, "wa": int(m["wa"]), "wb": int(m["wb"]), "passed": false}
+				_front = at
+				break
+	elif not _door["passed"] and sim.s >= float(_door["s"]):
+		_door["passed"] = true
+		pulse()
+		zoom_punch(5.0)
+	var on := not _door.is_empty()
+	road_mat.set_shader_parameter("door_s", _door["s"] if on else 1e9)
+	road_mat.set_shader_parameter("front_s", _front if on else 1e9)
+	road_mat.set_shader_parameter("door_a", _door["wa"] if on else 0)
+	for i in _decor_mats.size():
+		_decor_mats[i].set_shader_parameter("front_s", _front if on and i == int(_door["wb"]) else 1e9)
+	_place_pane()
+
+
+## Насколько декор в точке s уже появился: 0 — ещё нет, 1 — стоит.
+func grown(s: float) -> float:
+	if _door.is_empty() or s <= float(_door["s"]):
+		return 1.0
+	return smoothstep(0.0, 18.0, _front - s)
+
+
+## Какие миры смешаны у шара и в какой доле: свет и небо меняются на первых метрах за порталом.
+func _blend() -> Array:
+	if _door.is_empty():
+		var w := _world_at_ball()
+		return [w, w, 0.0]
+	return [_door["wa"], _door["wb"], clampf((sim.s - float(_door["s"])) / maxf(9.0, sim.speed * 0.5), 0.0, 1.0)]
+
+
+func _make_pane() -> void:
+	_pane = MeshInstance3D.new()
+	_pane.name = "Pane"
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 24:
+		for a in [Vector2.ZERO, Vector2.from_angle(TAU * i / 24.0), Vector2.from_angle(TAU * (i + 1) / 24.0)]:
+			st.add_vertex(Vector3(a.x, a.y, 0.0))
+	_pane.mesh = st.commit()
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/run_door.gdshader")
+	m.set_shader_parameter("sky", sky.next_texture())
+	_pane.material_override = m
+	_pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_pane.visible = false
+	views.add_child(_pane)   # здесь его увидит прогрев шейдеров
+
+
+func _place_pane() -> void:
+	var ds := float(_door["s"]) - sim.s if not _door.is_empty() else -1.0
+	var on := ds > 0.0 and ds < DOOR_SEE
+	_pane.visible = on
+	if not on:
+		return
+	var f := sim.path.place(float(_door["s"]), 0.0)
+	f.origin += f.basis.z * 1.6 + Vector3(0, 0, rise(ds))
+	var wide := (sim.path.half_width(float(_door["s"])) + 0.5) / 3.6
+	_pane.transform = Transform3D(Basis(f.basis.x * 4.5 * wide, f.basis.z * 4.5, f.basis.y), f.origin)
+	var mat := _pane.material_override as ShaderMaterial
+	mat.set_shader_parameter("open", smoothstep(46.0, 18.0, ds))
+	mat.set_shader_parameter("clock", _t)
+	mat.set_shader_parameter("style", _door["wb"])
+	mat.set_shader_parameter("edge_c", Color(RunLife.BEAM_C[_door["wb"]]))
+	mat.set_shader_parameter("sky_rect", sky.next_rect())
 
 
 func _rebase(by: Vector3) -> void:
@@ -753,6 +844,10 @@ func _pose(e: Dictionary, o: Dictionary, node: Node3D) -> void:
 			o["gone"] = true
 		var g := sim.path.frame(s, 0.0)
 		node.transform = Transform3D(RunPath.axes(atan2(g.basis.y.x, g.basis.y.y), 0.0, 0.0), g.origin + Vector3(0, 0, rise(ds) * 1.6))
+		var up := grown(s)
+		node.visible = up > 0.0
+		if up < 1.0:
+			node.scale = Vector3(1, 1, maxf(0.01, up))
 		return
 	var x := float(o["x"])
 	if type in ["mover", "ferry"]:
@@ -796,7 +891,9 @@ func _pose(e: Dictionary, o: Dictionary, node: Node3D) -> void:
 				ring.rotation = Vector3(_t * 2.1, _t * 1.4, 0)
 			return
 		"arch":
-			f.basis = f.basis.scaled_local(Vector3((float(o["w"]) + 0.45) / 3.3, 1, 1))
+			var tall := grown(s)
+			node.visible = tall > 0.0
+			f.basis = f.basis.scaled_local(Vector3((float(o["w"]) + 0.45) / 3.3, 1, maxf(0.01, tall)))
 		"portal":
 			var k2 := (float(o["w"]) + 0.5) / 3.6
 			f.basis = f.basis.scaled_local(Vector3(k2, 1, 1 if k2 > 0.9 else 0.85))
@@ -1070,10 +1167,10 @@ func _place_camera(delta: float) -> void:
 
 
 func _light_world(delta: float) -> void:
-	var w := sim.path.world(sim.s)
+	var w := _blend()
 	var a := _envs[w[0]]
 	var b := _envs[w[1]]
-	var t := smoothstep(0.0, 1.0, float(w[2])) if w[0] != w[1] else 0.0
+	var t := smoothstep(0.0, 1.0, float(w[2]))
 	env.ambient_light_color = (a["amb"] as Color).lerp(b["amb"], t)
 	env.ambient_light_energy = lerpf(a["amb_e"], b["amb_e"], t)
 	env.glow_intensity = lerpf(a["glow"], b["glow"], t) * (1.0 if high_quality else 0.7)
@@ -1096,6 +1193,8 @@ func _light_world(delta: float) -> void:
 	haze = haze.lerp(Color(0.02, 0.015, 0.05), _dark * 0.9)
 	var beam: Color = Color(RunLife.BEAM_C[w[0]]).lerp(Color(RunLife.BEAM_C[w[1]]), t).lerp(evc, 0.6 * ek)
 	_pulse_s += delta * (sim.speed + 70.0)
+	if not _door.is_empty() and _door["passed"]:   # волна света идёт вместе с появлением мира
+		_pulse_s = _front
 	if sim.pole != _flip_pole:
 		_flip_s = sim.s if _flip_pole >= 0 and not Stage3D.reduce_motion else -100.0
 		_flip_pole = sim.pole
@@ -1125,13 +1224,11 @@ func _light_world(delta: float) -> void:
 		m.set_shader_parameter("warp", ek if _event_kind == 1 or _event_kind == RunDirector.Ev.RIFT else 0.0)
 		m.set_shader_parameter("pulse_s", _pulse_s)
 		m.set_shader_parameter("flip_s", _flip_s)
-	sky.show_worlds(w[0], w[1], t, wrapf(e.x, -PI, PI), e.y, delta, Color.WHITE.lerp(ev["sky"], ek))
+	sky.show_worlds(w[0], w[1], t, wrapf(e.x, -PI, PI), e.y, delta, Color.WHITE.lerp(ev["sky"], ek),
+			_pane.visible)
 	var now := _world_at_ball()
 	if now != _world_now:
 		_late_drop(now)
-		if _world_now >= 0:   # въезд в другой мир: волна света и мягкий рывок камеры
-			pulse()
-			zoom_punch(5.0)
 		_world_now = now
 		env.sky = _envs[now]["sky"]
 		theme = themes[now]

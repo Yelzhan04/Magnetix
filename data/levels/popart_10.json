@@ -40,14 +40,14 @@
    "swap": true
   },
   {
+   "block": "bumper_lane",
+   "swap": true
+  },
+  {
    "block": "coin_arc_bonus",
    "params": {
     "bonus": "shield"
    }
-  },
-  {
-   "block": "bumper_lane",
-   "swap": true
   },
   {
    "block": "spike_wall_squeeze"
